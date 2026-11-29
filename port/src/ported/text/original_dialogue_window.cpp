@@ -532,8 +532,11 @@ namespace orphen::ported::text
       FUN_00239848_choice();
       return;
 
-    // The audio codes. DialogueStream ran all four when it scanned the record;
-    // stepping over them keeps the two walks on the same bytes.
+    // The audio codes. DialogueStream resolved all four when it scanned the
+    // record, and started the first clip itself; stepping over them keeps the
+    // two walks on the same bytes. A later 0x18/0x19 is LAB_00239a30 reaching
+    // FUN_00206d98 with DAT_00356788 clear, which is a new clip -- see
+    // setVoicePlays.
     case 0x16:
       cursor_ += 7;
       return;
@@ -541,10 +544,14 @@ namespace orphen::ported::text
       cursor_ += 1;
       return;
     case 0x18:
-      cursor_ += 2;
-      return;
     case 0x19:
-      cursor_ += 3;
+      if (voicePlayIndex_ < voicePlays_.size() && voicePlays_[voicePlayIndex_] && !voiceBusy_)
+      {
+        voiceBusy_ = true;
+        startedVoicePlays_.push_back(voicePlayIndex_);
+      }
+      ++voicePlayIndex_;
+      cursor_ += code == 0x18 ? 2 : 3;
       return;
     case 0x1A:
       // LAB_00239a70: advance only once DAT_00356788 has fallen back to zero,

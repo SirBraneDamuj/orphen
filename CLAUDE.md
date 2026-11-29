@@ -95,6 +95,16 @@ Two traps when measuring (details and current numbers in `port/README.md`):
   forces one simulation step per rendered frame so captures are reproducible.
   Two builds captured at the same frame diff byte for byte.
 
+**Prefer `--script <file>` to guessing frame numbers** for anything behind a
+cutscene or needing input: `run_until lead state != 10`, then `press cross`,
+`print entities`, `expect ...`, `screenshot <path>`. Grammar in
+`port/src/harness/control_script.h`, notes and traps in
+`port/docs/debugging-tools.md`. Headless runs ~2000 frames/s, so re-running a
+script from frame 0 is the cheap way to get back to a state. To explore
+interactively, `python -m tools.port_control.client --launch --scene <s>
+"<command>" ...` sends the same commands to a live step-locked port
+(`--control-port`), and `--control-log` saves the session as a script.
+
 Behaviour must stay deterministic: `--frames N` with `--actor-report` and
 `--scr-report` is the regression guard, and rendering work must not change it.
 

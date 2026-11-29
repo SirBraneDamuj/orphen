@@ -79,5 +79,7 @@ tint and the smear match; the port is a few frames further up the ramp.
 
 ## Still out
 
-- `s03_e005` halts on opcode `0x4A` at `0x114C`.
+- Hardware does not go straight to `s03_e005`: `FUN_0022a418` detours through
+  `s12_e001`, the island map, when the area changes. Not ported; see
+  [s03_e005](s03_e005-drawbridge.md).
 - The knockback distance and the lift ride are unchecked on hardware.

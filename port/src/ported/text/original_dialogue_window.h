@@ -177,6 +177,24 @@ namespace orphen::ported::text
     // what is left of the clip's length here instead.
     void setVoiceBusy(bool busy) { voiceBusy_ = busy; }
 
+    // One entry per 0x18/0x19 in the record, in walk order: true where the
+    // channel it names holds a clip the record has not already started.
+    // LAB_00239a30 runs FUN_00206d98 as the walk reaches the code, and that
+    // starts the clip only while DAT_00356788 is clear -- so a page that comes
+    // after a 0x1A gets its own voice, and a stray 0x18 under a clip that is
+    // still speaking gets nothing. Call after FUN_00237b38_open.
+    void setVoicePlays(std::vector<bool> plays)
+    {
+      voicePlays_ = std::move(plays);
+      voicePlayIndex_ = 0;
+      startedVoicePlays_.clear();
+    }
+    // The indices into that list the walk started since the last call.
+    std::vector<std::size_t> takeStartedVoicePlays()
+    {
+      return std::exchange(startedVoicePlays_, {});
+    }
+
     // The three pad words FUN_00237fc0's choice block reads. They are globals
     // in the original; the port passes this frame's snapshot in, because the
     // `FUN_0023B5D8(0)` the repeat helper opens with is a re-read of a pad the
@@ -385,6 +403,9 @@ namespace orphen::ported::text
     int DAT_005716d0_choiceCursorY_ = 0;
     std::optional<ChoiceAnswer> choiceAnswer_;
     std::vector<std::uint32_t> walkedFlags_;
+    std::vector<bool> voicePlays_;
+    std::size_t voicePlayIndex_ = 0;
+    std::vector<std::size_t> startedVoicePlays_;
 
     // FUN_0023B9F8's two counters: iGpffffaf00, the tick budget it spends one
     // step of the repeat ladder at a time, and sGpffffaefe, how many steps the

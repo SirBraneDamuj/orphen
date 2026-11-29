@@ -60,6 +60,8 @@ namespace orphen::ported::text
 
     std::uint32_t playedVoice = 0;
     holdIsEstimate_ = false;
+    walkPlayClips_.clear();
+    startedVoices_.clear();
 
     // A target that is not itself a pointer-table entry -- opcode 0x33's inline
     // text is the case -- has no next entry to bound it, so cap the record.
@@ -255,9 +257,28 @@ namespace orphen::ported::text
           // s14_e001's crab fight, three scenes earlier, because DAT_00356480
           // is global and survives a scene load on hardware too. Orphen said
           // "Where were you two?" over "Get to the deck! Fast!".
-          if (playedVoice == 0 && at + 1 < end && blob[at + 1] < 3)
+          //
+          // That rule is about a 0x18 reached *while the first clip is still
+          // speaking*. A 0x18 that follows a 0x1A is reached with the flag
+          // clear again and starts its own clip: s03_e005's arrival is one
+          // record of four pages, `18 00 .. 1A 06 00 17 16 .. 18 01 .. 1A ..`,
+          // clips 464 to 467. The port voiced and held the first page only,
+          // and the cutscene ended 193 frames ahead of hardware. So every
+          // 0x18 after the first is resolved here, against the channel cache
+          // as it stands at that point in the record, and left for the walk
+          // to start if it gets there with nothing speaking.
           {
-            playedVoice = voiceCache_[blob[at + 1]];
+            const std::uint32_t cached =
+                at + 1 < end && blob[at + 1] < 3 ? voiceCache_[blob[at + 1]] : 0;
+            if (playedVoice == 0)
+            {
+              playedVoice = cached;
+              walkPlayClips_.push_back(0);
+            }
+            else
+            {
+              walkPlayClips_.push_back(cached);
+            }
           }
           break;
 
@@ -362,6 +383,15 @@ namespace orphen::ported::text
     // The rendering walk runs over the same bytes, on its own cursor, and its
     // 0x1A blocks on the clip this record just started.
     window_.FUN_00237b38_open(blob, recordBegin, static_cast<std::uint32_t>(windowEnd));
+    {
+      std::vector<bool> plays;
+      plays.reserve(walkPlayClips_.size());
+      for (const std::uint32_t clip : walkPlayClips_)
+      {
+        plays.push_back(clip != 0);
+      }
+      window_.setVoicePlays(std::move(plays));
+    }
     window_.setVoiceBusy(voiceBusy());
 
     state.FUN_002663d8_clearEventFlag(kFlagWindowVisible);
@@ -481,6 +511,21 @@ namespace orphen::ported::text
   {
     window_.FUN_00237fc0_update(frameTicks, pad);
     applyPendingFlags(state);
+    // FUN_00206d98 from inside the walk: a later page's clip. It takes over
+    // the hold the same way the record's first clip set it.
+    for (const std::size_t index : window_.takeStartedVoicePlays())
+    {
+      if (index >= walkPlayClips_.size())
+      {
+        continue;
+      }
+      const std::uint32_t clip = walkPlayClips_[index];
+      holdTicks_ = voiceIndex_ != nullptr ? voiceIndex_->holdTicks(clip) : 0;
+      holdIsEstimate_ = false;
+      startedVoices_.push_back(
+          StartedVoice{clip, holdTicks_ / orphen::ported::kNominalFrameTicks});
+      window_.setVoiceBusy(voiceBusy());
+    }
     if (const auto answer = window_.takeChoiceAnswer())
     {
       if (answer->workIndex < orphen::ported::script::SceneScriptState::kWorkWordCount)

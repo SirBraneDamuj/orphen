@@ -108,6 +108,10 @@ target_sources(orphen_port
         src/runtime/movie_host.h
     src/harness/battle_scenario.cpp
     src/harness/battle_scenario.h
+    src/harness/control_script.cpp
+    src/harness/control_script.h
+    src/harness/control_server.cpp
+    src/harness/control_server.h
     src/harness/debug_text.cpp
     src/harness/debug_text.h
     src/harness/entity_probe.cpp
@@ -338,6 +342,7 @@ target_sources(orphen_port
         src/runtime/port_runtime.cpp
         src/runtime/port_runtime_equip.cpp
         src/runtime/port_runtime_inspector.cpp
+        src/runtime/port_runtime_control.cpp
         src/runtime/port_runtime.h
         src/runtime/original_lead_player.cpp
         src/runtime/original_lead_player.h
@@ -379,6 +384,11 @@ target_link_libraries(orphen_port
         OpenGL::GL
 )
 
+# --control-port's loopback socket (src/harness/control_server.cpp).
+if(WIN32)
+    target_link_libraries(orphen_port PRIVATE ws2_32)
+endif()
+
 if(MSVC)
     target_compile_options(orphen_port PRIVATE /W4 /permissive-)
 else()
@@ -409,4 +419,21 @@ if(ORPHEN_HAVE_FFMPEG)
             )
         endif()
     endif()
+endif()
+
+# Offline music renderer: every SND.BIN resource the music tables name, to WAV,
+# through the port's own sequencer. No SDL, no GL.
+add_executable(orphen_music_export
+    src/harness/music_export_main.cpp
+    src/harness/flat_bin_archive.cpp
+    src/ported/resource/headerless_lz_decoder.cpp
+    src/ported/sound/original_sequence_player.cpp
+    src/ported/sound/original_sound_bank.cpp
+    src/ported/sound/original_sound_engine.cpp
+    src/ported/sound/original_voice_index.cpp
+    src/ported/sound/spu2_reverb.cpp
+)
+target_include_directories(orphen_music_export PRIVATE src)
+if(MSVC)
+    target_compile_options(orphen_music_export PRIVATE /W4 /permissive-)
 endif()

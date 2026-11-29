@@ -452,7 +452,14 @@ namespace orphen::ported::sound
       if ((status & 0x80) != 0)
       {
         ++cursor_;
-        if (status < 0xF0)
+        // **A meta sets running status too.** SND resource 86 writes a tempo
+        // change as `FF 51 <u24>` and the next one as `51 <u24>` with no FF.
+        // Read that way its notes balance (86 on, 86 off) and it ends at tick
+        // 1162, 37 s; keeping the channel status across the meta instead keys
+        // 0x51 as a note and the stream never reaches its FF 2F. Resource 117,
+        // the only other sequence with a tempo change, decodes identically
+        // either way.
+        if (status < 0xF0 || status == 0xFF)
         {
           runningStatus_ = status;
         }
@@ -643,8 +650,9 @@ namespace orphen::ported::sound
           // the remainder of the piece interpreting note data as status bytes.
           //
           // Only two meta types exist across all 283 sequences in the game --
-          // FF 2F in 282 of them and FF 51 four times, all four in resource
-          // 117 -- so anything else is a desync rather than a meta to skip.
+          // FF 2F, and FF 51 in exactly two: four times in resource 117 and 34
+          // in resource 86 (26 with the FF, 8 on running status) -- so anything
+          // else is a desync rather than a meta to skip.
           if (meta == 0x51)
           {
             if (!need(3))

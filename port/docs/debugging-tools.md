@@ -274,3 +274,115 @@ size, and labelled `?`.
 
 The current lead player is drawn in magenta, and its current ground triangle is highlighted in yellow. The console prints the primitive index, triangle index, height, leading word, and terrain flags when it enters a new ground triangle.
 
+
+## `--script`: drive a run by state instead of by frame number
+
+`--press-confirm 2380` only works if you already know the opening cutscene lets
+go just before frame 2380, and finding that out is a run of its own. A control
+script waits for the state instead. Run one with:
+
+```sh
+port/build/msvc-Release/orphen_port.exe --disc-root disc --scene s01_e014 --no-audio \
+  --script port/scenarios/example_wait_for_control.txt
+```
+
+A script for the door case reads like this (the coordinates and flag are
+illustrative):
+
+```
+run_until lead state == 10 max 600    # the opening cutscene takes the lead...
+run_until lead state != 10 max 6000   # ...and gives it back (frame 400 here)
+place 0 12.5 -3.0 0.0
+step 2
+press cross
+run_until flag 401 == 1 max 600
+print entities
+expect lead hp > 0
+```
+
+The grammar is the header comment of `src/harness/control_script.h`. In short:
+`step`, `run_until <cond> [max N]`, `expect <cond>`, `print <subject>`,
+`print entities`, `press`/`hold`/`release`, `stick`, the probe flags as
+commands (`set flag`, `set work`, `set hp`, `place`/`unplace`, `arm_stream`,
+`damage`), `snapshot`, `screenshot <path>` and `render on|off`.
+
+- **Commands run between simulation steps and the game only advances on `step`
+  and `run_until`**, so a script run is as deterministic as a `--frames` one. A
+  script of `step`/`press` lines that mirrors a set of `--press-*`/`--hold-*`
+  flags produces a byte-identical `--actor-report` and `--scr-report`.
+- **Headless unless the script holds a `screenshot`**, in which case a window
+  opens on the same one-step-per-frame schedule `--screenshot` uses. A script
+  screenshot and `--screenshot <path>:<frame>` taken at the same frame are
+  byte-identical. `render off` skips drawing to sprint through a wait;
+  screen-feedback effects (opcode 0xC8's smear) read the previous picture, so
+  turn it back on before the stretch a capture of one depends on.
+- **The exit code is the verdict.** 1 if an `expect` failed, a `run_until` ran
+  out, or the script stopped short of its last line (`--frames` is a cap, and
+  hitting it counts). A `run_until` that gives up prints the value it saw.
+- **Frame 0 is before the first step.** The lead's state reads 0 there, so
+  `run_until lead state != 10` on its own is true immediately. Wait for the
+  cutscene to *take* the lead first, as above.
+- **`place <slot> <x> <z> <height>` is +0x20, +0x24, +0x28**, the order
+  `--actor-report` and `print entities` print, and the fields are named the
+  same way (`lead x`, `lead z`, `lead height`).
+- **From Git Bash, give `screenshot` a `C:/...` path.** A `/c/...` path inside
+  a script file is not rewritten by MSYS and the write fails.
+- The existing flags still work and can be mixed with a script; both loops now
+  apply them through `applyPadFlags`/`applyStickFlags` rather than a copy each.
+
+### Live: `--control-port`
+
+The same commands, one at a time over a loopback socket, with the reply being
+whatever the port printed while the command ran -- the `[script]` lines and
+anything the simulation said during a `step` (`[dialogue]`, `[interact]`, ...).
+
+```sh
+# headless and step-locked: the game only moves on step / run_until
+python -m tools.port_control.client --launch --scene s01_e014   "run_until lead state == 10 max 600" "run_until lead state != 10" "print entities"
+
+# the same with a window, started held, for screenshots
+python -m tools.port_control.client --launch --window --scene s01_e014 "step 60" "screenshot C:/tmp/a.ppm"
+
+# attach to a game someone is playing
+port/build/msvc-Release/orphen_port.exe --disc-root disc --scene s01_e014 --control-port 28016
+python -m tools.port_control.client --port 28016 pause "print entities" resume
+```
+
+| flags | window | starts | moves when |
+|---|---|---|---|
+| `--control-port N --headless` | no | held | `step`, `run_until` only |
+| `--control-port N --paused` | yes | held | `step`, `run_until`, or after `resume` |
+| `--control-port N` | yes | running | always, until `pause` |
+
+- **Three extra commands**: `pause`, `resume`, `quit`. A `step` or `run_until`
+  sent to a running game holds it first and leaves it held.
+- **Port 0 picks a free port**, and the line `[control] listening on
+  127.0.0.1:<port>` is printed (flushed) before the scene loads, which is what
+  `tools/port_control/client.py --launch` waits for.
+- **A failed command answers `ERR` and the session carries on**, unlike a
+  script file, where a `run_until` that gives up stops the run.
+- **`--control-log <file>` writes the session as a script.** It records what
+  happened rather than what was typed -- a `run_until` that gave up after 30
+  frames is logged as `step 30`, a failed `expect` as a comment -- so
+  `--script <file>` replays it to the same frame and the same state. Only for a
+  session that started held; one that ever free-ran says so in the log.
+- **Headless speed is the point.** Reaching frame 400 of s01_e014 and reading
+  the pool back takes under half a second including process start, so
+  "restart and replay the log" does the job of a save state.
+- **Nothing strands a process**: a headless run exits when its client
+  disconnects (or if none arrives in 120 s); a windowed one hands the game
+  back and keeps running.
+- **While a windowed session is held the window still draws**, so F1's fly
+  camera and the inspector work on the frozen frame.
+- Wire format (`src/harness/control_server.h`): a command line in, then
+  `OK <bytes>
+` or `ERR <bytes>
+` and that many bytes of text back. A reply
+  is cut at 256 KB; the terminal still gets everything. Lines a few ported
+  files print through `printf` reach the terminal but not the reply.
+- With `--script` as well, the file runs first and the session opens held at
+  the state it leaves.
+
+Still to do: an MCP server over `tools/port_control/client.py`, with tool names
+matching `tools/mcp_pcsx2` so the same question can be put to the port and to
+the real game.

@@ -177,6 +177,13 @@ namespace orphen::ported::script
     std::uint32_t uGpffffb708_color2 = 0;
     // DAT_0032538c / fGpffffb6b8 / fGpffffb6bc, set by 0xB8.
     float DAT_0032538c_cameraDistance = 0.0f;
+    // DAT_005721b8/bc/c0 and DAT_00355d0c/10/14, opcode 0x4A's six operands:
+    // the chase camera's goal, height and stop distance. Only opcode 0x4B
+    // reads them and no retail script runs one, so nothing here does either.
+    float DAT_005721b8_chaseGoal[3]{};
+    float DAT_00355d0c_chaseHeight = 0.0f;
+    float DAT_00355d10_chaseStopDistance = 0.0f;
+    float DAT_00355d14_chaseUnused = 0.0f;
     float fGpffffb70c_fadeNear = 0.0f;
     float fGpffffb710_fadeFar = 0.0f;
 
@@ -799,8 +806,11 @@ namespace orphen::ported::script
                        const orphen::ported::psm2::Vec3 &spawn)>
         FUN_0022b2c0_request_map_change;
 
-    // FUN_002582d0: teleport the lead player and camera.
-    std::function<void(float x, float y, float z)> teleportLead;
+    // FUN_002582d0, behind opcode 0xAB: flood the follower navigation graph
+    // out from the floor under (x, y, z). `reset` is the FUN_00257fc0 wipe the
+    // opcode's mode 0 runs first. It moves nothing.
+    std::function<void(bool reset, float x, float y, float z)>
+        FUN_002582d0_rebuild_follower_graph;
 
     // FUN_002610a8, opcode 0x8E: leave for another scene. Publishing the request
     // is all the opcode does -- DAT_003551ec, DAT_003551f8 and the departure
@@ -859,6 +869,12 @@ namespace orphen::ported::script
     // entry selects the overhead camera with 0xBE(1, 0x1E) and drops it with
     // 0xBE(1, 0).
     std::function<void(std::uint8_t subMode)> FUN_00267288_set_camera_submode;
+
+    // fGpffffad28 / uGpffffad24 (DAT_00354c98 / DAT_00354c94): the follow
+    // camera's distance and pitch setting, which opcode 0x4A builds its
+    // behind-the-lead cut from.
+    std::function<float()> fGpffffad28_followDistance;
+    std::function<float()> uGpffffad24_followPitch;
 
     std::function<void(const orphen::ported::psm2::Vec3 &eye)> FUN_00217d40_set_eye;
     std::function<void(const orphen::ported::psm2::Vec3 &lookAt)> FUN_00217d10_set_look_at;
@@ -1291,7 +1307,7 @@ namespace orphen::ported::script
     std::uint32_t FUN_0025eb48_set_pw_all();     // 0x51
     std::uint32_t FUN_0025edc8_spawn_by_type();  // 0x52
     void FUN_0025eeb0_set_entity_position();     // 0x54, 0x55
-    void FUN_00263148_teleport_lead();           // 0xAB
+    void FUN_00263148_rebuild_follower_graph();  // 0xAB
     std::uint32_t FUN_0025f120_get_slot_index(); // 0x59
     std::uint32_t FUN_0025f4b8_test_lead_flag_word(); // 0x61
     std::uint32_t FUN_0025f548_find_entity_by_tag();  // 0x62

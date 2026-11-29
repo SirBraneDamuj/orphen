@@ -127,8 +127,12 @@ That costs about eight ground queries per primitive at load. It is the 65537
 it runs once rather than per frame -- 0.2 s of load time for `s01_e012`,
 unmeasurable against the rest.
 
-It is rebuilt by **opcode 0xAB** (`FUN_00263148`, teleport the lead) and nowhere
-else. A scene that opens a door does not rebuild it, and does not need to: the
+It is rebuilt by **opcode 0xAB** (`FUN_00263148`) and nowhere else. That
+opcode is the rebuild and nothing more: `FUN_00257fc0` wipes the graph when its
+mode byte is 0, and `FUN_002582d0` floods it again from the point the script
+names. It was ported as "teleport the lead" and reset his facing, state and
+camera until `s03_e005` showed it up -- see
+[s03_e005](scenes/s03_e005-drawbridge.md). A scene that opens a door does not rebuild it, and does not need to: the
 probe's body band is the floor's own height plus 0.3, so a door panel standing
 on that floor is above the band and the query answers with the floor behind it.
 Doorways link whether the door is open or shut.

@@ -92,13 +92,14 @@
  * 12. Handler stage 0, then **FUN_0025b6d0** (SCR header word 0), then stage 1.
  * 13. A long block of per-scene state resets (fades, colours, counters).
  * 14. Handler stage 3, then **FUN_0025b728** (SCR header word 1).
- * 15. Camera and lead placement, skipped entirely on major map 0x0C:
+ * 15. The follower navigation graph, skipped entirely on major map 0x0C:
  *
- *         FUN_00257fc0();                                     // detach camera
+ *         FUN_00257fc0();                                     // wipe the graph
  *         FUN_002582d0(DAT_0058bed0, DAT_0058bed4, DAT_0058bed8);
  *
- *     FUN_002582d0 is the same teleport_lead_and_camera that script opcode 0xAB
- *     calls, so the bootstrap default and a scripted teleport share one path.
+ *     FUN_002582d0 floods the graph out from the floor under the lead. It moves
+ *     nothing. Script opcode 0xAB calls the same pair to rebuild the graph
+ *     after a scene has changed what is walkable.
  * 16. Fixed system entities are initialised at known addresses -- 0x58C260 and
  *     0x58C438 as type 0x68, 0x58C9C0 as type 0x6A, and on the field also
  *     0x58CD70 as type 0x58 positioned at (48.0, 40.0, DAT_003524e0).

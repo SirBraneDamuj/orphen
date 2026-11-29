@@ -170,6 +170,16 @@ namespace orphen::ported::text
       std::uint32_t choiceWorkIndex = 0;
     };
     const std::vector<LoggedLine> &log() const { return log_; }
+
+    // A clip the walk started part-way through a record -- a second or later
+    // page's 0x18. The runtime takes these after the walk to mix and log them;
+    // the record's first clip is LoggedLine::voiceId as before.
+    struct StartedVoice
+    {
+      std::uint32_t voiceId = 0;
+      std::uint32_t holdFrames = 0;
+    };
+    std::vector<StartedVoice> takeStartedVoices() { return std::exchange(startedVoices_, {}); }
     void setFrame(std::uint32_t frame) { frame_ = frame; }
 
     // Report totals: how many lines got a real clip length, and how many fell
@@ -230,6 +240,11 @@ namespace orphen::ported::text
     std::string line_;
     // DAT_00356480: the clip cached on each of FUN_00206ae0's three channels.
     std::uint32_t voiceCache_[3] = {0, 0, 0};
+    // One entry per 0x18/0x19 of the record up, in walk order: the clip that
+    // code would start, 0 for the one FUN_00237b38_start already started and
+    // for a channel that held nothing.
+    std::vector<std::uint32_t> walkPlayClips_;
+    std::vector<StartedVoice> startedVoices_;
     // The 0x15 block's options and the work slot its answer goes to, for the
     // log and the report. The window owns the live selection.
     std::vector<std::string> options_;

@@ -26,10 +26,6 @@ namespace orphen::ported::script
     lastSceneChange_ = 0;
     tickRunCount_ = 0;
     slotRunCount_ = 0;
-    leadTeleported_ = false;
-    leadTeleportX_ = 0.0f;
-    leadTeleportY_ = 0.0f;
-    leadTeleportZ_ = 0.0f;
   }
 
   const char *opcodeSupportName(OpcodeSupport support)
@@ -64,14 +60,6 @@ namespace orphen::ported::script
     }
     ++entry->second.hitCount;
     entry->second.support = support;
-  }
-
-  void ScriptTrace::recordLeadTeleport(float x, float y, float z)
-  {
-    leadTeleported_ = true;
-    leadTeleportX_ = x;
-    leadTeleportY_ = y;
-    leadTeleportZ_ = z;
   }
 
   void ScriptTrace::noteEntryRun(const std::string &name, std::uint32_t offset, bool empty)

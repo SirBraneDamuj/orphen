@@ -4149,9 +4149,20 @@ namespace orphen::ported::script
                : orphen::ported::entity::kCurrentEntityIndex;
   }
 
-  // 0xAB (FUN_00263148): mode byte then x, y, z; teleports the lead player and,
-  // in mode 0, detaches the camera first.
-  void SceneCommandInterpreter::FUN_00263148_teleport_lead()
+  // 0xAB (FUN_00263148): mode byte then x, y, z. It rebuilds the follower
+  // navigation graph from that point, and that is all it does:
+  //
+  //   0x0026317c  bnez s0 -> skip      mode 0 only: FUN_00257fc0, wipe the graph
+  //   0x002631d4  jal FUN_002582d0     the three values over fGpffff8d30
+  //
+  // FUN_002582d0 runs one ground query at the point (FUN_00227798, into
+  // DAT_00354d4e) and floods the graph out from the primitive it finds. Neither
+  // callee touches the entity pool or the camera -- this was ported as
+  // "teleport the lead", which reset his facing and state and snapped the
+  // camera. All eleven retail sites pass the lead's own position (0x53 on
+  // slot 0), so the point never looked wrong; s03_e005's hand-back did, with
+  // Orphen turned to face +x the moment the cutscene ended.
+  void SceneCommandInterpreter::FUN_00263148_rebuild_follower_graph()
   {
     const std::uint8_t mode = readU8();
     const float x = static_cast<float>(static_cast<std::int32_t>(FUN_0025c258_evaluate())) / kScriptCoordinateScale;
@@ -4161,12 +4172,9 @@ namespace orphen::ported::script
     {
       return;
     }
-    (void)mode;
-
-    trace_.recordLeadTeleport(x, y, z);
-    if (environment_.teleportLead)
+    if (environment_.FUN_002582d0_rebuild_follower_graph)
     {
-      environment_.teleportLead(x, y, z);
+      environment_.FUN_002582d0_rebuild_follower_graph(mode == 0, x, y, z);
     }
   }
 
@@ -4400,6 +4408,73 @@ namespace orphen::ported::script
       if (slot < orphen::ported::entity::kEntitySlotCount)
       {
         environment_.FUN_00265ec0_destroy_entity(slot);
+      }
+      return 0;
+    }
+
+    // 0x4A (FUN_0025e250): one inline byte, then six expressions over
+    // DAT_00352b80 (100000.0). It is the camera's hand-back, not a projection:
+    //
+    //   - The six values go to DAT_005721b8/bc/c0 and DAT_00355d0c/10/14, the
+    //     goal point, height and stop distance of FUN_002189b0's chase camera.
+    //     Only opcode 0x4B (FUN_0025e420) reads them, and none of the 190
+    //     retail scripts contains a 0x4B, so they are stored and never used.
+    //     Twelve of the thirteen 0x4A sites pass six literal zeroes.
+    //   - It also snapshots DAT_0058be80/84 and DAT_0058be88 - 0.4 into
+    //     DAT_00355d00/04/08, zeroes DAT_00355d18/1c and clears cGpffffad31
+    //     (FUN_00218ea0). All of that is the same unreached chase state, so
+    //     the port carries none of it.
+    //   - When the byte is non-zero it does FUN_00217e18(0) and then
+    //     FUN_00217d70 with the eye fGpffffad28 behind the lead along his
+    //     +0x5C facing and raised by distance * sin(uGpffffad24), looking at
+    //     his +0x4C + +0x58. That is the same construction FUN_00271220 makes
+    //     for the title shot. The lead is pool slot 0 outright -- the handler
+    //     reads DAT_0058bed0 and friends, not the current selection.
+    //
+    // s03_e005 ends both of its drawbridge cutscenes with 0x4A(1, 0...) and
+    // then 0x45(0): the cut lands behind Orphen and the release lets the
+    // follow camera take over from there.
+    case 0x4A:
+    {
+      noteOpcode(opcode, OpcodeSupport::Modelled);
+      const std::uint8_t snapBehindLead = readU8();
+      float value[6]{};
+      for (float &component : value)
+      {
+        component = static_cast<float>(static_cast<std::int32_t>(FUN_0025c258_evaluate())) /
+                    kScriptCoordinateScale;
+      }
+      if (halted_)
+      {
+        return 0;
+      }
+      environment_.state->DAT_005721b8_chaseGoal[0] = value[0];
+      environment_.state->DAT_005721b8_chaseGoal[1] = value[1];
+      environment_.state->DAT_005721b8_chaseGoal[2] = value[2];
+      environment_.state->DAT_00355d0c_chaseHeight = value[3];
+      environment_.state->DAT_00355d10_chaseStopDistance = value[4];
+      environment_.state->DAT_00355d14_chaseUnused = value[5];
+      if (snapBehindLead == 0 || environment_.entityPool == nullptr)
+      {
+        return 0;
+      }
+      const auto &lead = environment_.entityPool->slot(0);
+      const float facing = lead.facingRadians5c;
+      const float distance =
+          environment_.fGpffffad28_followDistance ? environment_.fGpffffad28_followDistance() : 0.0f;
+      const float pitch =
+          environment_.uGpffffad24_followPitch ? environment_.uGpffffad24_followPitch() : 0.0f;
+      if (environment_.FUN_00217e18_release_camera)
+      {
+        environment_.FUN_00217e18_release_camera(false);
+      }
+      if (environment_.FUN_00217d70_set_manual_camera)
+      {
+        environment_.FUN_00217d70_set_manual_camera(
+            {lead.positionX20 - distance * std::cos(facing),
+             lead.positionZ24 - distance * std::sin(facing),
+             lead.positionY28 + distance * std::sin(pitch)},
+            {lead.positionX20, lead.positionZ24, lead.groundHeight4c + lead.height58});
       }
       return 0;
     }
@@ -5130,7 +5205,7 @@ namespace orphen::ported::script
 
     case 0xAB:
       noteOpcode(opcode, OpcodeSupport::Modelled);
-      FUN_00263148_teleport_lead();
+      FUN_00263148_rebuild_follower_graph();
       return 0;
 
     // ---- operands consumed, effect not modelled ----------------------------

@@ -393,10 +393,23 @@ A tempo change is **`FF 51 <u24>` with no length byte**, where a .mid writes
 `FF 51 03 <u24>`. Read the first tempo byte as a length and everything after it
 desynchronises.
 
-Across all 283 sequences in the game only two meta types occur: `FF 2F` in 282
-of them, and `FF 51` **four times, all four in SND resource 117**. So anything
-else is a parse failure, not a meta to skip — the port now stops the slot and
-flags `DESYNCED` in `--sound-report` rather than carrying the damage forward.
+Across all 283 sequences in the game only two meta types occur: `FF 2F`, and
+`FF 51` in exactly two sequences -- four times in SND resource 117 and 34 times
+in resource 86. So anything else is a parse failure, not a meta to skip — the
+port now stops the slot and flags `DESYNCED` in `--sound-report` rather than
+carrying the damage forward. (This section used to say all four were in 117;
+that count was of literal `FF 51` byte pairs and missed both 86's 26 and the
+eight below that have no `FF` at all.)
+
+**A meta sets running status.** Resource 86 writes a tempo change as
+`FF 51 <u24>` and the very next one as `51 <u24>`. Read with the meta setting
+running status, its notes balance (86 on, 86 off) and it ends at tick 1162,
+37.4 s. Read the MIDI way, keeping the channel status across the meta, `51` is
+keyed as a note, the counts come out 109 on against 95 off, and the stream does
+not reach its `FF 2F` until tick 2,340,088 -- in practice it never ends. 117
+decodes identically under either reading, so the fix cannot touch it (its
+render is byte-identical before and after). 86 is category 1 record 32, the
+piece under `s06_e011`.
 
 Resource 117 is the cue under Sephy's scene: 34.1 s, with a ritardando ending
 (50, 49, 46, 44, 42 BPM). Its first tempo change is at tick 875 ≈ 21.9 s, and
@@ -480,4 +493,29 @@ more faithful, but the gaps between them (the sting's 309 frames) do not.
 The sequencer runs on the mixer's clock, like the voice line, so none of it can
 reach the simulation: `--frames 20000` is byte-identical across runs with and
 without it.
+
+### Exporting every track
+
+`orphen_music_export` (built with the port, no SDL) renders every SND.BIN
+resource the three music tables name to a 48 kHz stereo WAV, one at a time
+through a fresh `SoundEngine`, with the first naming record's volume and
+reverb:
+
+```
+orphen_music_export --disc-root disc --out out/music/all --lenders lenders.txt
+```
+
+A loop-forever track plays two loops and fades over 10 s (`--loops`, `--fade`);
+anything else plays to its end-of-track plus release tail, capped by `--max`.
+`--lenders` gives `<resource> <lender>` pairs for the borrowed-bank sequences
+(see `SequencePlayer::borrowedSlot`; in retail only 99 and 100, both lent by
+98). `--tables` prints `category index resource` for every record.
+
+Retail: 283 resources render in about two minutes. 91 have a stub sequence and
+come out silent -- they are banks a scene loads for its sound effects -- and
+the rest split roughly into ~37 pieces of music, ~100 ambient beds (mostly one
+held note between loop markers), and a handful of short stings. Several
+resources share a sequence and differ only in their bank, which also carries
+that scene's streamed sound effects: the boss theme exists as eight of them
+(56, 58-63, 70).
 

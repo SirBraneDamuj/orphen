@@ -38,8 +38,8 @@ from another map overrides it through `FUN_0022b2c0` (opcodes `0x8B`/`0x8C`).
 Confirmed against an EE memory dump of `s01_e024`: `DAT_00325340` and its backup
 both read (-3.25, -12.75) and pool slot 0 is there.
 
-So the port picks, in order: `--spawn x,y,z`; a script teleport (`0xAB`); **the
-scene script's own spawn**; the first group 2 placement record; otherwise the
+So the port picks, in order: `--spawn x,y,z`; **the scene script's own
+spawn**; the first group 2 placement record; otherwise the
 walkable triangle nearest the map's horizontal centre. The console says which was
 used. The group 2 fallback was previously the default and gave (-5.5, -12) on
 `s01_e024` -- 2.3 units from the real spawn -- so it is a guess, kept only for

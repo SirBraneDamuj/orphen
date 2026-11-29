@@ -1,0 +1,19 @@
+# --script example, for s01_e014: wait out the opening cutscene by state
+# rather than by frame number, then walk and report.
+#
+#   orphen_port.exe --disc-root disc --scene s01_e014 --no-audio \
+#     --script port/scenarios/example_wait_for_control.txt
+#
+# Grammar: port/src/harness/control_script.h
+
+run_until lead state == 10 max 600    # state 10 is script-driven: the cutscene has the lead
+run_until lead state != 10 max 6000   # and now the player does
+print frame
+print lead x
+print lead z
+
+stick 0 128                           # full deflection: a run
+step 60
+stick off
+print lead x
+expect lead state != 10

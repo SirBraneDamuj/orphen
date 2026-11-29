@@ -1516,6 +1516,14 @@ namespace orphen::port
   // why this runs once rather than per frame.
   void PortRuntime::FUN_002582d0_build_follower_navmesh()
   {
+    const auto &lead = entityPool_.leadPlayer();
+    FUN_002582d0_build_follower_navmesh(
+        true, orphen::ported::psm2::Vec3{lead.positionX20, lead.positionZ24, lead.positionY28});
+  }
+
+  void PortRuntime::FUN_002582d0_build_follower_navmesh(bool reset,
+                                                        const orphen::ported::psm2::Vec3 &seed)
+  {
     const auto *map = mapViewer_.loadedMap();
     if (map == nullptr)
     {
@@ -1531,15 +1539,16 @@ namespace orphen::port
       return result;
     };
 
-    const auto &lead = entityPool_.leadPlayer();
-    followerNavmesh_.FUN_00257fc0_reset(
-        std::min(map->DAT_003556b0_dRecords78.size(), map->DAT_003556ac_dRecords80.size()));
-    followerNavmesh_.FUN_002582d0_build(*map, probe, lead.positionX20, lead.positionZ24,
-                                        lead.positionY28);
+    if (reset)
+    {
+      followerNavmesh_.FUN_00257fc0_reset(
+          std::min(map->DAT_003556b0_dRecords78.size(), map->DAT_003556ac_dRecords80.size()));
+    }
+    followerNavmesh_.FUN_002582d0_build(*map, probe, seed.x, seed.y, seed.z);
     std::cout << "[nav] follower graph " << followerNavmesh_.reachedCount() << "/"
               << followerNavmesh_.size() << " primitives reachable from ("
-              << lead.positionX20 << ", " << lead.positionZ24 << ", " << lead.positionY28
-              << ")\n";
+              << seed.x << ", " << seed.y << ", " << seed.z << ")"
+              << (reset ? "" : " (added to the standing graph)") << "\n";
   }
 
   // FUN_0022a418:318-321. Every entry starts at the lead's spawn position; only
@@ -2129,23 +2138,12 @@ namespace orphen::port
       }
     };
 
-    environment.teleportLead = [this](float x, float y, float z)
+    // FUN_00263148:16-18, opcode 0xAB. Nothing moves: the graph is flooded
+    // again from the point the script names, after a wipe when the mode byte
+    // is 0.
+    environment.FUN_002582d0_rebuild_follower_graph = [this](bool reset, float x, float y, float z)
     {
-      const auto *map = mapViewer_.loadedMap();
-      if (map == nullptr)
-      {
-        return;
-      }
-      leadPlayer_.resetToMap(*map, orphen::ported::psm2::Vec3{x, y, z});
-      FUN_0022a418_stamp_lead_player_flags();
-      fieldCamera_.snapToTarget(leadPlayer_.viewState().position);
-
-      // FUN_00263148:16-18. The teleport is followed by a graph rebuild from
-      // wherever the lead has landed -- with a full reset first when the mode
-      // byte is 0. Both run every time here, because the port's build already
-      // resets when the primitive count changes and a second pass over the same
-      // seed is idempotent.
-      FUN_002582d0_build_follower_navmesh();
+      FUN_002582d0_build_follower_navmesh(reset, orphen::ported::psm2::Vec3{x, y, z});
     };
 
     environment.FUN_002661a8_preload_model = [this](std::uint16_t typeId)
@@ -2209,6 +2207,9 @@ namespace orphen::port
     {
       fieldCamera_.FUN_00217d70_set_manual_camera(eye, lookAt);
     };
+
+    environment.fGpffffad28_followDistance = [this]() { return fieldCamera_.followDistance(); };
+    environment.uGpffffad24_followPitch = [this]() { return fieldCamera_.followPitch(); };
 
     environment.FUN_00267288_set_camera_submode = [this](std::uint8_t subMode)
     { fieldCamera_.cGpffffb6e1_setSubMode(subMode); };
@@ -5457,7 +5458,7 @@ namespace orphen::port
   // Use --spawn for anything that needs to match the game.
   void PortRuntime::applySceneMarkerSpawn()
   {
-    if (spawnOverride_.has_value() || scriptTrace_.leadTeleported())
+    if (spawnOverride_.has_value())
     {
       return;
     }
@@ -7289,15 +7290,7 @@ namespace orphen::port
                 << " at (" << spawn.x << ", " << spawn.y << ", " << spawn.z << ")\n";
     }
 
-    if (scriptTrace_.leadTeleported())
-    {
-      std::cout << "lead teleported by script to (" << scriptTrace_.leadTeleportX() << ", "
-                << scriptTrace_.leadTeleportY() << ", " << scriptTrace_.leadTeleportZ() << ")\n";
-    }
-    else
-    {
-      std::cout << "lead not teleported by script; spawn source is " << spawnSourceLabel_ << '\n';
-    }
+    std::cout << "spawn source is " << spawnSourceLabel_ << '\n';
 
     std::cout << "per-frame entry: " << scriptTrace_.tickRunCount() << " runs, "
               << scriptTrace_.slotRunCount() << " object-script slot runs\n";
@@ -10741,6 +10734,23 @@ namespace orphen::port
     if (!uiFrame)
     {
       dialogueStream_.FUN_00237fc0_update(frameTicks, dialoguePad, sceneScript_.state());
+      // A later page's 0x18, started by the walk rather than by the record
+      // opening.
+      for (const auto &started : dialogueStream_.takeStartedVoices())
+      {
+        std::cout << "[dialogue] next page  (voice " << started.voiceId << ", "
+                  << started.holdFrames << "f)\n";
+        if (voiceAudioEnabled_ && started.voiceId != 0 && voiceIndex_.hasAudio())
+        {
+          const std::vector<std::uint8_t> adpcm = voiceIndex_.readClipAdpcm(started.voiceId);
+          if (!adpcm.empty())
+          {
+            soundEngine_.FUN_00207010_play_voice_line(
+                orphen::ported::sound::decodePsAdpcm(adpcm).samples,
+                static_cast<float>(orphen::ported::sound::kVoiceSampleRate));
+          }
+        }
+      }
     }
     // --glyph-report. Two numbers that separate a dialogue bug from a renderer
     // one: what is in the 300 glyph slots, read back as text, and what the last

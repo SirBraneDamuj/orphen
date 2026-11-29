@@ -69,7 +69,6 @@ namespace orphen::ported::script
     bool tracingCurrentOpcode() const { return tracingCurrentOpcode_; }
     void recordPreloadedResource(std::uint16_t resourceId) { preloadedResources_.push_back(resourceId); }
     void recordRegisteredScript(std::uint32_t scriptId) { registeredScripts_.push_back(scriptId); }
-    void recordLeadTeleport(float x, float y, float z);
     SpawnRecord &beginSpawn() { return spawns_.emplace_back(); }
     SpawnRecord *lastSpawn() { return spawns_.empty() ? nullptr : &spawns_.back(); }
 
@@ -266,10 +265,6 @@ namespace orphen::ported::script
     const std::vector<std::uint32_t> &registeredScripts() const { return registeredScripts_; }
     const std::vector<std::string> &entriesRun() const { return entriesRun_; }
 
-    bool leadTeleported() const { return leadTeleported_; }
-    float leadTeleportX() const { return leadTeleportX_; }
-    float leadTeleportY() const { return leadTeleportY_; }
-    float leadTeleportZ() const { return leadTeleportZ_; }
 
     std::uint32_t unimplementedOpcodeCount() const;
     std::uint32_t unimplementedHitCount() const;
@@ -303,10 +298,6 @@ namespace orphen::ported::script
     std::uint32_t tickRunCount_ = 0;
     std::uint32_t slotRunCount_ = 0;
 
-    bool leadTeleported_ = false;
-    float leadTeleportX_ = 0.0f;
-    float leadTeleportY_ = 0.0f;
-    float leadTeleportZ_ = 0.0f;
   };
 
 } // namespace orphen::ported::script

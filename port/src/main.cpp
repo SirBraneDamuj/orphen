@@ -1,6 +1,8 @@
 #include "platform/sdl_gl_window.h"
 #include "harness/map_viewer.h"
 #include "harness/battle_scenario.h"
+#include "harness/control_script.h"
+#include "harness/control_server.h"
 #include "harness/audio_device.h"
 #include "harness/movie_player.h"
 #include "runtime/port_runtime.h"
@@ -22,6 +24,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <thread>
 
 namespace
 {
@@ -137,6 +140,24 @@ namespace
                  "                  would: a menu, a panel, the tree, or a pick in the\n"
                  "                  world. Repeatable, one click a frame, and the\n"
                  "                  pointer stays on the last so captures show hover.\n"
+                 "  --script <file> drive the run with commands instead of frame\n"
+                 "                  numbers: step, run_until <condition>, press, hold,\n"
+                 "                  stick, place, set, print, expect, screenshot.\n"
+                 "                  Headless unless it holds a screenshot; exits 1 if\n"
+                 "                  an expect or run_until fails. --frames caps it.\n"
+                 "                  Grammar in src/harness/control_script.h.\n"
+                 "  --control-port <port>\n"
+                 "                  take the same commands live over 127.0.0.1:<port>\n"
+                 "                  (0 picks a free port and prints it), one per line,\n"
+                 "                  each answered with what it printed. Plus pause,\n"
+                 "                  resume and quit. Windowed and free-running until\n"
+                 "                  told to pause; with --paused it starts held, and\n"
+                 "                  with --headless there is no window and the game\n"
+                 "                  only ever moves on step and run_until. After a\n"
+                 "                  --script, if both are given.\n"
+                 "  --control-log <file>\n"
+                 "                  write the commands a --control-port session took,\n"
+                 "                  as a script that replays it.\n"
                  "  --screenshot <path>[:<frame>]\n"
                  "                  run one simulation step per frame, write a PPM at\n"
                  "                  <frame> and exit. Deterministic, so two builds can\n"
@@ -996,6 +1017,44 @@ namespace
         continue;
       }
 
+      if (argument == "--control-port")
+      {
+        if (argumentIndex + 1 >= argc)
+        {
+          throw std::runtime_error(std::string(argument) + " requires a port (0 picks a free one)");
+        }
+        config.controlPort = std::stoi(std::string(argv[++argumentIndex]));
+        continue;
+      }
+      if (argument == "--control-log")
+      {
+        if (argumentIndex + 1 >= argc)
+        {
+          throw std::runtime_error(std::string(argument) + " requires a file");
+        }
+        config.controlLogPath = argv[++argumentIndex];
+        continue;
+      }
+      if (argument == "--headless")
+      {
+        config.controlHeadless = true;
+        continue;
+      }
+      if (argument == "--paused")
+      {
+        config.controlPaused = true;
+        continue;
+      }
+      if (argument == "--script")
+      {
+        if (argumentIndex + 1 >= argc)
+        {
+          throw std::runtime_error(std::string(argument) + " requires a file");
+        }
+        config.scriptPath = argv[++argumentIndex];
+        continue;
+      }
+
       if (argument == "--press-jump")
       {
         if (argumentIndex + 1 >= argc)
@@ -1213,7 +1272,38 @@ int main(int argc, char **argv)
       return 0;
     }
 
-    if (config.headlessFrameCount != 0)
+    // --script. Loaded before either loop, because whether it holds a
+    // `screenshot` decides which of them runs it.
+    std::optional<orphen::harness::ControlScript> script;
+    if (!config.scriptPath.empty())
+    {
+      script = orphen::harness::ControlScript::load(config.scriptPath);
+    }
+    const bool live = config.controlPort >= 0;
+    if (!live && (config.controlHeadless || config.controlPaused || !config.controlLogPath.empty()))
+    {
+      throw std::runtime_error("--headless, --paused and --control-log go with --control-port");
+    }
+    if (live && config.controlHeadless && script.has_value() && script->needsWindow())
+    {
+      throw std::runtime_error("--headless: " + config.scriptPath + " takes a screenshot, which needs a window");
+    }
+    const bool headless = live                 ? config.controlHeadless
+                          : script.has_value() ? !script->needsWindow()
+                                               : config.headlessFrameCount != 0;
+    if (live)
+    {
+      if (!script.has_value())
+      {
+        script.emplace();
+      }
+      auto server = std::make_unique<orphen::harness::ControlServer>(config.controlPort);
+      // Flushed, and before the scene loads: a launcher waits on this line.
+      std::cout << "[control] listening on 127.0.0.1:" << server->port() << std::endl;
+      script->goLive(std::move(server), headless, config.controlPaused, config.controlLogPath);
+    }
+
+    if (headless)
     {
       // Heap, not stack -- see the note on the --load-only path above.
       const auto runtimeOwner = std::make_unique<orphen::port::PortRuntime>();
@@ -1228,112 +1318,38 @@ int main(int argc, char **argv)
       std::vector<float> stepMix(framesPerStep * 2, 0.0f);
 
       orphen::port::InputSnapshot input;
-      for (std::uint32_t frameIndex = 0; frameIndex < config.headlessFrameCount; ++frameIndex)
+      // No window, so no screenshot: a script that holds one never gets here.
+      const orphen::harness::ControlHost scriptHost;
+      // A script runs until it ends, with --frames as an optional cap.
+      // Counted at the bottom, by hand: a pass that ran no step is not a frame.
+      for (std::uint32_t frameIndex = 0;
+           config.headlessFrameCount == 0 || frameIndex < config.headlessFrameCount;)
       {
-        // --press-confirm fires Cross on the listed frames, edge-triggered the
-        // same way the window path does, so the interaction probe can be
-        // exercised without a pad or a window.
-        constexpr std::uint16_t kRawPadCross = 0x0040;
-        const bool pressThisFrame =
-            std::find(config.pressConfirmFrames.begin(), config.pressConfirmFrames.end(),
-                      frameIndex + 1) != config.pressConfirmFrames.end();
-        constexpr std::uint16_t kRawPadCircle = 0x0020;
-        constexpr std::uint16_t kRawPadTriangle = 0x0010;
-        const bool attackThisFrame =
-            std::find(config.pressAttackFrames.begin(), config.pressAttackFrames.end(),
-                      frameIndex + 1) != config.pressAttackFrames.end();
-        const bool magicThisFrame =
-            std::find(config.pressMagicFrames.begin(), config.pressMagicFrames.end(),
-                      frameIndex + 1) != config.pressMagicFrames.end();
-        constexpr std::uint16_t kRawPadSquare = 0x0080;
-        const bool jumpThisFrame =
-            std::find(config.pressJumpFrames.begin(), config.pressJumpFrames.end(),
-                      frameIndex + 1) != config.pressJumpFrames.end();
-        input.rawPressedPad = static_cast<std::uint16_t>((pressThisFrame ? kRawPadCross : 0) |
-                                                         (attackThisFrame ? kRawPadCircle : 0) |
-                                                         (magicThisFrame ? kRawPadTriangle : 0) |
-                                                         (jumpThisFrame ? kRawPadSquare : 0));
-        input.rawHeldPad = input.rawPressedPad;
-        // --hold-attack: held only, never newly-pressed after the first frame,
-        // so it arms the moon jump without also starting a sword swing on every
-        // frame of the range.
-        if (config.holdAttackTo != 0 && frameIndex + 1 >= config.holdAttackFrom &&
-            frameIndex + 1 <= config.holdAttackTo)
-        {
-          input.rawHeldPad = static_cast<std::uint16_t>(input.rawHeldPad | kRawPadCircle);
-        }
-
-        // --damage: land a hit on the lead on this frame.
+        // The pad starts every frame released, and the flags and the script
+        // press onto it. `input` itself is carried, because the stick's
+        // newly-pressed edge is taken against last frame's direction bits.
+        const std::uint32_t frame = frameIndex + 1;
+        input.rawPressedPad = 0;
+        input.rawHeldPad = 0;
         input.debugDamageKind = 0;
-        for (const auto &hit : config.damageFrames)
+        input.captureSnapshotRequested = false;
+        orphen::harness::applyPadFlags(config, frame, input);
+        if (!orphen::harness::applyStickFlags(config, frame, input) && !config.holdSticks.empty())
         {
-          if (hit.first == frameIndex + 1)
+          // Outside every --hold-stick range: the stick is let go.
+          orphen::harness::releaseStick(input);
+        }
+        if (script.has_value())
+        {
+          const auto tick = script->beginFrame(runtime, input, scriptHost);
+          if (tick == orphen::harness::ControlTick::Done)
           {
-            input.debugDamageKind = hit.second;
+            break;
           }
-        }
-
-        // --hold-triangle / --hold-circle / --hold-cross / --hold-square. Held
-        // for the whole inclusive range, pressed only on its first frame, which
-        // is exactly what FUN_002462c8's press-then-release pair reads.
-        {
-          constexpr std::uint16_t kHoldBits[9] = {0x0010, 0x0020, 0x0040, 0x0080,
-                                                  0x1000, 0x2000, 0x4000, 0x8000, 0x0800};
-          for (int index = 0; index < 9; ++index)
+          if (tick != orphen::harness::ControlTick::Step)
           {
-            for (const auto &range : config.holdFaceButtons[index])
-            {
-              const std::uint32_t frame = frameIndex + 1;
-              if (frame < range.first || frame > range.second)
-              {
-                continue;
-              }
-              input.rawHeldPad = static_cast<std::uint16_t>(input.rawHeldPad | kHoldBits[index]);
-              if (frame == range.first)
-              {
-                input.rawPressedPad =
-                    static_cast<std::uint16_t>(input.rawPressedPad | kHoldBits[index]);
-              }
-            }
+            continue;
           }
-        }
-
-        const orphen::port::PortRuntimeConfig::HoldStickWindow *heldStick = nullptr;
-        for (const auto &window : config.holdSticks)
-        {
-          if (!window.frames.has_value() ||
-              (frameIndex + 1 >= window.frames->first && frameIndex + 1 <= window.frames->second))
-          {
-            heldStick = &window;
-          }
-        }
-        if (heldStick != nullptr)
-        {
-          input.stickAngle = heldStick->angle;
-          input.stickMagnitude = heldStick->magnitude;
-          input.moveX = std::cos(input.stickAngle);
-          input.moveY = std::sin(input.stickAngle);
-          // DAT_003555FE and DAT_00355600, which FUN_0023B5D8 keeps beside the
-          // pad word every frame. The windowed path already derives them; a
-          // headless run did not, so anything that reads the stick as a
-          // direction -- a dialogue menu, battle target cycling -- was
-          // unreachable from the command line even with --hold-stick.
-          const std::uint16_t stickDirection =
-              orphen::ported::input::FUN_0023b4e8_stick_direction_bits(input.stickMagnitude,
-                                                                      input.stickAngle);
-          input.rawPressedStickDirection =
-              static_cast<std::uint16_t>(stickDirection & ~input.rawStickDirection);
-          input.rawStickDirection = stickDirection;
-        }
-        else if (!config.holdSticks.empty())
-        {
-          // Outside the range: the stick is let go.
-          input.stickAngle = 0.0f;
-          input.stickMagnitude = 0.0f;
-          input.moveX = 0.0f;
-          input.moveY = 0.0f;
-          input.rawPressedStickDirection = 0;
-          input.rawStickDirection = 0;
         }
 
         // Edge-triggered the same way the window path delivers it, so the
@@ -1344,6 +1360,10 @@ int main(int argc, char **argv)
         if (!runtime.update(input))
         {
           break;
+        }
+        if (script.has_value())
+        {
+          script->endFrame(runtime);
         }
 
         if (!config.soundDumpPath.empty())
@@ -1357,6 +1377,7 @@ int main(int argc, char **argv)
           // run.
           runtime.soundEngine().drainPendingKeyOns();
         }
+        ++frameIndex;
       }
       if (!config.soundDumpPath.empty() &&
           orphen::harness::writeStereoWav(config.soundDumpPath, soundDump,
@@ -1366,7 +1387,9 @@ int main(int argc, char **argv)
                   << soundDump.size() / 2 << " frames)\n";
       }
       runtime.printExitReports();
-      return runtime.finishScenario() ? 0 : 1;
+      const bool scenarioPassed = runtime.finishScenario();
+      const bool scriptPassed = !script.has_value() || script->finish();
+      return scenarioPassed && scriptPassed ? 0 : 1;
     }
 
     // 4:3, the shape the game was displayed at. The 3D viewport letterboxes to
@@ -1397,7 +1420,9 @@ int main(int argc, char **argv)
     // with no step between them. The runtime logs the movie instead, and sets
     // the same flags either way.
     orphen::harness::MoviePlayer moviePlayer(window, audio);
-    if (config.movies && config.screenshotPath.empty())
+    // Nor under a script, for the same reason; a live session is someone at
+    // the window as well, and gets its films.
+    if (config.movies && config.screenshotPath.empty() && (!script.has_value() || live))
     {
       runtime.setMovieHost([&moviePlayer](const orphen::port::MovieRequest &request)
                            { return moviePlayer.play(request); });
@@ -1431,6 +1456,29 @@ int main(int argc, char **argv)
     bool running = true;
     LoopStats loopStats;
     const bool capturing = !config.screenshotPath.empty();
+    // A script runs on the same schedule a capture does -- one simulation step
+    // per pass of this loop, whatever the wall clock says -- so its frame
+    // numbers mean what they mean headless. It counts steps rather than
+    // rendered frames, because `render off` stops the second from moving.
+    // A live session is only on that schedule while it is stepping: held it
+    // runs nothing, and released it is an ordinary windowed run.
+    const bool scripted = script.has_value();
+    std::uint32_t scriptSteps = 0;
+    // The front buffer shows the state the simulation is in. False after a
+    // step that was not presented, which is when `screenshot` has to draw.
+    bool bufferCurrent = false;
+    orphen::harness::ControlHost scriptHost;
+    scriptHost.screenshot = [&](const std::string &path)
+    {
+      if (!bufferCurrent)
+      {
+        window.beginFrame(0.025f, 0.03f, 0.035f);
+        runtime.render(window.width(), window.height());
+        window.swapBuffers();
+        bufferCurrent = true;
+      }
+      return window.captureFramebuffer(path.c_str());
+    };
     std::uint32_t renderedFrames = 0;
     bool fastForwarding = false;
     auto fastForwardStart = previousTick;
@@ -1547,126 +1595,42 @@ int main(int argc, char **argv)
         stepped.probeRequested = false;
       };
 
-      // --press-confirm, so a capture run can reach the interaction path the
-      // same way --frames does. Only meaningful alongside --screenshot, where
-      // the step schedule is fixed and the frame number means something.
-      if (std::find(config.pressConfirmFrames.begin(), config.pressConfirmFrames.end(),
-                    renderedFrames + 1) != config.pressConfirmFrames.end())
-      {
-        constexpr std::uint16_t kRawPadCross = 0x0040;
-        stepInput.rawPressedPad = static_cast<std::uint16_t>(stepInput.rawPressedPad | kRawPadCross);
-        stepInput.rawHeldPad = static_cast<std::uint16_t>(stepInput.rawHeldPad | kRawPadCross);
-      }
-
-      if (config.debugOverlay && renderedFrames == 0)
+      // The --press-* / --hold-* / --damage / --hold-stick flags, so a capture
+      // run can reach what --frames can. Only meaningful on a fixed schedule,
+      // where the frame number means something. Outside every --hold-stick
+      // window the real stick or keyboard is left alone.
+      const std::uint32_t scheduleFrame = (scripted ? scriptSteps : renderedFrames) + 1;
+      orphen::harness::applyPadFlags(config, scheduleFrame, stepInput);
+      orphen::harness::applyStickFlags(config, scheduleFrame, stepInput);
+      if (config.debugOverlay && scheduleFrame == 1)
       {
         stepInput.toggleDebugOverlayRequested = true;
       }
-
-      // --hold-stick, as the headless loop applies it, so a capture can walk.
-      // Outside every window the real stick or keyboard is left alone.
+      auto tick = orphen::harness::ControlTick::Free;
+      if (scripted)
       {
-        const orphen::port::PortRuntimeConfig::HoldStickWindow *heldStick = nullptr;
-        for (const auto &window : config.holdSticks)
+        tick = script->beginFrame(runtime, stepInput, scriptHost);
+        if (tick == orphen::harness::ControlTick::Done)
         {
-          if (!window.frames.has_value() ||
-              (renderedFrames + 1 >= window.frames->first && renderedFrames + 1 <= window.frames->second))
-          {
-            heldStick = &window;
-          }
+          break;
         }
-        if (heldStick != nullptr)
+        if (tick == orphen::harness::ControlTick::Step)
         {
-          stepInput.stickAngle = heldStick->angle;
-          stepInput.stickMagnitude = heldStick->magnitude;
-          stepInput.moveX = std::cos(stepInput.stickAngle);
-          stepInput.moveY = std::sin(stepInput.stickAngle);
-          const std::uint16_t stickDirection =
-              orphen::ported::input::FUN_0023b4e8_stick_direction_bits(stepInput.stickMagnitude,
-                                                                      stepInput.stickAngle);
-          stepInput.rawPressedStickDirection =
-              static_cast<std::uint16_t>(stickDirection & ~stepInput.rawStickDirection);
-          stepInput.rawStickDirection = stickDirection;
+          accumulatedSeconds = kFixedStepSeconds;
         }
-      }
-
-      // --damage, the same thing for the harness's damage keys.
-      for (const auto &hit : config.damageFrames)
-      {
-        if (hit.first == renderedFrames + 1)
+        else if (tick == orphen::harness::ControlTick::Idle)
         {
-          stepInput.debugDamageKind = hit.second;
-        }
-      }
-
-      // --press-attack, the same thing for Circle.
-      if (std::find(config.pressAttackFrames.begin(), config.pressAttackFrames.end(),
-                    renderedFrames + 1) != config.pressAttackFrames.end())
-      {
-        constexpr std::uint16_t kRawPadCircle = 0x0020;
-        stepInput.rawPressedPad = static_cast<std::uint16_t>(stepInput.rawPressedPad | kRawPadCircle);
-        stepInput.rawHeldPad = static_cast<std::uint16_t>(stepInput.rawHeldPad | kRawPadCircle);
-      }
-
-      // --press-jump, for Square.
-      if (std::find(config.pressJumpFrames.begin(), config.pressJumpFrames.end(),
-                    renderedFrames + 1) != config.pressJumpFrames.end())
-      {
-        constexpr std::uint16_t kRawPadSquare = 0x0080;
-        stepInput.rawPressedPad = static_cast<std::uint16_t>(stepInput.rawPressedPad | kRawPadSquare);
-        stepInput.rawHeldPad = static_cast<std::uint16_t>(stepInput.rawHeldPad | kRawPadSquare);
-      }
-
-      // --hold-attack, Circle down across a range without re-pressing it.
-      if (config.holdAttackTo != 0 && renderedFrames + 1 >= config.holdAttackFrom &&
-          renderedFrames + 1 <= config.holdAttackTo)
-      {
-        constexpr std::uint16_t kRawPadCircle = 0x0020;
-        stepInput.rawHeldPad = static_cast<std::uint16_t>(stepInput.rawHeldPad | kRawPadCircle);
-      }
-
-      // --press-magic, for Triangle.
-      if (std::find(config.pressMagicFrames.begin(), config.pressMagicFrames.end(),
-                    renderedFrames + 1) != config.pressMagicFrames.end())
-      {
-        constexpr std::uint16_t kRawPadTriangle = 0x0010;
-        stepInput.rawPressedPad = static_cast<std::uint16_t>(stepInput.rawPressedPad | kRawPadTriangle);
-        stepInput.rawHeldPad = static_cast<std::uint16_t>(stepInput.rawHeldPad | kRawPadTriangle);
-      }
-
-      // --hold-triangle / --hold-circle / --hold-cross / --hold-square. The
-      // headless loop has its own copy of this; both key on the frame number
-      // that run's schedule makes meaningful, which under --screenshot is
-      // `renderedFrames` because capture forces one simulation step per frame.
-      // Without this a capture run took the flag and silently never pressed the
-      // button, so a screenshot "during a guard" was of a character standing
-      // still.
-      {
-        constexpr std::uint16_t kHoldBits[9] = {0x0010, 0x0020, 0x0040, 0x0080,
-                                                0x1000, 0x2000, 0x4000, 0x8000, 0x0800};
-        for (int index = 0; index < 9; ++index)
-        {
-          for (const auto &range : config.holdFaceButtons[index])
-          {
-            const std::uint32_t frame = renderedFrames + 1;
-            if (frame < range.first || frame > range.second)
-            {
-              continue;
-            }
-            stepInput.rawHeldPad =
-                static_cast<std::uint16_t>(stepInput.rawHeldPad | kHoldBits[index]);
-            if (frame == range.first)
-            {
-              stepInput.rawPressedPad =
-                  static_cast<std::uint16_t>(stepInput.rawPressedPad | kHoldBits[index]);
-            }
-          }
+          // Held. The window is still polled and drawn, so the fly camera and
+          // the inspector work on the frozen frame.
+          accumulatedSeconds = 0.0f;
         }
       }
 
       // Never while capturing: --screenshot promises one step per frame at a
-      // named frame number, and a held key must not be able to move it.
-      const bool fastForward = input.fastForwardHeld && !capturing;
+      // named frame number, and a held key must not be able to move it. Nor
+      // while a script has the game.
+      const bool fastForward =
+          input.fastForwardHeld && !capturing && tick == orphen::harness::ControlTick::Free;
       if (fastForward != fastForwarding)
       {
         if (fastForward)
@@ -1724,6 +1688,12 @@ int main(int argc, char **argv)
           accumulatedSeconds -= kFixedStepSeconds;
           ++loopStats.simSteps;
           consumeEdgeTriggered(stepInput);
+          bufferCurrent = false;
+          if (scripted)
+          {
+            ++scriptSteps;
+            script->endFrame(runtime);
+          }
         }
       }
       loopStats.simMicros += microsSince(simStart);
@@ -1777,7 +1747,16 @@ int main(int argc, char **argv)
           std::chrono::duration<float>(std::chrono::steady_clock::now() - lastPresentTick).count() >=
               kFastForwardPresentSeconds ||
           runtime.hasPendingSnapshotImage();
-      if (present)
+      // `render off`: the script is sprinting. A 'G' snapshot still gets its
+      // photograph.
+      const bool skipPresent =
+          scripted && !script->renderEnabled() && !runtime.hasPendingSnapshotImage();
+      if (skipPresent && tick == orphen::harness::ControlTick::Idle)
+      {
+        // Nothing to step and nothing to draw: do not spin on the socket.
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+      }
+      if (present && !skipPresent)
       {
         const auto renderStart = std::chrono::steady_clock::now();
         window.beginFrame(0.025f, 0.03f, 0.035f);
@@ -1803,6 +1782,7 @@ int main(int argc, char **argv)
         lastPresentTick = std::chrono::steady_clock::now();
 
         ++renderedFrames;
+        bufferCurrent = true;
       }
 
       // 'G' during play. The runtime has already written the text; photograph
@@ -1845,7 +1825,9 @@ int main(int argc, char **argv)
     // dropped -- which matters most for the reports that can only be filled
     // from render(), since headless never calls it.
     runtime.printExitReports();
-    return runtime.finishScenario() ? 0 : 1;
+    const bool scenarioPassed = runtime.finishScenario();
+    const bool scriptPassed = !script.has_value() || script->finish();
+    return scenarioPassed && scriptPassed ? 0 : 1;
   }
   catch (const std::exception &error)
   {

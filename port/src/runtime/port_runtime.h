@@ -5,6 +5,7 @@
 #include "runtime/movie_host.h"
 #include "harness/map_viewer.h"
 #include "harness/battle_scenario.h"
+#include "harness/control_script.h"
 #include "runtime/original_lead_player.h"
 #include "ported/camera/original_field_camera.h"
 #include "ported/original_random.h"
@@ -334,6 +335,17 @@ namespace orphen::port
     // holds are merged into holdFaceButtons at parse time; see
     // harness/battle_scenario.h for the rules on what it may touch.
     std::optional<orphen::harness::BattleScenario> scenario;
+    // --script <file>: a control script (harness/control_script.h). Read by
+    // main(), which owns the frame loop the script drives.
+    std::string scriptPath;
+    // --control-port <port>: take the same commands live over a loopback
+    // socket (harness/control_server.h). -1 is off; 0 asks for a free port.
+    // --headless runs it without a window, --paused starts a windowed one
+    // held, and --control-log writes the session out as a script.
+    int controlPort = -1;
+    bool controlHeadless = false;
+    bool controlPaused = false;
+    std::string controlLogPath;
     // --hold-stick <angle>,<magnitude>: drive the analog stick for every
     // headless or capture frame, so movement-driven behaviour -- footsteps
     // above all -- is reachable without a pad. Magnitude is the original's
@@ -420,6 +432,26 @@ namespace orphen::port
     // --scenario: settle the last frame, print one line per expectation and
     // a total. False when any expectation failed; true with no scenario.
     bool finishScenario();
+
+    // == --script (harness/control_script.h) ==
+    //
+    // What a control script reads and pokes between simulation steps. Harness
+    // only: nothing in update() calls any of it, so a run without a script
+    // cannot tell it is here.
+    std::uint32_t frameCount() const { return frameCount_; }
+    // Every value the subject currently has: one for most, one per matching
+    // entity for type:N, none for a free slot.
+    std::vector<double> controlValues(const orphen::harness::ControlSubject &subject) const;
+    void controlPrintEntities() const;
+    // The probe flags, applied now rather than at a frame number. Each prints
+    // the same "harness probe" line its flag does.
+    void controlSetEventFlag(std::uint32_t flagId);
+    void controlSetWork(std::uint32_t index, std::uint32_t value);
+    void controlSetHp(const orphen::harness::ScenarioTarget &target, std::uint32_t value);
+    // +0x20, +0x24, +0x28 in that order, every frame until controlUnplace.
+    void controlPlace(int slot, const orphen::ported::psm2::Vec3 &position);
+    void controlUnplace(int slot);
+    void controlArmStream(std::uint32_t offset);
 
     // --frame-stats. main() owns the loop, so it owns the simulation and
     // buffer-swap timings; the render breakdown is collected in here and read
@@ -612,9 +644,11 @@ namespace orphen::port
     bool DAT_00355030_skipCornerCut_ = false;
 
     // FUN_002582d0. Called once per map load with the lead's spawn point, and
-    // again from opcode 0xAB, which is how a scene that has opened a door or
-    // swapped an area gets the new geometry into the graph.
+    // again from opcode 0xAB with the point the script names, which is how a
+    // scene that has opened a door or swapped an area gets the new geometry
+    // into the graph. The load wipes first; 0xAB does only in its mode 0.
     void FUN_002582d0_build_follower_navmesh();
+    void FUN_002582d0_build_follower_navmesh(bool reset, const orphen::ported::psm2::Vec3 &seed);
     void printPoseReport(std::size_t slot) const;
 
     // 'G' in play. One frame's worth of everything the pose pipeline decided,
