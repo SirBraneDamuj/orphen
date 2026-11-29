@@ -162,6 +162,13 @@ namespace orphen::ported::player
         context.setItemSceneRenderState(true);
       }
 
+      // FUN_002340E0's spin ends on FUN_00255CE8(0xFF) once its done byte
+      // flips, so the backdrop is covered from this frame on.
+      if (context.FUN_00255ce8_black_quad)
+      {
+        context.FUN_00255ce8_black_quad(0xFF);
+      }
+
       // The camera snapshot FUN_00233eb8 later restores is the third; the
       // FUN_00217d70 below saves what state 0x13 needs on its own.
 
@@ -195,8 +202,8 @@ namespace orphen::ported::player
         FUN_00225bf0_set_state(*context.player, 0x0F, kAnimationOpenChest);
         context.player->flags06 |= kHoldOnLastKeyframe;
       }
-      // FUN_00255ce8(0xff) reprograms the full-screen quad's vertex colour
-      // every frame of the cutscene. The port's fade owns that surface.
+      // FUN_00255ce8(0xff) is the black underlay quad, not the fade; the
+      // dispatcher emits it for 0x0E..0x13.
     }
 
     // ---------------------------------------------------------------------
@@ -522,7 +529,8 @@ namespace orphen::ported::player
 
   void FUN_00251ed8_step_chest_cutscene(const ChestCutsceneContext &context)
   {
-    switch (context.player->state60)
+    const std::uint16_t enteredState = context.player->state60;
+    switch (enteredState)
     {
     case 0x0C:
       state0C_armFadeOut(context);
@@ -556,6 +564,13 @@ namespace orphen::ported::player
       break;
     default:
       break;
+    }
+
+    // 0x0E..0x13 each finish on FUN_00255CE8(0xFF), keyed on the state the
+    // frame started in: 0x13's restore frame still emits it at 0x0025543C.
+    if (enteredState >= 0x0E && enteredState <= 0x13 && context.FUN_00255ce8_black_quad)
+    {
+      context.FUN_00255ce8_black_quad(0xFF);
     }
   }
 

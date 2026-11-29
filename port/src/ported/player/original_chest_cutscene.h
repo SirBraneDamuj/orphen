@@ -163,6 +163,15 @@ namespace orphen::ported::player
     // it. The values live with the renderer, so the caller owns them; see
     // PortRuntime::setItemSceneRenderState for the constants.
     std::function<void(bool enable)> setItemSceneRenderState;
+
+    // FUN_00255CE8(alpha): the full-screen black quad in GS sort bucket 2,
+    // under the map and over the backdrop. States 0x0E..0x13 all end on
+    // FUN_00255CE8(0xFF) -- 0x0E, 0x10, 0x11, 0x12 and 0x13 as a tail `j`,
+    // 0x0F as a `jal` every path reaches -- and state 0x0D's FUN_002342C0
+    // emits it through FUN_002340E0's spin. It is what stops a scene's
+    // backdrop (s03_e005's sky and sea) showing through the near-transparent
+    // map; a scene with no backdrop has only the black clear behind it.
+    std::function<void(std::uint8_t alpha)> FUN_00255ce8_black_quad;
   };
 
   // One frame of whichever cutscene state the player is in.

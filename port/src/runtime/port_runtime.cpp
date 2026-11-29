@@ -10850,9 +10850,10 @@ namespace orphen::port
       mapViewer_.setScreenLayerQuads({});
     }
 
-    // FUN_00255CE8 is called once per frame by state 0x1B and by nothing else,
-    // so the alpha is spent here and cleared: the quad stops the frame the
-    // state does.
+    // FUN_00255CE8 emits one quad into this frame's packet list -- the game
+    // over's state 0x1B, chest states 0x0D..0x13 and the equip screen each
+    // call it every frame they want it -- so the alpha is spent here and
+    // cleared: the quad stops the frame its caller does.
     mapViewer_.setWorldUnderlayAlpha(DAT_00255ce8_underlayAlpha_);
     DAT_00255ce8_underlayAlpha_ = 0;
 
@@ -11166,6 +11167,7 @@ namespace orphen::port
     context.DAT_00355700_globalFadeCap = &DAT_00355700_globalFadeCap_;
     context.entityFlagSnapshot = &chestEntityFlagSnapshot_;
     context.setItemSceneRenderState = [this](bool enable) { setItemSceneRenderState(enable); };
+    context.FUN_00255ce8_black_quad = [this](std::uint8_t alpha) { DAT_00255ce8_underlayAlpha_ = alpha; };
     context.DAT_003437b8_itemCounts = sceneScript_.state().DAT_003437b8_itemCounts;
     context.buildItemEntity = [this](std::size_t chestSlot, std::int16_t itemId) {
       return buildChestItemEntity(chestSlot, itemId);

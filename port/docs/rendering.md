@@ -148,6 +148,17 @@ orphen_port --disc-root disc --scene s01_e024 --spawn -4.5,-10.5,0 \
             --press-confirm 60,500 --screenshot out/c.ppm:680
 ```
 
+**A scene with a backdrop needs the black quad too.** "The fog-colour clear"
+is only what shows through in a scene with no background model. In
+`s03_e005` the sky and sea (`FUN_0020C290`, drawn every field frame,
+uncapped) showed through instead. What covers them on hardware is
+`FUN_00255CE8(0xFF)`, the bucket-2 quad under the map that the game over also
+uses: states `0x0E`..`0x13` all end on it (five as a tail `j 0x255CE8`,
+`0x0F` as a `jal` every path reaches), and `0x0D`'s `FUN_002342C0` emits it
+through `FUN_002340E0`. The port had read it as part of the fade. It now goes
+through `ChestCutsceneContext::FUN_00255ce8_black_quad`, as the game over's
+does.
+
 Two frames matter: the second confirm is what dismisses the caption, and without
 it the run stops at state `0x12` and the last four states never run.
 
