@@ -73,10 +73,25 @@ The three lighting switches and their defaults:
 |---|---|---|
 | dynamic point lights | on | `--lighting-no-points` turns off |
 | unlit flag (decals drawn at vertex colour) | on | `--lighting-no-unlit` turns off |
-| per-material light floor (VU1 `0x01d1` `MAXz`) | **off** -- retracted, below | `--lighting-floor` turns on |
+| light floor (VU1 `0x01d1` `MAXz`), **entity** draws | on -- confirmed, below | `--lighting-no-entity-floor` turns off |
+| light floor (VU1 `0x01d1` `MAXz`), **map** draws | **off** -- retracted, below | `--lighting-floor` turns on |
 
-`--lighting-all` turns on both of the last two; `--lighting-unlit` and
+`--lighting-all` turns on the unlit flag and the map floor; `--lighting-unlit` and
 `--lighting-no-floor` are kept as aliases for the default.
+
+**The entity floor is confirmed (s03_e002).** The same `MAXz`, with header byte
+14 = `~primitive[+0x0D]` (`FUN_00212058:228`). The arrival shot lights the party
+from (-0.67, 0.67, 0.33) -- `DAT_003439C8` negated, read back out of VU1
+`0x2a0..0x2a2` in a save state -- with the camera on the far side, so every face
+turned to it is back-lit, and VU1 holds ambient (0, 40, 40), light 0
+(200, 200, 200) and nothing in lights 1..3. Without the floor the faces go dark
+teal; hardware has them bright. Magnus's face: (149, 137, 71) hardware,
+(73, 80, 44) without the floor, (144, 132, 76) with it; his sleeve (88, 126, 132)
+against (69, 107, 110) / (91, 129, 133). `s01_e024` could not show it -- its
+light has no y component and its floors sit under what the geometry already
+gets, so the floor moves 0.4% of its pixels. The map floor is a separate
+question: the shop-wall evidence below is about a map primitive, and this scene's
+map regions do not move either way.
 
 ## The lantern's light pool: the unlit flag, and the GS's missing octave
 

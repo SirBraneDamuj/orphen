@@ -396,6 +396,11 @@ namespace
         config.applyLightFloor = true;
         continue;
       }
+      if (argument == "--lighting-no-entity-floor")
+      {
+        config.applyEntityLightFloor = false;
+        continue;
+      }
       if (argument == "--lighting-no-unlit")
       {
         config.applyUnlitFlag = false;

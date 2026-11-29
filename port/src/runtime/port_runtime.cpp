@@ -380,6 +380,7 @@ namespace orphen::port
     printRenderReport_ = config.printRenderReport;
     printGleamReport_ = config.printGleamReport;
     mapViewer_.mutableSceneLighting().applyLightFloor = config.applyLightFloor;
+    mapViewer_.mutableSceneLighting().applyEntityLightFloor = config.applyEntityLightFloor;
     mapViewer_.mutableSceneLighting().applyUnlitFlag = config.applyUnlitFlag;
     drawBackgroundModels_ = config.drawBackgroundModels;
     drawHazeField_ = config.drawHazeField;
@@ -3142,6 +3143,7 @@ namespace orphen::port
     // setSceneLighting replaces the block wholesale, so the toggles have to be
     // carried across or a scene change would silently turn them back off.
     lighting.applyLightFloor = mapViewer_.sceneLighting().applyLightFloor;
+    lighting.applyEntityLightFloor = mapViewer_.sceneLighting().applyEntityLightFloor;
     lighting.applyUnlitFlag = mapViewer_.sceneLighting().applyUnlitFlag;
     mapViewer_.setSceneLighting(lighting);
   }
@@ -9188,6 +9190,8 @@ namespace orphen::port
               << "  (VU1 mem[0x18], DAT_00314800)\n"
               << "[render] lighting toggles: floor="
               << (mapViewer_.sceneLighting().applyLightFloor ? "on" : "off")
+              << " entity-floor="
+              << (mapViewer_.sceneLighting().applyEntityLightFloor ? "on" : "off")
               << " unlit=" << (mapViewer_.sceneLighting().applyUnlitFlag ? "on" : "off")
               << " points=" << (suppressPointLights_ ? "off" : "on") << "/"
               << mapViewer_.sceneLighting().pointLightCount

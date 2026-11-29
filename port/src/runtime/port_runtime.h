@@ -174,6 +174,9 @@ namespace orphen::port
     // --lighting-floor, so a regression is attributable to exactly one of them.
     // --gleam-report measures the specular pass without drawing it.
     bool applyLightFloor = false;
+    // The entity path's floor is hardware-confirmed (s03_e002) and on;
+    // --lighting-no-entity-floor A/Bs it. See SceneLighting.
+    bool applyEntityLightFloor = true;
     bool applyUnlitFlag = true;
     // The dynamic point lights default ON, unlike the two above: the VU0 list
     // they are built from was read back out of a save state and matched the

@@ -161,6 +161,16 @@ namespace orphen::ported::render
     // (30, 22, 16) on hardware and (28, 22, 17) without the floor against
     // (32, 24, 18) with it.
     bool applyLightFloor = false;
+    // The same MAXz on the *entity* path, where header byte 14 is
+    // ~primitive[+0x0D] (FUN_00212058:228). On by default: it is confirmed on
+    // hardware where the map's was not. s03_e002's arrival lights the party
+    // from (-0.67, 0.67, 0.33) with the camera on the far side, so every face
+    // turned to the camera is back-lit; VU1 memory holds the same light, the
+    // same ambient (0, 40, 40) and no lights 1..3, and the faces are still
+    // bright. Magnus's face is (149, 137, 71) on hardware, (73, 80, 44)
+    // without the floor and (144, 132, 76) with it. s01_e024 could not show
+    // this: its light is overhead with no y component.
+    bool applyEntityLightFloor = true;
     // Subdraw pass blending is NOT a toggle -- it is always on. The draw loop
     // walks every pass and takes its blend mode from the subdraw's texFlags:
     // FUN_00212058:139 puts the mode nibble in plVar5[6], :217 writes draw

@@ -1370,7 +1370,7 @@ namespace orphen::harness
               g_sceneLighting->modulator(
                   orphen::harness::posedWorldNormal(model, palette, bone,
                                                     model.normals[normalIndex]),
-                  g_sceneLighting->applyLightFloor
+                  g_sceneLighting->applyEntityLightFloor
                       ? orphen::ported::render::SceneLighting::floorFromSourceByte(
                             primitive.alphaByte)
                       : 0.0f,
