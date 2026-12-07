@@ -2,6 +2,7 @@
 
 #include "ported/battle/battle_tables.h"
 
+#include <cmath>
 #include <cstdio>
 #include <iostream>
 
@@ -1386,14 +1387,18 @@ namespace orphen::ported::battle
         //   0x80  the same, but a bounce parks the script here and it is tried
         //         again next frame -- unless the actor has died in the meantime
         //
-        // The sub-ops this port does not carry -- 0x40, the party-side spell
-        // chooser that rolls DAT_0031DA2E against the four button masks, 0x10
-        // and 0x20 -- are player auto-battle and are not on an enemy's path.
+        // and three that only a party member's script uses -- the companions'
+        // whole AI (FUN_00243F80 installs it, PTR_DAT_0031D1A8):
         //
-        // Every path returns 0, so an order is the last thing a script does in
-        // a frame.
+        //   0x40  roll a loadout slot and order it
+        //   0x10  order the slot `+0x02` names
+        //   0x20  turn a held charge into its release
+        //
+        // See FUN_00240d78_party_order. Every path returns 0, so an order is
+        // the last thing a script does in a frame.
         const std::int8_t sub = read<std::int8_t>(pc + 1);
-        if (sub != 1 && sub != 2 && sub != -0x80)
+        const bool partySub = sub == 0x40 || sub == 0x10 || sub == 0x20;
+        if (sub != 1 && sub != 2 && sub != -0x80 && !partySub)
         {
           handled = false;
           break;
@@ -1414,6 +1419,16 @@ namespace orphen::ported::battle
         const bool bound = slot >= 0 &&
                            static_cast<std::size_t>(slot) < orphen::ported::entity::kEntitySlotCount &&
                            pool != nullptr;
+        if (partySub)
+        {
+          if (bound && FUN_00240d78_party_order(sub, pc, pool->slot(static_cast<std::size_t>(slot)),
+                                                environment, result))
+          {
+            block.pc = pc + 4;
+          }
+          yield = 0;
+          break;
+        }
         std::int32_t accepted = 1;
         if (bound)
         {
@@ -1466,8 +1481,9 @@ namespace orphen::ported::battle
         //   2  the operand times the number of enemies in the fight
         //   3  a random operand, times the same
         //
-        // Sub-op 1 reads a party table this class does not own and no enemy
-        // script uses it; it halts rather than guessing.
+        // Sub-op 1 is the companions' (PTR_DAT_0031D1A8): `rand % a + a`,
+        // where `a` is the member's aggression halfword at DAT_0031DAD4 +
+        // (n - 1) * 0xC, n the block entity's +0x95, and zero reads as one.
         std::int16_t remaining = block.yield;
         if (remaining == 0)
         {
@@ -1482,6 +1498,27 @@ namespace orphen::ported::battle
                   static_cast<std::int32_t>(environment.FUN_00216868_random() & 0xFFFFu) %
                   static_cast<std::int32_t>(static_cast<std::int16_t>(operand | 1u)));
             }
+          }
+          else if (sub == 1)
+          {
+            std::int32_t aggression = 1;
+            const std::int32_t self = blockEntity(selfRef(block), environment);
+            if (self >= 0 && pool != nullptr &&
+                static_cast<std::size_t>(self) < orphen::ported::entity::kEntitySlotCount &&
+                environment.DAT_0031d300_read)
+            {
+              const std::int32_t n = static_cast<std::int8_t>(pool->slot(static_cast<std::size_t>(self)).byte95);
+              const auto value = static_cast<std::int16_t>(environment.DAT_0031d300_read(
+                  static_cast<std::uint32_t>(0x0031DAD4 + (n - 1) * 0x0C), 2));
+              if (value != 0)
+              {
+                aggression = value;
+              }
+            }
+            const std::uint32_t draw =
+                environment.FUN_00216868_random ? (environment.FUN_00216868_random() & 0xFFFFu) : 0u;
+            ticks = static_cast<std::int16_t>(
+                static_cast<std::int16_t>(static_cast<std::int32_t>(draw) % aggression) + aggression);
           }
           else if (sub == 2 || sub == 3)
           {
@@ -2315,6 +2352,535 @@ namespace orphen::ported::battle
       }
     }
     return -1;
+  }
+
+  // FUN_00240D78:76-311, the party half of the order: what a companion's AI
+  // script (PTR_DAT_0031D1A8) asks for. All three address the member through
+  // its entity's +0x95, `n`, so the member index is `n - 1` and the tables
+  // FUN_00240D78 reads are indexed by one or the other exactly as written:
+  //
+  //   DAT_0031DA6C + m*4    member flags; 0x400 or 0x40 holds the order
+  //   DAT_0031DA2E + m*3+i  loadout kind of slot i: 0 a weapon swing, >0, -1
+  //                         and < -1 the three spell families
+  //   DAT_0031DAD9..DC + m*0xC  one weight per kind, signed bytes
+  //   DAT_0031DA65 + n      the slot that was picked
+  //   DAT_0031D7BE/BF + m*0x3C  control +0x0E / +0x0F, pending and current
+  //   DAT_0031D3A0 + n*0x64 party record +0x3C, the charge timer
+  bool BattleEncounter::FUN_00240d78_party_order(std::int8_t sub,
+                                                 std::uint32_t pc,
+                                                 const orphen::ported::entity::OriginalEntity &entity,
+                                                 const VmEnvironment &environment,
+                                                 VmStepResult &result)
+  {
+    const auto tables = [&](std::uint32_t address, int width) -> std::uint32_t {
+      return environment.DAT_0031d300_read ? environment.DAT_0031d300_read(address, width) : 0u;
+    };
+    const auto setTables = [&](std::uint32_t address, int width, std::uint32_t value) {
+      if (environment.DAT_0031d300_write)
+      {
+        environment.DAT_0031d300_write(address, width, value);
+      }
+    };
+    const std::int32_t n = static_cast<std::int8_t>(entity.byte95);
+    const std::int32_t m = n - 1;
+    const auto u = [](std::int32_t v) { return static_cast<std::uint32_t>(v); };
+    const auto current = [&]() -> std::uint8_t {
+      return static_cast<std::uint8_t>(tables(u(0x0031D7BF + m * 0x3C), 1));
+    };
+    const auto order = [&](std::uint8_t action) -> std::int32_t {
+      const std::int32_t accepted = FUN_00244248_request_action(environment, n, action, false);
+      if (accepted < 0)
+      {
+        ++result.actionsRefused;
+      }
+      else
+      {
+        ++result.actionsRequested;
+      }
+      return accepted;
+    };
+    // FUN_002493B8: control +0x2C, the target, with values below -3 negated.
+    const auto target = [&]() -> std::int32_t {
+      std::int16_t value = static_cast<std::int16_t>(tables(u(0x0031D7A0 + n * 0x3C), 2));
+      if (value < -3)
+      {
+        value = static_cast<std::int16_t>(-value);
+      }
+      return value;
+    };
+    const std::uint32_t charge = u(0x0031D3A0 + n * 0x64);
+    const auto random16 = [&]() -> std::uint32_t {
+      return environment.FUN_00216868_random ? (environment.FUN_00216868_random() & 0xFFFFu) : 0u;
+    };
+
+    if (sub == 0x40)
+    {
+      // :76-78. Either flag holds the script on this order, PC unmoved.
+      const std::uint32_t flags = tables(u(0x0031DA6C + m * 4), 4);
+      if ((flags & 0x400u) != 0 || (flags & 0x40u) != 0)
+      {
+        return false;
+      }
+      // :82. Targets 0 and 1 skip the order. The test is unsigned
+      // (`andi 0xFFFF; sltiu 2` at 0x00240EDC), so "no target", -1, reads
+      // as 0xFFFF and rolls like any enemy would.
+      if (static_cast<std::uint16_t>(target()) < 2)
+      {
+        return true;
+      }
+      // :83-89. The swing is two orders: 0x86 closes in, and once it is the
+      // current action the same order comes round again as 0x85, the strike.
+      if (current() == 0x86)
+      {
+        return order(0x85) >= 0;
+      }
+
+      // :90-115. Count the slots of each kind and take that kind's weight.
+      // The weights are signed bytes widened to halfwords.
+      std::uint16_t count[4] = {0, 0, 0, 0};
+      std::uint16_t weight[4] = {0, 0, 0, 0};
+      const auto kindOf = [&](std::int32_t slot) -> std::int8_t {
+        return static_cast<std::int8_t>(tables(u(0x0031DA2E + m * 3 + slot), 1));
+      };
+      for (std::int32_t slot = 0; slot < 3; ++slot)
+      {
+        const std::int8_t kind = kindOf(slot);
+        std::int32_t which = -1;
+        if (kind == 0)
+        {
+          which = 0;
+        }
+        else if (kind > 0)
+        {
+          which = 1;
+        }
+        else if (kind < -1)
+        {
+          which = 2;
+        }
+        else
+        {
+          which = 3;
+        }
+        ++count[which];
+        weight[which] = static_cast<std::uint16_t>(static_cast<std::int16_t>(
+            static_cast<std::int8_t>(tables(u(0x0031DAD9 + m * 0x0C + which), 1))));
+      }
+      const std::uint32_t total =
+          (static_cast<std::uint32_t>(weight[0]) + weight[3] + weight[2] + weight[1]) & 0xFFFFu;
+      if (total == 0)
+      {
+        return true;
+      }
+      const std::uint32_t roll = random16() % total;
+
+      // The n-th slot, in order, whose kind matches -- n rolled out of how many
+      // there are.
+      const auto pick = [&](std::int32_t which, auto matches) -> std::int32_t {
+        std::uint32_t nth = count[which] != 0 ? random16() % count[which] : 0u;
+        std::int32_t slot = 0;
+        if (!matches(kindOf(0)))
+        {
+          goto search;
+        }
+        while (nth != 0)
+        {
+          --nth;
+        search:
+          do
+          {
+            ++slot;
+            if (slot > 2)
+            {
+              return slot;
+            }
+          } while (!matches(kindOf(slot)));
+        }
+        return slot;
+      };
+
+      if (weight[0] != 0 && roll < weight[0])
+      {
+        // :269-280. A swing: wind the attack entity up and close in. The PC
+        // stays, so the next frame comes back here to turn 0x86 into 0x85.
+        const std::int32_t slot = pick(0, [](std::int8_t kind) { return kind == 0; });
+        if (environment.DAT_0031da9c_windUpAttack && environment.DAT_0031da9c_windUpAttack(m))
+        {
+          setTables(u(0x0031DA65 + n), 1, static_cast<std::uint32_t>(slot));
+          order(0x86);
+          return false;
+        }
+        return true;
+      }
+      std::uint8_t action = 0;
+      std::int32_t slot = 0;
+      if (weight[1] != 0 && roll < static_cast<std::uint32_t>(weight[0]) + weight[1])
+      {
+        slot = pick(1, [](std::int8_t kind) { return kind > 0; });
+        action = 0x8A;
+      }
+      else if (weight[2] != 0 &&
+               roll < static_cast<std::uint32_t>(weight[0]) + weight[1] + weight[2])
+      {
+        slot = pick(2, [](std::int8_t kind) { return kind < -1; });
+        action = 0x8C;
+      }
+      else if (weight[3] != 0 &&
+               roll < static_cast<std::uint32_t>(weight[0]) + weight[3] + weight[2] + weight[1])
+      {
+        slot = pick(3, [](std::int8_t kind) { return kind == -1; });
+        action = 0x8E;
+      }
+      else
+      {
+        return true;
+      }
+      setTables(u(0x0031DA65 + n), 1, static_cast<std::uint32_t>(slot));
+      return order(action) >= 0;
+    }
+
+    if (sub == 0x10)
+    {
+      // :289-307. Order the named slot by which of the four button masks its
+      // bit is in; the last match wins, and none at all orders 6.
+      const std::uint8_t slot = read<std::uint8_t>(pc + 2);
+      setTables(u(0x0031DA65 + n), 1, slot);
+      const std::uint32_t mask = read<std::uint32_t>(0x0031D168u + static_cast<std::uint32_t>(
+                                                                       static_cast<std::int8_t>(slot)) *
+                                                                       4u);
+      const std::uint32_t masks = u(0x0031DC1C + m * 0x28);
+      std::uint8_t action = 6;
+      if ((tables(masks, 4) & mask) != 0)
+      {
+        action = 0x85;
+      }
+      if ((tables(masks + 8, 4) & mask) != 0)
+      {
+        action = 0x8A;
+      }
+      if ((tables(masks + 0x10, 4) & mask) != 0)
+      {
+        action = 0x8C;
+      }
+      if ((tables(masks + 0x18, 4) & mask) != 0)
+      {
+        action = 0x8E;
+      }
+      return order(action) >= 0;
+    }
+
+    // sub == 0x20, :309-329. The release, written straight into the pending
+    // byte. A spell family 2 charge past level 4 is cut back to 4 first.
+    const std::uint32_t pending = u(0x0031D7BE + m * 0x3C);
+    const std::uint8_t now = current();
+    if (now == 0x8A)
+    {
+      setTables(pending, 1, 0x8B);
+    }
+    else if (now == 0x8C)
+    {
+      setTables(pending, 1, 0x8D);
+      // FUN_00249270(entity, 0x780): the charge in 0x780-tick levels, capped
+      // at 0x2580 first.
+      std::int16_t level = static_cast<std::int16_t>(tables(charge, 2));
+      if (level > 0x2580)
+      {
+        level = 0x2580;
+      }
+      if (level / 0x780 > 4)
+      {
+        setTables(charge, 2, static_cast<std::uint32_t>(4 * 0x780)); // FUN_002492D0
+      }
+    }
+    else if (now == 0x8E)
+    {
+      setTables(pending, 1, 0x8F);
+    }
+    else if (now != 0x86 && now != 0x85 && now != 0x84 && now != 0x87)
+    {
+      setTables(charge, 2, 0); // FUN_00249108
+      if (current() != 0x83)
+      {
+        setTables(pending, 1, 6);
+      }
+    }
+    return true;
+  }
+
+  // FUN_00247B68 on party control block `member`: keep +0x2C on the enemy the
+  // ring cursor names if it is still a fair target, else walk the ring once
+  // round from the cursor for the next one that is. Returns the pool slot
+  // aimed at, or -1 when the ring holds nobody.
+  std::int32_t BattleEncounter::FUN_00247b68_ring_target(std::int32_t member,
+                                                         const VmEnvironment &environment)
+  {
+    if (!environment.DAT_0031d300_read || !environment.DAT_0031d300_write || environment.pool == nullptr)
+    {
+      return -1;
+    }
+    const auto u = [](std::int32_t v) { return static_cast<std::uint32_t>(v); };
+    const std::uint32_t block = u(0x0031D7B0 + member * 0x3C);
+    const auto byteAt = [&](std::uint32_t offset) {
+      return static_cast<std::int8_t>(environment.DAT_0031d300_read(block + offset, 1));
+    };
+    const auto aim = [&](std::int32_t slot) {
+      // +0x2C directly, then FUN_00249388 on the block's own entity -- the
+      // same halfword a second time.
+      environment.DAT_0031d300_write(block + 0x2C, 2, static_cast<std::uint32_t>(slot));
+    };
+    // A record that can be fought: an entity, alive, not mid-spawn (0x11 in
+    // either action byte).
+    const auto fightable = [&](const BlockRef &ref, std::int32_t &slot, bool flag40Blocks) -> bool {
+      slot = blockEntity(ref, environment);
+      if (slot < 0 || static_cast<std::size_t>(slot) >= orphen::ported::entity::kEntitySlotCount)
+      {
+        return false;
+      }
+      const auto &entity = environment.pool->slot(static_cast<std::size_t>(slot));
+      return static_cast<std::int16_t>(entity.staggerTimer12a) > 0 && entity.typeId00 != 0 &&
+             (!flag40Blocks || (blockField(ref, actor::kFlags38, 4, environment) & 0x40u) == 0) &&
+             blockField(ref, actor::kPendingAction0e, 1, environment) != 0x11 &&
+             blockField(ref, actor::kCurrentAction0f, 1, environment) != 0x11;
+    };
+
+    if (byteAt(0x1D) == 0)
+    {
+      return -1;
+    }
+    std::int32_t target = static_cast<std::int16_t>(environment.DAT_0031d300_read(block + 0x2C, 2));
+    if (target < 0)
+    {
+      target = static_cast<std::int16_t>(-target);
+    }
+    std::int8_t cursor = byteAt(0x1C);
+    if (target == 0)
+    {
+      // `lb a0, 0x1D(s1)` is still in a0: the slot carrying the ring's first id.
+      target = FUN_00248f18_find_by_tag(*environment.pool, static_cast<std::uint8_t>(byteAt(0x1D)));
+    }
+
+    const BlockRef held = FUN_0023eba0_lookup(static_cast<std::uint8_t>(byteAt(0x1D + cursor)), true,
+                                              environment);
+    if (held.valid())
+    {
+      std::int32_t slot = -1;
+      if (fightable(held, slot, false) && slot == target &&
+          (environment.DAT_0031d300_read(block + 0x38, 4) & 0x200u) == 0)
+      {
+        aim(target);
+        return target;
+      }
+    }
+
+    for (int tries = 0; tries < 7; ++tries)
+    {
+      std::int32_t next = cursor + 1;
+      if (next > 6)
+      {
+        next = 0;
+      }
+      cursor = static_cast<std::int8_t>(next);
+      const std::int8_t id = byteAt(0x1D + u(cursor));
+      if (id == 0)
+      {
+        continue;
+      }
+      const BlockRef ref = FUN_0023eba0_lookup(static_cast<std::uint8_t>(id), true, environment);
+      std::int32_t slot = -1;
+      if (ref.valid() && fightable(ref, slot, true))
+      {
+        environment.DAT_0031d300_write(block + 0x1C, 1, static_cast<std::uint8_t>(cursor));
+        aim(slot & 0xFF);
+        return slot & 0xFF;
+      }
+    }
+    return -1;
+  }
+
+  // FUN_002478A8(id, 0, mode, from): an actor record to aim at, starting from
+  // the one carrying `id`. Mode 0 takes the first live one in table order from
+  // there (the starting record itself first); 1 the lowest hit points, 2 the
+  // highest, 3 the nearest to `from`, 4 the farthest. Returns the record index
+  // or -1.
+  std::int32_t BattleEncounter::FUN_002478a8_pick_record(std::uint8_t id,
+                                                        std::int8_t mode,
+                                                        const orphen::ported::entity::OriginalEntity &from,
+                                                        const VmEnvironment &environment) const
+  {
+    const std::int32_t count = DAT_00354eba_actorCount();
+    const auto entityOf = [&](std::int32_t index) -> const orphen::ported::entity::OriginalEntity * {
+      if (index < 0 || index >= count || environment.pool == nullptr)
+      {
+        return nullptr;
+      }
+      const std::int32_t slot = entitySlot(record(static_cast<std::size_t>(index)));
+      if (slot < 0 || static_cast<std::size_t>(slot) >= orphen::ported::entity::kEntitySlotCount)
+      {
+        return nullptr;
+      }
+      return &environment.pool->slot(static_cast<std::size_t>(slot));
+    };
+    const auto eligible = [&](std::int32_t index) {
+      const std::uint32_t at = record(static_cast<std::size_t>(index));
+      return (read<std::uint32_t>(at + actor::kFlags38) & 0x40u) == 0 &&
+             read<std::uint8_t>(at + actor::kPendingAction0e) != 0x11 &&
+             read<std::uint8_t>(at + actor::kCurrentAction0f) != 0x11;
+    };
+
+    std::int32_t start = FUN_00247d80_index_of(id);
+    std::int32_t step = 0;
+    std::int32_t cursor = 0;
+    if (start < 0)
+    {
+      start = count;
+      step = 1;
+      cursor = start + step;
+    }
+    else
+    {
+      step = 1;
+      const auto *entity = entityOf(start);
+      if (entity != nullptr && static_cast<std::int16_t>(entity->staggerTimer12a) > 0 && eligible(start))
+      {
+        return start;
+      }
+      cursor = start + 1;
+    }
+
+    std::int32_t best = -1;
+    std::int16_t highest = -1;
+    std::int16_t lowest = 500;
+    float farthest = -1.0f;
+    float nearest = 100.0f;
+    std::int32_t index = best;
+    for (std::int32_t visited = 0; visited < count; ++visited)
+    {
+      index = cursor;
+      if (index >= count)
+      {
+        index = 0;
+      }
+      else if (index < 0)
+      {
+        index = count - 1;
+      }
+      const auto *entity = entityOf(index);
+      if (entity != nullptr && entity->typeId00 != 0 && eligible(index))
+      {
+        const auto hitPoints = static_cast<std::int16_t>(entity->staggerTimer12a);
+        if (mode == 0)
+        {
+          if (hitPoints > 0)
+          {
+            return index;
+          }
+        }
+        else if (mode == 2)
+        {
+          if (highest < hitPoints)
+          {
+            best = index;
+            highest = hitPoints;
+          }
+        }
+        else if (mode == 1)
+        {
+          if (hitPoints < lowest)
+          {
+            best = index;
+            lowest = hitPoints;
+          }
+        }
+        else if (mode == 4 || mode == 3)
+        {
+          const float distance = std::hypot(entity->positionX20 - from.positionX20,
+                                            entity->positionZ24 - from.positionZ24);
+          if (mode == 4 && farthest < distance)
+          {
+            best = index;
+            farthest = distance;
+          }
+          if (mode == 3 && distance < nearest)
+          {
+            best = index;
+            nearest = distance;
+          }
+        }
+      }
+      cursor = index + step;
+      index = best;
+    }
+    return index < 0 ? -1 : index;
+  }
+
+  void BattleEncounter::FUN_0023fd30_retarget_party(const VmEnvironment &environment)
+  {
+    if (!environment.DAT_0031d300_read || !environment.DAT_0031d300_write || environment.pool == nullptr)
+    {
+      return;
+    }
+    const auto u = [](std::int32_t v) { return static_cast<std::uint32_t>(v); };
+    for (std::int32_t member = 0; member < environment.sGpffffaf4c_memberCount; ++member)
+    {
+      const std::uint32_t block = u(0x0031D7B0 + member * 0x3C);
+      const std::int32_t self = environment.DAT_0031d7b8_memberEntity
+                                    ? environment.DAT_0031d7b8_memberEntity(member)
+                                    : -1;
+      if (self < 0 || static_cast<std::size_t>(self) >= orphen::ported::entity::kEntitySlotCount)
+      {
+        continue;
+      }
+      // FUN_002493B8, read before the gate.
+      std::int16_t target = static_cast<std::int16_t>(environment.DAT_0031d300_read(block + 0x2C, 2));
+      if (target < -3)
+      {
+        target = static_cast<std::int16_t>(-target);
+      }
+      const bool autoLead = (environment.DAT_0031d300_read(0x0031D7E8, 4) & 0x100u) != 0;
+      if ((member == 0 && !autoLead) || environment.DAT_0031d300_read(block + 0x0F, 1) != 6)
+      {
+        continue;
+      }
+      if (!environment.iGpffffaf50_markerMode)
+      {
+        if (FUN_00247b68_ring_target(member, environment) >= 0)
+        {
+          continue;
+        }
+        // (&DAT_0058BF45)[target * 0x1D8]: the +0x95 of whatever is aimed at.
+        const std::uint8_t aimedId =
+            target >= 0 && static_cast<std::size_t>(target) < orphen::ported::entity::kEntitySlotCount
+                ? environment.pool->slot(static_cast<std::size_t>(target)).byte95
+                : 0;
+        const auto mode = static_cast<std::int8_t>(
+            environment.DAT_0031d300_read(u(0x0031DAD8 + member * 0x0C), 1));
+        const std::int32_t picked = FUN_002478a8_pick_record(
+            aimedId, mode, environment.pool->slot(static_cast<std::size_t>(self)), environment);
+        if (picked < 0)
+        {
+          environment.DAT_0031d300_write(block + 0x2C, 2, 0xFFFFu);
+          continue;
+        }
+        const std::uint32_t at = record(static_cast<std::size_t>(picked));
+        if (read<std::uint8_t>(at + actor::kId00) != aimedId)
+        {
+          environment.DAT_0031d300_write(block + 0x2C, 2,
+                                         static_cast<std::uint32_t>(entitySlot(at) & 0xFF));
+        }
+      }
+      else if (environment.FUN_002481f0_cycle)
+      {
+        const std::int32_t cycled = environment.FUN_002481f0_cycle(target);
+        if (cycled == -1)
+        {
+          environment.DAT_0031d300_write(block + 0x2C, 2, 0xFFFFu);
+        }
+        else if (cycled != target)
+        {
+          environment.DAT_0031d300_write(block + 0x2C, 2, static_cast<std::uint32_t>(cycled));
+        }
+      }
+    }
   }
 
 } // namespace orphen::ported::battle

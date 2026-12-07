@@ -245,6 +245,12 @@ namespace orphen::ported::entity
     // 0x7C's flinch reads it: in entry 0x0E it always turns the same way.
     std::int32_t DAT_003551f8_sceneEntry = 0;
 
+    // FUN_00249610 for a battle party member other than the lead: type 0x5C's
+    // entry in the primary table is the same battle update slot 0 gets from
+    // FUN_002239C8, so a companion runs it from the actor loop. The battle
+    // module owns it; the entity layer only knows the slot.
+    std::function<void(std::size_t slot)> FUN_00249610_battle_update;
+
     // What an effect entity needs to know about the battle member it belongs
     // to: the control block's two action bytes (DAT_0031d7be / DAT_0031d7bf),
     // the party record's character class (+0x00) and the member's current

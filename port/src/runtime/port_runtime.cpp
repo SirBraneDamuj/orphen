@@ -661,6 +661,7 @@ namespace orphen::port
     // FUN_002294b8's default loadout at DAT_00318b50 and the item -> effect
     // type table at DAT_00324fc8, both static data in the executable.
     battleParty_.loadStaticTables(executable_.value());
+    battleEncounter_.setExecutable(&executable_.value());
     std::cout << "[elf] loaded " << path.string() << " for static tables\n";
   }
 
@@ -940,6 +941,10 @@ namespace orphen::port
     // separate, in BattleTrace.
     environment.sGpffffb052_battleFlags = battleParty_.sGpffffb052();
     environment.DAT_003551f8_sceneEntry = DAT_003551f8_groupEntry_;
+    environment.FUN_00249610_battle_update = [this, frameTicks](std::size_t slot) {
+      orphen::ported::battle::FUN_00249610_battle_character_update(
+          battleUpdateEnvironment(static_cast<std::uint16_t>(frameTicks)), slot);
+    };
     environment.uGpffffadf8_stats = &characterStats_;
     environment.DAT_00354eb4_battleActor =
         [this](std::int32_t record,
@@ -1869,6 +1874,52 @@ namespace orphen::port
         tables.write<std::uint32_t>(address, value);
       }
     };
+    vm.DAT_0031d300_read = [this](std::uint32_t address, int width) -> std::uint32_t {
+      const auto &tables = battleParty_.tables();
+      if (width == 1)
+      {
+        return tables.read<std::uint8_t>(address);
+      }
+      if (width == 2)
+      {
+        return tables.read<std::uint16_t>(address);
+      }
+      return tables.read<std::uint32_t>(address);
+    };
+    vm.DAT_0031d300_write = [this](std::uint32_t address, int width, std::uint32_t value) {
+      auto &tables = battleParty_.tables();
+      if (width == 1)
+      {
+        tables.write<std::uint8_t>(address, static_cast<std::uint8_t>(value));
+      }
+      else if (width == 2)
+      {
+        tables.write<std::uint16_t>(address, static_cast<std::uint16_t>(value));
+      }
+      else
+      {
+        tables.write<std::uint32_t>(address, value);
+      }
+    };
+    vm.DAT_0031da9c_windUpAttack = [this](std::int32_t member) -> bool {
+      if (member < 0 ||
+          member >= static_cast<std::int32_t>(orphen::ported::battle::kControlBlockCount))
+      {
+        return false;
+      }
+      const std::int32_t slot = battleParty_.entitySlotAt(
+          orphen::ported::battle::kDAT_0031da9c_attackEntity + static_cast<std::uint32_t>(member) * 4u);
+      if (slot < 0 || static_cast<std::size_t>(slot) >= entityPool_.slotCount())
+      {
+        return false;
+      }
+      entityPool_.slot(static_cast<std::size_t>(slot)).animationA0 = 2;
+      return true;
+    };
+    vm.iGpffffaf50_markerMode = battleParty_.markers().registered();
+    vm.FUN_002481f0_cycle = [this](std::int32_t target) -> std::int32_t {
+      return battleParty_.markers().FUN_002481f0_cycle(entityPool_, target, 0, false);
+    };
     // FUN_00240870's two reaches outside the encounter: the player's party
     // slot, which a wave trigger's count is compared against, and FUN_002D6C68
     // for the reinforcement it spawns.
@@ -2146,6 +2197,12 @@ namespace orphen::port
       DAT_0031e668_departurePosition_ = {lead.positionX20, lead.positionZ24, lead.positionY28};
       DAT_003551f8_groupEntry_ = destination;
       DAT_003551ec_sceneRequest_ = 0x20001;
+    };
+    environment.FUN_00261068_return_from_battle = [this]()
+    {
+      DAT_003551ec_sceneRequest_ = 0x40001;
+      DAT_00325340_requestedSpawn_ = DAT_0031e668_departurePosition_;
+      requestedSpawnFromSceneDefaults_ = false;
     };
 
     // FUN_0022b2c0, opcode 0x8C. The map change names its destination outright
@@ -3692,6 +3749,7 @@ namespace orphen::port
     orphen::ported::battle::BattleParty::Environment environment;
     environment.pool = &entityPool_;
     environment.descriptors = &descriptorTable_;
+    environment.encounter = &battleEncounter_;
     environment.items = &itemDatabase_;
     // The roster's +0x0A halfwords. FUN_002432d8 reads nothing else out of
     // DAT_00343688, so the rest of the record stays where the script layer
@@ -4869,6 +4927,34 @@ namespace orphen::port
     // point" floor -- the right answer for a flyer by accident, and the wrong
     // one for anything with armour.
     sceneScript_.state().FUN_00251dc0_load_player_stats(entityPool_.leadPlayer());
+
+    // FUN_0022a418:225-239. **Every scene load unbinds the party.** All seven
+    // slots lose their flag (0x501 + slot) and their roster +0x0A goes to
+    // 0x100, "not in the pool"; then only the lead's own slot, by
+    // FUN_002298D0's class index, is flagged again and pointed at pool slot 0.
+    // The pool is about to be cleared, so any other binding would name a slot
+    // that no longer holds its character. The destination's script rebinds
+    // whoever it wants -- and a battle preamble's `party_bind(n, -1)` can only
+    // mark a slot deliberately empty, and so let `select_party(n)` find it,
+    // because this cleared the flag first. Without it a companion carried its
+    // field binding into s14_e005, the preamble left its placeholder unbound,
+    // and Orphen fought alone.
+    {
+      auto &state = sceneScript_.state();
+      for (std::uint32_t slot = 0; slot < 7; ++slot)
+      {
+        state.FUN_002663d8_clearEventFlag(0x501 + slot);
+        state.DAT_00343692_partySlots[slot] = 0x100;
+      }
+      const int leadSlot = orphen::ported::entity::FUN_002298d0_character_class(
+          entityPool_.leadPlayer().typeId00);
+      state.FUN_002663a0_setEventFlag(0x501u + static_cast<std::uint32_t>(leadSlot));
+      if (leadSlot >= 0 && static_cast<std::size_t>(leadSlot) <
+                               orphen::ported::script::SceneScriptState::kPartySlotCount)
+      {
+        state.DAT_00343692_partySlots[leadSlot] = 0;
+      }
+    }
 
     // FUN_0022a418:287, `DAT_00355668 = 0`. Only the tick count is cleared --
     // the magnitude is left standing, exactly as the original leaves it, and
@@ -10479,6 +10565,10 @@ namespace orphen::port
           }
           else
           {
+            // FUN_0023fd30:303-346, the companions' auto-target, between the
+            // battle-over test and the command input.
+            battleEncounter_.FUN_0023fd30_retarget_party(vm);
+
             // FUN_0023fd30:350. **This frame of delay is load-bearing.** The
             // cursors are spawned on animation 13 by the block below, and
             // FUN_002d73e8 only moves a cursor off 13 through its "not the

@@ -347,6 +347,68 @@ A wind ball that traps its target raises the `FUN_00248D58`
 flag the type `0x6A` HUD sprite reads, and that sprite is not ported. Sephy as
 the lead never traps; see `FUN_002e45a0_wind_ball`.
 
+### Companions: what makes Magnus and Sephy fight on their own
+
+s14_e005 is the first fight where the party is Orphen plus two AI companions
+(Magnus, member 1, class 4; Sephy, member 2, class 5). Five missing pieces
+kept them standing still, and every one is the original's, checked against
+`savestates/s14_e005_entry.p2s`:
+
+1. **They ran nothing.** A companion is entity type `0x5C`, whose actor
+   handler is `FUN_00249610` -- the same battle update the lead gets from
+   `FUN_002239C8`. The actor loop now calls it per companion slot
+   (`ActorEnvironment::FUN_00249610_battle_update`).
+2. **Their AI script was never installed.** `FUN_00243F80` puts a battle-VM
+   script on every member but the lead at control `+0x30`:
+   `PTR_DAT_0031D1A8` (`0x31D1F0` for class 3). They are bytecode in the
+   executable, so `BattleEncounter::read` now serves anything at or above
+   0x00100000 from the ELF and the PC holds the original's own address. The
+   same loop writes a *pending* (`+0x0E`) action 6 on every member, not a
+   current one, as the port had it (`sb 6, -0x22(s0)` at 0x002441A0).
+3. **The script's decisions were unported.** Opcode 13 sub-op 0x40 is the
+   whole choice: hold while member flags `0x400`/`0x40` are up, skip targets
+   0 and 1 (an *unsigned* test, so "no target", -1, still rolls), turn a
+   current 0x86 into 0x85, else roll `rand % (w0+w1+w2+w3)` over the loadout
+   kinds present and order 0x86 (sword, winding the attack entity up), 0x8A,
+   0x8C or 0x8E for the n-th slot of the winning kind. Sub-op 0x20 releases a
+   held charge (0x8A->0x8B, 0x8C->0x8D capped at level 4, 0x8E->0x8F) straight
+   into the pending byte; 0x10 orders a named slot. Opcode 16 sub-op 1 is
+   `rand % a + a` with `a` the member's aggression.
+4. **The encounter's AI settings were never copied.** `FUN_002432D8:292`
+   copies 0x30 bytes from the placement sub-blob `+0x18` to `DAT_0031DAD4`: per
+   member the aggression (`+0`), target mode (`+4`) and four kind weights
+   (`+5..+8`). s14_e005 ships `0x78` and weights 1, 50, 50, 1 -- without them
+   every weight was zero and sub-op 0x40 never chose.
+5. **Nothing aimed them.** `FUN_0023FD30:303-346`, between the battle-over
+   test and the command input: every member but the lead (the lead only with
+   `+0x38` bit 0x100) whose current action is 6 keeps `+0x2C` on a live enemy
+   through `FUN_00247B68`, the preference ring the master script's opcode 4
+   sub-op 9 fills, falling back to `FUN_002478A8` by the member's target mode.
+
+Class 4's table is class 1's with only state 121 different (`FUN_0024F430`,
+the same pose class 5's 121 uses). Magnus's loadout is Hand of Pyro, Bite of
+Lightning and the sword; Bite of Lightning is the yellow area flash that, on
+hardware, kills nine of the twelve 0x7C about 400 frames in.
+
+Two scene-level fixes went with it. **`0xAF select_party` has a value** (see
+`battle/enemies.md`), and **every scene load unbinds the party**
+(`FUN_0022A418:225-239`): seven flags `0x501+` cleared, roster `+0x0A` to
+`0x100`, then only the lead's slot rebound to pool slot 0. Without the second,
+a companion's field binding survived into s14_e005, its `party_bind(n, -1)`
+was a no-op, and its placeholder never joined. And **opcode `0x8D` is the way
+out of a battle** (`FUN_00261068`): request `0x40001` (no `0x20000`, so the
+load takes the field scene still recorded) and the departure position opcode
+`0x8E` saved copied into the spawn point, so Orphen lands where he stepped on
+the trigger.
+
+Verified by script from `--scene s03_e002 --from-scene s03_e005`: stepping
+on the terrain-0x40 floor at (-24.25, 9.25) enters s14_e005; with the party's
+hit points held up the companions win, flag 0x7D4 is set, and the request
+`0x40001` reloads s03_e002 with Orphen at exactly (-24.25, 9.25, 2.5) and
+Magnus and Sephy back as type 0x37 followers. With no input at all Orphen
+dies -- on hardware too: the same save, left alone, has him at 39, 28 and 9
+hit points 1200, 2400 and 3900 frames in, and dead by 5400.
+
 ## Class-1 state handlers and the harness hold
 
 Of the 24 class-1 state handlers at `0x0031DD60`, all of 101..122 are ported

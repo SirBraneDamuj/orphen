@@ -819,6 +819,12 @@ namespace orphen::ported::script
     // position all live outside the script, and FUN_002239c8 spends them at the
     // top of the next frame.
     std::function<void(std::int32_t destination)> FUN_002610a8_request_scene_change;
+    // FUN_00261068, opcode 0x8D: the way back out of a battle scene.
+    // DAT_003551EC = 0x40001 -- no 0x20000, so the load takes the field
+    // section and entry still standing from before the battle -- and the
+    // departure position 0x8E saved (DAT_0031E668) is copied into the spawn
+    // point DAT_00325340, which request bit 1 then stands the lead on.
+    std::function<void()> FUN_00261068_return_from_battle;
 
     // FUN_00265378, opcode 0x13A: `DAT_003555d2 = expr`, the movie request. One
     // expression and nothing else -- the byte is spent by FUN_0022A418, which

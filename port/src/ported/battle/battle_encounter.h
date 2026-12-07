@@ -49,6 +49,7 @@
 #include "ported/camera/original_camera_path.h"
 #include "ported/entity/entity_pool.h"
 #include "ported/psm2/psm2_runtime.h"
+#include "ported/resource/elf_data_reader.h"
 #include "ported/resource/hit_parameter_table.h"
 
 #include <cstddef>
@@ -119,6 +120,9 @@ namespace orphen::ported::battle
     // frame the VM ticks, not cached at load.
     std::uint32_t DAT_00354eb4_actorArray() const { return actorArray_; }
     std::int8_t DAT_00354eba_actorCount() const { return actorCount_; }
+    // DAT_00354FA8, the relocated placement sub-blob, as an offset into the
+    // script window; 0 when the encounter has none.
+    std::uint32_t DAT_00354fa8_placement() const { return placement_; }
     std::uint32_t record(std::size_t index) const
     {
       return actorArray_ + static_cast<std::uint32_t>(index) * kActorRecordStride;
@@ -175,9 +179,32 @@ namespace orphen::ported::battle
 
     // Raw access to the relocated script window. Offsets are from the start of
     // the decoded scene script.
+    //
+    // **And above kExecutableWindow, the executable.** FUN_00243F80 installs
+    // the companions' AI scripts straight out of SLUS_200.11 -- PTR_DAT_0031D1A8
+    // and PTR_DAT_0031D1F0 -- so the VM's one PC addresses both. A scene
+    // script never reaches 0x00100000 (script memory is 0x50000 long), so an
+    // offset that high is the original's own address, read as static data.
+    static constexpr std::uint32_t kExecutableWindow = 0x00100000;
+    void setExecutable(const orphen::ported::resource::ElfDataReader *executable)
+    {
+      executable_ = executable;
+    }
     template <typename T> T read(std::uint32_t offset) const
     {
       T value{};
+      if (offset >= kExecutableWindow)
+      {
+        if (executable_ != nullptr)
+        {
+          const auto bytes = executable_->bytesAt(offset, sizeof(T));
+          if (bytes.size() == sizeof(T))
+          {
+            std::memcpy(&value, bytes.data(), sizeof(T));
+          }
+        }
+        return value;
+      }
       if (offset + sizeof(T) <= memory_.size())
       {
         std::memcpy(&value, memory_.data() + offset, sizeof(T));
@@ -297,6 +324,26 @@ namespace orphen::ported::battle
                          std::uint32_t value)>
           DAT_0031d7b0_write;
 
+      // The rest of the party's battle tables, by the original's absolute
+      // address (0x0031D300..0x0031DE00), for the party halves of opcodes 13
+      // and 16 -- FUN_00240D78's sub-ops 0x40, 0x10 and 0x20 and FUN_00241698's
+      // sub-op 1. They read the loadout kinds at DAT_0031DA2E, the weights and
+      // aggression at DAT_0031DAD4.., the member flags at DAT_0031DA6C, the
+      // button masks at DAT_0031DC1C.. and the charge at party record +0x3C,
+      // and write DAT_0031DA65 and the control blocks' pending bytes.
+      std::function<std::uint32_t(std::uint32_t address, int width)> DAT_0031d300_read;
+      std::function<void(std::uint32_t address, int width, std::uint32_t value)>
+          DAT_0031d300_write;
+      // `*(DAT_0031DA9C[member] + 0xA0) = 2`: sub-op 0x40 winds up the member's
+      // attack entity before ordering the swing. Returns false when the member
+      // has none, which is the original's null test.
+      std::function<bool(std::int32_t member)> DAT_0031da9c_windUpAttack;
+      // iGpffffaf50, the 0x3253C0 target-marker mode (a normal battle leaves
+      // it off), and FUN_002481F0(target, 0, 0), the marker table's cycle,
+      // which the auto-target block uses instead of the ring in that mode.
+      bool iGpffffaf50_markerMode = false;
+      std::function<std::int32_t(std::int32_t target)> FUN_002481f0_cycle;
+
       // DAT_00354FC2 (sGpffffb052), the battle state word. Opcode 5 sub-op 6
       // raises bit 8 on it, the "battle is over" broadcast.
       std::uint16_t *DAT_00354fc2_battleState = nullptr;
@@ -397,6 +444,18 @@ namespace orphen::ported::battle
       bool valid() const { return kind != Kind::None; }
     };
     void FUN_00240870_walk_triggers(const BlockRef &self, const VmEnvironment &environment);
+    // FUN_00240D78's three party sub-ops (0x40, 0x10, 0x20) on the member
+    // `entity` belongs to. Returns whether the PC advances.
+    std::int32_t FUN_00247b68_ring_target(std::int32_t member, const VmEnvironment &environment);
+    std::int32_t FUN_002478a8_pick_record(std::uint8_t id,
+                                          std::int8_t mode,
+                                          const orphen::ported::entity::OriginalEntity &from,
+                                          const VmEnvironment &environment) const;
+    bool FUN_00240d78_party_order(std::int8_t sub,
+                                  std::uint32_t pc,
+                                  const orphen::ported::entity::OriginalEntity &entity,
+                                  const VmEnvironment &environment,
+                                  VmStepResult &result);
 
     // FUN_0023fd30:156-193, the third loop: every party control block with a
     // script at +0x30, an entity, and either hit points left or an animation
@@ -405,6 +464,16 @@ namespace orphen::ported::battle
     // opcode 18 -- s14_e003's does, and that script is what moves the master
     // on to the end-of-battle poll.
     VmStepResult FUN_0023fd30_step_party_scripts(const VmEnvironment &environment);
+
+    // FUN_0023fd30:303-346, the party's auto-target. Every member but the
+    // lead (and the lead too when its +0x38 has bit 0x100) whose current
+    // action is 6 keeps its +0x2C aimed at a live enemy: FUN_00247B68 walks
+    // the member's preference ring (+0x1C cursor, ids at +0x1D..+0x23, filled
+    // by the master's opcode 4 sub-op 9) and, when nothing in it will do,
+    // FUN_002478A8 picks by the member's target mode at DAT_0031DAD8. Without
+    // it a companion's target stays at the lead's own 1, and its AI script's
+    // order (opcode 13 sub-op 0x40) skips every time.
+    void FUN_0023fd30_retarget_party(const VmEnvironment &environment);
 
     // FUN_0023EBA0, all three halves.
     BlockRef FUN_0023eba0_lookup(std::uint16_t id, bool includeDead,
@@ -534,6 +603,7 @@ namespace orphen::ported::battle
     // it and the VM writes into the records, so it cannot be a view of
     // SceneScript's own const blob.
     std::vector<std::uint8_t> memory_;
+    const orphen::ported::resource::ElfDataReader *executable_ = nullptr;
     std::uint32_t blob_ = 0;         // FUN_0025ba28(0)
     std::uint32_t actorArray_ = 0;   // DAT_00354EB4
     std::uint32_t masterScript_ = 0; // DAT_0031DBD8

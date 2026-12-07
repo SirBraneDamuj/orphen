@@ -169,7 +169,7 @@ _TABLE: dict[int, tuple] = {
     0x8A: (0x260D30, "ghidra", "conditional_warp", "e:mask e:a e:b e:flags e:c", "gated on lead terrain & mask, into FUN_0022b298"),
     0x8B: (0x260E30, "elf", "conditional_map_change", "e:mask e:section e:entry e:flags e:x e:y e:z"),
     0x8C: (0x260F78, "port", "map_change", "e:section e:entry e:flags e:x e:y e:z"),
-    0x8D: (0x261068, "elf", "scene_request_40001", "", "DAT_003551ec = 0x40001"),
+    0x8D: (0x261068, "port", "return_from_battle", "", "DAT_003551ec = 0x40001; spawn = the position 0x8E left from"),
     0x8E: (0x2610A8, "port", "scene_change", "e:destination"),
     0x8F: (0x2610F8, "port", "frame_ticks", ""),
     0x90: (0x261100, "port", "ramp_start", "e:index e:target e:current e:step"),

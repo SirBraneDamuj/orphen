@@ -8824,6 +8824,7 @@ namespace orphen::ported::entity
     case 0x0028B848u: // FUN_0028b848, type 0x8B, the s14_e031 target dummy
     case 0x002F1558u: // FUN_002f1558, type 0x11E, the 0x8B's guard marker
     case 0x00296030u: // FUN_00296030, type 0x93, the s14_e004 tentacle monster
+    case 0x00249610u:               // FUN_00249610, type 0x5C, a battle companion
     case kFUN_00273980_flock7c:     // type 0x7C, s14_e005's flock
     case kFUN_00275358_hover7d:     // type 0x7D, the thing that hovers over it
     case kLAB_002e9bd0_flockDebris: // types 0xAC/0xAD, a broken 0x7C's two halves
@@ -9023,6 +9024,8 @@ namespace orphen::ported::entity
       return "FUN_002f1558 (guard marker 0x11e)";
     case 0x00296030u:
       return "FUN_00296030 (tentacle monster 0x93)";
+    case 0x00249610u:
+      return "FUN_00249610 (battle companion 0x5c)";
     case kFUN_00273980_flock7c:
       return "FUN_00273980 (flock 0x7c)";
     case kFUN_00275358_hover7d:
@@ -9418,6 +9421,12 @@ namespace orphen::ported::entity
         break;
       case 0x00296030u:
         FUN_00296030_tentacle93(entity, slot, slotEnvironment, trace);
+        break;
+      case 0x00249610u:
+        if (slotEnvironment.FUN_00249610_battle_update)
+        {
+          slotEnvironment.FUN_00249610_battle_update(slot);
+        }
         break;
       case kFUN_00273980_flock7c:
         FUN_00273980_flock7c(entity, slot, slotEnvironment, trace);

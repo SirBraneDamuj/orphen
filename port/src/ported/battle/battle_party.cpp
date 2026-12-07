@@ -791,6 +791,23 @@ namespace orphen::ported::battle
       DAT_00354ebc_ = static_cast<std::int16_t>(DAT_00354ebc_ + 1);
     }
 
+    // :292. FUN_00267DA0(0x31DAD4, DAT_00354FA8 + 0x18, 0x30): the encounter
+    // ships each member's AI settings, four 0xC-byte rows -- +0x00 the
+    // aggression the delay opcode's sub-op 1 scales by, +0x04 the target mode
+    // FUN_002478A8 picks by, +0x05..+0x08 the weights opcode 13 sub-op 0x40
+    // rolls loadout kinds against. s14_e005 gives every member 0x78 and
+    // weights 1, 50, 50, 1. Without them every weight was zero and a
+    // companion's order never chose anything.
+    if (environment.encounter != nullptr && environment.encounter->DAT_00354fa8_placement() != 0)
+    {
+      const std::uint32_t source = environment.encounter->DAT_00354fa8_placement() + 0x18u;
+      for (std::uint32_t offset = 0; offset < 0x30u; ++offset)
+      {
+        tables_.write<std::uint8_t>(kDAT_0031dad4_memberAi + offset,
+                                    environment.encounter->read<std::uint8_t>(source + offset));
+      }
+    }
+
     // :291-330. One class-0x16 member picked out of the pool by type, if the
     // scene has one. Left out of this slice: it is an ally the enemy-side work
     // drives, and nothing in s14_e012 reaches it before the player is live.
@@ -1486,18 +1503,41 @@ namespace orphen::ported::battle
 
     FUN_00242df0_spawn_spell_entities(environment);
 
-    // :62-84. Every member starts with no target and action 6, the neutral
-    // idle FUN_002462c8 tests for before it will accept a button. Members
-    // other than 0 also get an AI script installed at control +0x30
-    // (PTR_DAT_0031d1a8, or PTR_DAT_0031d1f0 for class 3) -- executable-
-    // resident battle scripts for the same VM the encounter data supplies the
-    // master one for. FUN_0023fd30 steps those from its per-member loop, which
-    // is not ported, so the pointer is left null and the ally stands still.
+    // :62-84. Every member starts with no target (FUN_00249388(entity, 0x4000,
+    // -1)) and a *pending* action 6 -- `sb 6, -0x22(s0)` at 0x002441A0, s0
+    // being control +0x30, so +0x0E, not the current byte. FUN_0024A360
+    // spends it on the member's next update: state 0x4078, current 6.
+    //
+    // Members other than 0 also get their AI script installed at control
+    // +0x30: PTR_DAT_0031D1F0 for class 3, nothing for class 0x16, and
+    // PTR_DAT_0031D1A8 for everyone else. Both are battle-VM scripts in the
+    // executable itself, which BattleEncounter reads above its
+    // kExecutableWindow, so the address is stored as the original stores it.
+    // The general one is the whole of a companion's mind: wait, let opcode 13
+    // sub-op 0x40 roll a loadout slot and order it, wait a random beat, let
+    // sub-op 0x20 turn a held charge into its release, wait for the action to
+    // finish, and loop.
     for (std::int32_t member = 0; member < DAT_00354ebc_; ++member)
     {
       const std::uint32_t base = BattleTables::controlBlock(static_cast<std::uint32_t>(member));
       tables_.write<std::int16_t>(base + control::kTarget2c, -1);
-      tables_.write<std::uint8_t>(base + control::kCurrentAction0f, 6);
+      tables_.write<std::uint8_t>(base + control::kPendingAction0e, 6);
+      if (member == 0)
+      {
+        continue;
+      }
+      const std::int16_t characterClass = tables_.read<std::int16_t>(
+          BattleTables::partyRecord(static_cast<std::uint32_t>(member)) + record::kClass00);
+      std::uint32_t script = kPTR_DAT_0031d1a8_allyScript;
+      if (characterClass == 3)
+      {
+        script = kPTR_DAT_0031d1f0_class3AllyScript;
+      }
+      else if (characterClass == 0x16)
+      {
+        script = 0;
+      }
+      tables_.write<std::uint32_t>(base + control::kScriptPc30, script);
     }
     return 0;
   }

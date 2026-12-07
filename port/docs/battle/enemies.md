@@ -473,12 +473,9 @@ companions -- Magnus and Sephy here -- stayed unbound placeholders (types
 halfword in `$v0` from an `lh` (`0x00263614`), so the opcode evaluates to the
 bound pool slot, and an empty one is -1. With that fixed they bind and retype
 to 0x5C as on hardware, Magnus as battle member 1 (class 4) and Sephy as member
-2 (class 5). They still do nothing: class 4 has no ported state table, and
-Sephy, whose class 5 table is ported, sits in state 120 like him -- whatever
-picks a *companion's* actions is not ported either. On hardware Magnus opens
-with an area spell about 400 frames in that kills nine of the twelve 0x7C;
-without it the port's Orphen fights alone and, untouched by input, dies around
-frame 3300.
+2 (class 5). Making them fight took five more pieces -- see "Companions" in
+`battle/overview.md`. On hardware Magnus opens with Bite of Lightning about 400
+frames in, which kills nine of the twelve 0x7C.
 
 s14_e004's preamble asks the same question, so its two companions now bind
 too: the effect entities at battle start (three cast markers, three auras, two

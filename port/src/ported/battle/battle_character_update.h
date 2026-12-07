@@ -21,7 +21,9 @@
 //   class 1 (Orphen) 0x0031DD60   class 5 0x0031DDC0   class 3 0x0031DE20
 //   class 4          0x0031DE80   class 6 0x0031DEE0   class 7 0x0031DF40
 //
-// Classes 1 and 5 are ported. Class 5 is Sephy, and her table shares fifteen
+// Classes 1, 4 and 5 are ported. Class 4 is Magnus: Orphen's table with only
+// state 121 different (FUN_0024f430, the same pose FUN_0024e448 class 5 uses).
+// Class 5 is Sephy, and her table shares fifteen
 // of its 24 entries with Orphen's -- the damage, approach, walk-back, shield,
 // guard and idle handlers are the same addresses. Her own nine are the attacks
 // and the two spell kinds (105, 107, 109..114) and 121. Without the table she

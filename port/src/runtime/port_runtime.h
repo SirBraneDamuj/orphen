@@ -546,9 +546,9 @@ namespace orphen::port
     int DAT_00354d80_backupSection_ = -1;
     int DAT_00354d84_backupEntry_ = -1;
     // DAT_0031e668. FUN_002610a8 copies the lead's +0x20..+0x28 here on the way
-    // out; FUN_00261068 and FUN_0026bc10 are the two that copy it back into the
-    // spawn point DAT_00325340. Neither is reached yet, so this is written and
-    // held rather than read.
+    // out; FUN_00261068 (opcode 0x8D, a battle scene's exit) and FUN_0026bc10
+    // are the two that copy it back into the spawn point DAT_00325340. The
+    // first is ported; FUN_0026bc10 is not reached yet.
     orphen::ported::psm2::Vec3 DAT_0031e668_departurePosition_{};
     // DAT_00325340/44/48, the spawn point the scene being entered stands the
     // lead on. FUN_0022B2C0 writes it from opcode 0x8C's own coordinates, and

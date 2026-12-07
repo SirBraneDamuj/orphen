@@ -84,6 +84,15 @@ namespace orphen::ported::battle
   inline constexpr std::uint32_t kDAT_00325230_spellFamily = 0x00325230;
   inline constexpr std::uint32_t kSpellTableStride = 0x12;
 
+  // The companions' AI scripts, battle-VM bytecode resident in the executable.
+  // FUN_00243F80 installs one at control +0x30 for every member but the lead.
+  //   0x0031D1A8  everyone but class 3: wait, roll a loadout slot (order
+  //               sub-op 0x40), wait, release a held charge (sub-op 0x20),
+  //               wait for the action to finish, loop -- 0x30 bytes
+  //   0x0031D1F0  class 3: orders 0x8A and 0x8B in turn between waits
+  inline constexpr std::uint32_t kPTR_DAT_0031d1a8_allyScript = 0x0031D1A8;
+  inline constexpr std::uint32_t kPTR_DAT_0031d1f0_class3AllyScript = 0x0031D1F0;
+
   struct SpellTableRow
   {
     std::uint16_t itemId = 0;
@@ -103,6 +112,9 @@ namespace orphen::ported::battle
     {
       orphen::ported::entity::EntityPool *pool = nullptr;
       const orphen::ported::entity::EntityDescriptorTable *descriptors = nullptr;
+      // The loaded encounter. FUN_002432D8:292 copies the companions' AI
+      // settings out of its placement sub-blob.
+      const BattleEncounter *encounter = nullptr;
       const orphen::ported::resource::ItemDatabase *items = nullptr;
       // SceneScriptState::DAT_00343692_partySlots -- the roster's +0x0A
       // halfword, which is the only roster field the battle setup reads. 0 or

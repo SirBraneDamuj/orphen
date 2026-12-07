@@ -2695,7 +2695,8 @@ namespace orphen::ported::battle
       return 1;
     }
 
-    // FUN_0024e428 (class 5, state 121), a tail call into FUN_0024e448: one of
+    // FUN_0024e428 (class 5, state 121) and FUN_0024f430 (class 4, state 121),
+    // both a tail call into FUN_0024e448: one of
     // nine poses at random, held for a timer in +0x62, then back to the idle.
     // The table is nine {animation, ticks} halfword pairs copied from
     // 0x0034C8B0 onto the stack. The *duration* is indexed by entity +0x94, not
@@ -2783,6 +2784,37 @@ namespace orphen::ported::battle
         nullptr,                     // 123
     };
 
+    // The class-4 table at 0x0031DE80 -- Magnus. Twenty-three of its entries
+    // are class 1's own addresses; only 121 differs, FUN_0024f430, which
+    // tail-calls FUN_0024e448 exactly as class 5's FUN_0024e428 does. What
+    // makes him play differently is his loadout, not his states.
+    constexpr std::array<StateHandler, 24> kClass4States = {
+        nullptr,               // 100
+        stateNothing,          // 101 LAB_0024a538
+        stateDamage102,        // 102 FUN_0024a540
+        stateNothing,          // 103 LAB_0024a868
+        stateNothing,          // 104 LAB_0024a868
+        stateFireAttack105,    // 105 FUN_0024ac88
+        stateApproach106,      // 106 FUN_0024b410
+        stateChargeAttack107,  // 107 FUN_0024b7d0
+        stateWalkBack108,      // 108 FUN_0024a870
+        stateReleaseSpell109,  // 109 FUN_0024bae0
+        stateReleaseSpell109,  // 110 FUN_0024c4e0
+        stateChargeSpellA111,  // 111 FUN_0024c058
+        stateReleaseSpellA112, // 112 FUN_0024c3e0
+        stateChargeSpellB113,  // 113 FUN_0024c538
+        stateReleaseSpellB114, // 114 FUN_0024c910
+        stateShieldHold115,    // 115 FUN_0024bd30
+        stateEndAction116,     // 116 LAB_0024bd08
+        stateGuard117,         // 117 FUN_0024cba0
+        stateEndAction118,     // 118 LAB_0024cef8
+        stateNothing,          // 119 LAB_0024cf18
+        stateIdle120,          // 120 FUN_0024cf20
+        statePose121Class5,    // 121 FUN_0024f430 -> FUN_0024e448  *
+        stateIdle120,          // 122 FUN_0024cf20
+        nullptr,               // 123
+    };
+
     // FUN_00249610:311-349 picks the table by party record +0x00. Only the
     // classes with a ported table answer; the rest still fall through silently.
     const std::array<StateHandler, 24> *stateTableForClass(std::int16_t characterClass)
@@ -2791,6 +2823,8 @@ namespace orphen::ported::battle
       {
       case 1:
         return &kClass1States;
+      case 4:
+        return &kClass4States;
       case 5:
         return &kClass5States;
       default:

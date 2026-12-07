@@ -198,6 +198,10 @@ namespace orphen::ported::battle
   inline constexpr std::uint32_t kDAT_0031daac_shieldEntity = 0x0031DAAC; // + member*4
   inline constexpr std::uint32_t kDAT_0031dabc_guardEntity = 0x0031DABC;  // + member*4, type 0x1C7
   inline constexpr std::uint32_t kDAT_0031da8c_slotEntity = 0x0031DA8C;   // + member*4, FUN_002d9ae8
+  // + member*0xC: the companions' AI row, copied out of the encounter's
+  // placement sub-blob (+0x18) by FUN_002432D8. +0 aggression (s16), +4
+  // target mode, +5..+8 the four loadout-kind weights.
+  inline constexpr std::uint32_t kDAT_0031dad4_memberAi = 0x0031DAD4;
 
   // Pool slots are stored where the original stored a pointer. -1 is "none",
   // which is what a null pointer meant.

@@ -4740,6 +4740,16 @@ namespace orphen::ported::script
       noteOpcode(opcode, OpcodeSupport::OperandsOnly);
       return FUN_002610a8_request_scene_change();
 
+    // 0x8D (FUN_00261068): no operands. Leave a battle scene for the field it
+    // was entered from, at the spot the player left it.
+    case 0x8D:
+      noteOpcode(opcode, OpcodeSupport::Modelled);
+      if (environment_.FUN_00261068_return_from_battle)
+      {
+        environment_.FUN_00261068_return_from_battle();
+      }
+      return 0;
+
     // 0x8C (FUN_00260F78): six expressions -- section, entry, flags, then the
     // spawn x/y/z scaled by fGpffff8cb8, which is the same 100000 every other
     // coordinate uses. Two of the flag bits act before the request is made:
