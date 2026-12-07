@@ -241,6 +241,10 @@ namespace orphen::ported::entity
     // bit 3, the broadcast that sends every enemy to its stand-down state.
     std::uint16_t sGpffffb052_battleFlags = 0;
 
+    // DAT_003551F8, the scene's entry number -- the eNNN of sNN_eNNN. Type
+    // 0x7C's flinch reads it: in entry 0x0E it always turns the same way.
+    std::int32_t DAT_003551f8_sceneEntry = 0;
+
     // What an effect entity needs to know about the battle member it belongs
     // to: the control block's two action bytes (DAT_0031d7be / DAT_0031d7bf),
     // the party record's character class (+0x00) and the member's current

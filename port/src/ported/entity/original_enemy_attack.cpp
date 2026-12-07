@@ -110,6 +110,18 @@ namespace orphen::ported::entity
     return records;
   }
 
+  EnemyAttackRecords &DAT_00573758_enemy7cAttacks()
+  {
+    static EnemyAttackRecords records;
+    return records;
+  }
+
+  EnemyAttackRecords &DAT_00573768_enemy7dAttacks()
+  {
+    static EnemyAttackRecords records;
+    return records;
+  }
+
   void FUN_00216078_fill_attack_records(std::int16_t typeId,
                                         EnemyAttackRecords &records,
                                         const ActorEnvironment &environment)
@@ -229,7 +241,7 @@ namespace orphen::ported::entity
         puff.positionY28 = ground + kFGpffffab00_puffHeight;
 
         const auto life =
-            static_cast<std::uint16_t>((static_cast<std::int32_t>(roll(environment)) % 0x1E) << 5);
+            static_cast<std::uint16_t>((roll(environment) % 0x1Eu) << 5);
         puff.puffLife198 = life;
         puff.fadeRamp62 = life;
       }
@@ -592,7 +604,7 @@ namespace orphen::ported::entity
     // degrees, converted the same way the ring is. It is not reduced first, so
     // nine of the ninety rolls are distinguishable and the rest repeat.
     const auto degrees =
-        static_cast<float>((static_cast<std::int32_t>(roll(environment)) % 0x5A) * 0x28);
+        static_cast<float>((roll(environment) % 0x5Au) * 0x28u);
     float angle = (degrees * kFGpffffab24_fullTurn) / 360.0f;
 
     for (std::int32_t index = 0; index < kFUN_002ecc68_sporeCount; ++index)
@@ -615,10 +627,10 @@ namespace orphen::ported::entity
       spore.sporeSpeed198 = kFUN_002ecc68_sporeSpeed;
       spore.positionY28 = mouth.z;
       spore.sporeRise19c =
-          static_cast<float>(static_cast<std::int32_t>(roll(environment)) % 7 + 3);
+          static_cast<float>(roll(environment) % 7u + 3u);
       angle += kFGpffffab28_sporeStep;
       const auto life = static_cast<std::int16_t>(
-          ((static_cast<std::int32_t>(roll(environment)) % 0x14) << 6) + 0x0A00);
+          ((roll(environment) % 0x14u) << 6) + 0x0A00u);
       spore.fadeRamp62 = static_cast<std::uint16_t>(life);
       spore.sporeLife1a4 = life;
     }

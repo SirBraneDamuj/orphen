@@ -2836,6 +2836,14 @@ namespace orphen::ported::script
   // s14_e012 runs it six times, for indices 0..5, at blob 0x04f7..0x06aa -- the
   // statement the port used to halt on. The assert above 6 is a developer
   // check; an out-of-range index in the original still indexes the array.
+  //
+  // **It has a value.** 0x00263614 loads the roster halfword with `lh` into
+  // $v0 and nothing overwrites it before the return, so the opcode evaluates to
+  // the bound pool slot, sign-extended: 0xFFFF reads as -1. Every battle
+  // scene's preamble asks `-1 == select_party(n)` to find a deliberately empty
+  // slot and bind its own placeholder companion there; returning 0 made that
+  // test always false, so s14_e005's Magnus and Sephy stayed unbound
+  // placeholders (types -4/-5), never fought, and the lead died alone.
   std::uint32_t SceneCommandInterpreter::FUN_002635c0_select_party_member()
   {
     const std::int32_t index = static_cast<std::int32_t>(FUN_0025c258_evaluate());
@@ -2848,15 +2856,17 @@ namespace orphen::ported::script
       return 0;
     }
     const std::uint16_t poolSlot = environment_.state->DAT_00343692_partySlots[index];
+    const auto value = static_cast<std::uint32_t>(
+        static_cast<std::int32_t>(static_cast<std::int16_t>(poolSlot)));
     // 0x100 and 0xFFFF are the two "not in the party" sentinels opcode 0xAC
     // leaves behind; both would index outside the pool.
     if (poolSlot >= orphen::ported::entity::kEntitySlotCount)
     {
       selectEntity(kNoEntity);
-      return 0;
+      return value;
     }
     selectEntity(poolSlot);
-    return 0;
+    return value;
   }
 
   std::uint32_t SceneCommandInterpreter::FUN_002631f0_bind_party_slot()

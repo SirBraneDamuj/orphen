@@ -490,6 +490,39 @@ namespace orphen::ported::entity
     std::uint16_t enemy8bCarryTimer1aa = 0;
     std::int32_t enemy8bTargetSlot1ac = -1;
 
+    // Types 0x7C and 0x7D, s14_e005's flock and the thing that hovers over it.
+    // See ported/entity/original_flock_enemies.h. Their own reading of the
+    // same words, kept apart for the reason the comment on +0x1A0 gives.
+    //
+    //   +0x1A0  a speed, read as `(speed [+ record +0x1A]) * ticks / 32000`
+    //   +0x1A4  what an attack is aimed at, as a pool slot
+    //   +0x1A8  0x7C: the flock's leader, as a pool slot -- the leader's own
+    //           slot once it is the leader, -1 for the original's null.
+    //           0x7D: the strafe phase in radians, a float in the same word
+    //   +0x1AC  0x7C: bit 0 leader, bit 1 follower, bit 2 "has splashed".
+    //           0x7D: the attack state's phase, 0..3
+    //   +0x1AE  0x7C state 9's bit 0, "still fading in"
+    //   +0x1B0..+0x1D0  three quadratic Bezier control points, one array per
+    //           axis, and +0x1D4 the ticks walked along them
+    float flockSpeed1a0 = 0.0f;
+    std::int32_t flockTarget1a4 = -1;
+    std::int32_t flockLeader1a8 = -1;
+    float flockPhase1a8 = 0.0f;
+    std::uint8_t flockFlags1ac = 0;
+    std::uint16_t flockFlags1ae = 0;
+    std::array<float, 3> flockArcX1b0{};
+    std::array<float, 3> flockArcZ1bc{};
+    std::array<float, 3> flockArcY1c8{};
+    float flockArcProgress1d4 = 0.0f;
+    // Type 0x10A, one of the eight drops 0x7D's state 3 rains on its victim
+    // (FUN_002E9FD8 / FUN_002E9EA0): the same three-axis arc at +0x198, +0x1A4
+    // and +0x1B0, and +0x1C0 the ticks walked. +0x1BC is written 1.0 and never
+    // read.
+    std::array<float, 3> dropArcX198{};
+    std::array<float, 3> dropArcZ1a4{};
+    std::array<float, 3> dropArcY1b0{};
+    float dropProgress1c0 = 0.0f;
+
     // Types 0x127 / 0x143 / 0x144, the three shield barriers, at +0x19C and
     // +0x1A0. Both are plain one-shot latches in LAB_002DE0B8: +0x19C is "I am
     // up" -- raised when the rise animation ends, cleared when the drop cue has

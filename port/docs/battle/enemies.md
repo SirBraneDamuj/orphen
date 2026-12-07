@@ -388,3 +388,108 @@ sitting in 102 — before this he entered 102 at frame 760 and was still in it
 `s01_e012` are byte-identical over 3000 frames with `--actor-report` and
 `--scr-report`, and both frame-900 captures are unchanged.
 
+
+## s14_e005: the flock (0x7C) and the thing that hovers over it (0x7D)
+
+`ported/entity/original_flock_enemies.*`. s14_e005 (reached from s03_e002 by
+stepping on terrain bit 0x40) fields two type 0x8A, three type 0x7C and one
+type 0x7D. Both of the latter were unported, so they sat where they were
+placed -- two of the 0x7C sank to the water at -1.2 because the state 0 that
+sets `+0x04` bit 8 never ran.
+
+### Type 0x7C is a leader and three followers
+
+Each placed 0x7C is a **leader**: its state 0 (`FUN_002740C0`) binds its
+record and `FUN_002751A8` spawns three more 0x7C 0.4 out at random angles,
+stamping them `+0x1AC = 2` and pointing their `+0x1A8` back at it. A
+follower's state 0 sees the non-null `+0x1A8`, raises `+0x04` bit 0 and goes
+to state 8. So the fight has twelve, and hardware agrees: slots 28..30 are
+leaders, 33..41 their followers (`savestates/s14_e005_entry.p2s`).
+
+- **Followers have no record.** Their `+0x198` is null, so `FUN_0023A958`
+  aims them at slot 0, and `FUN_00275338` hands every record read a follower
+  makes to its *leader's* `+0x198` -- the spawn spot a dive drops back to and
+  the `+0x1A` speed bonus.
+- **The leader's idle is a random heading**, not the target (`FUN_00273B18`),
+  and its drift (`FUN_002749E8`) turns back toward the record's spawn spot
+  once more than 2.0 from it. The record's spawn spot is *not* the placement:
+  slot 28 is placed at (1, -3) and its record says (-3.4, 2.5, -0.1).
+- **Action 2 is a dive** (`FUN_00274400` / `FUN_002744A8`). Animation 5 rises
+  out of the water to the target's middle height (the splash, type 0x109, at
+  -0.7 and cue 0x1DA), animation 4 skims forward at 60 with the body box live
+  through `FUN_00275118` (attack record 0, `0x00573758`) until the timer runs
+  out or it hits something, and then `FUN_00266240` drops it back at the
+  spawn spot. A follower whose timer runs out while its leader is in state 2
+  joins the dive (`FUN_00273C10`). On hardware the dive skims at +0.44.
+- **When a leader dies, a follower takes over** (`FUN_00273610:58-108`). The
+  first live follower of that leader gets its `+0x95`, is bound to the same
+  record -- pending action 0x11 is written first so `FUN_0023F8B8` keeps the
+  record's action bytes -- runs the idle default, is put back at the spawn spot
+  and gets a cursor. The other followers repoint at it. Hardware shows the
+  chain: after one area spell, slots 36, 37 and 38 had each been promoted in
+  turn as the one before died.
+- **The dead leader keeps holding the record.** Its `+0x1AC` bit 0 and
+  `+0x198` survive the death, and state 6 raises the busy bit on every frame
+  until the corpse fades -- on the new leader's behalf.
+- A kill whose hit carried no `+0xC2` bits breaks the body in two: types 0xAD
+  and 0xAC (`LAB_002E9BD0`, no Ghidra function) fly off thirty degrees either
+  side, roll over toward pi and sink, and the body's scales go to zero.
+
+### Type 0x7D
+
+One per fight, the creature at the arena's edge. Its idle default is a coin
+between strafing side to side (state 5) and action 6. Action 5 is a coin
+between 2 and 3, and the record's current action is stamped with the one it
+picked, not 5.
+
+- **Action 2, the grab** (`FUN_00275C00`): turn, match the target's middle
+  height, close in weaving, and inside 3.0 lay a Bezier onto the target's bone
+  10 that peaks 2.0 above the higher end. If the lunge ends within 0.4 of an
+  unheld target it raises the victim's `+0x96` bit 2 and holds it for 0x0C80
+  ticks, then charges record 0. **The approach runs the action's travel timer
+  too**, so one that never closes in gives up and flies home.
+- **Action 3, the drops** (`FUN_00276208`): arc to 2.0 short of the target and
+  1.5 above it, then rain eight type 0x10A drops on a ring round its feet every
+  160 ticks (`FUN_002E9FD8`) for the length of animation 10, wait 0x640 ticks,
+  and charge record 1. Both charges go through `FUN_00216128` with no test.
+- The weave and the strafe call `FUN_00225BC8` every frame, which restarts the
+  animation every frame. That is the original's own code.
+
+### Its random rolls are unsigned
+
+Ghidra writes every `(float)(uint)(rand % n)` in these files as a signed `%`,
+and the binary has `divu`. Only `% 15`, `% 20`, `% 5` and `% 6` are signed
+`div`, each on a draw cast to `short`. Scanning the existing ports turned up the
+same mistake in two places: the Maneater spores (`FUN_002ECC68`, three rolls)
+and the 0x80's swoop dust (`FUN_002EBD20`). Both are fixed.
+
+### What it took to see them fight: select_party has a value
+
+The battle preamble binds each companion with
+`if (-1 == select_party(n)) { ...; party_bind(n, ..., placeholder, ...) }`.
+The port's `0xAF` returned 0, so the test never passed and the two
+companions -- Magnus and Sephy here -- stayed unbound placeholders (types
+-4/-5). `FUN_002635C0` leaves the roster
+halfword in `$v0` from an `lh` (`0x00263614`), so the opcode evaluates to the
+bound pool slot, and an empty one is -1. With that fixed they bind and retype
+to 0x5C as on hardware, Magnus as battle member 1 (class 4) and Sephy as member
+2 (class 5). They still do nothing: class 4 has no ported state table, and
+Sephy, whose class 5 table is ported, sits in state 120 like him -- whatever
+picks a *companion's* actions is not ported either. On hardware Magnus opens
+with an area spell about 400 frames in that kills nine of the twelve 0x7C;
+without it the port's Orphen fights alone and, untouched by input, dies around
+frame 3300.
+
+s14_e004's preamble asks the same question, so its two companions now bind
+too: the effect entities at battle start (three cast markers, three auras, two
+blades, the baton, two Hands of Pyro, Ball of Wind, three guard shields in
+slots 26..43) match `savestates/s14_e004_battle_start.p2s` type for type,
+where the port had one of each before.
+
+### Verified
+
+Against `savestates/s14_e005_entry.p2s` and `s14_e005_battle.p2s`: twelve
+0x7C with leaders at `+0x04 = 0x28` and followers at `0x29`, both skimming at
+-0.2/-0.1; a dive at +0.44 with all three followers; the 0x7D grabbing Orphen
+at 0.86 up; the promotion chain. Not verified frame for frame -- the AI's
+choices are random and the party's opening spell is missing in the port.

@@ -939,6 +939,7 @@ namespace orphen::port
     // enemy down the original's "unknown action" branch) and keeps the tally
     // separate, in BattleTrace.
     environment.sGpffffb052_battleFlags = battleParty_.sGpffffb052();
+    environment.DAT_003551f8_sceneEntry = DAT_003551f8_groupEntry_;
     environment.uGpffffadf8_stats = &characterStats_;
     environment.DAT_00354eb4_battleActor =
         [this](std::int32_t record,

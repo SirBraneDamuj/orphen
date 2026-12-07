@@ -74,6 +74,12 @@ namespace orphen::ported::entity
   // 0x0058B180/84/88, type 0x93's three, filled by FUN_00296218. Record 0 is
   // what its grab charges on release.
   EnemyAttackRecords &DAT_0058b180_enemy93Attacks();
+  // 0x00573758/5C/60, type 0x7C's three, filled by FUN_002740C0. Record 0 is
+  // the swarm's dive.
+  EnemyAttackRecords &DAT_00573758_enemy7cAttacks();
+  // 0x00573768/6C/70, type 0x7D's three, filled by FUN_00275A48. Record 0 is
+  // what its grab charges, record 1 what its drops end in.
+  EnemyAttackRecords &DAT_00573768_enemy7dAttacks();
 
   // The three FUN_00216078 calls at the top of FUN_0027f978 / FUN_0028ae10.
   void FUN_00216078_fill_attack_records(std::int16_t typeId,

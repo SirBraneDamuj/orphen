@@ -90,6 +90,13 @@ namespace orphen::ported::entity
   // 0x00325CC4 is null and 0x00325CC8 starts the next type's table.
   constexpr std::uint32_t kPTR_FUN_00325c80_enemy93States = 0x00325C80;
   constexpr std::size_t kEnemy93StateCount = 17;
+  // Types 0x7C and 0x7D, s14_e005's flock and the thing that hovers over it.
+  // Ten and nine handlers: 0x00325840 is the next table, and its word 9 is
+  // null with a different type's run starting at word 10.
+  constexpr std::uint32_t kPTR_FUN_00325818_enemy7cStates = 0x00325818;
+  constexpr std::size_t kEnemy7cStateCount = 10;
+  constexpr std::uint32_t kPTR_FUN_00325840_enemy7dStates = 0x00325840;
+  constexpr std::size_t kEnemy7dStateCount = 9;
 
   // 0x0025ABB8: `jr ra; nop`, verified in the executable.
   constexpr std::uint32_t kLAB_0025abb8_noOp = 0x0025ABB8;

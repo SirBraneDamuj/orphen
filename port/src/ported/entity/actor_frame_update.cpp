@@ -5,6 +5,7 @@
 #include "ported/entity/original_crab_boss.h"
 #include "ported/entity/original_mast_boss.h"
 #include "ported/entity/original_swarm_crab.h"
+#include "ported/entity/original_flock_enemies.h"
 #include "ported/entity/original_bubble_effect.h"
 #include "ported/entity/original_water_splash.h"
 #include "ported/entity/original_enemy_attack.h"
@@ -8823,6 +8824,11 @@ namespace orphen::ported::entity
     case 0x0028B848u: // FUN_0028b848, type 0x8B, the s14_e031 target dummy
     case 0x002F1558u: // FUN_002f1558, type 0x11E, the 0x8B's guard marker
     case 0x00296030u: // FUN_00296030, type 0x93, the s14_e004 tentacle monster
+    case kFUN_00273980_flock7c:     // type 0x7C, s14_e005's flock
+    case kFUN_00275358_hover7d:     // type 0x7D, the thing that hovers over it
+    case kLAB_002e9bd0_flockDebris: // types 0xAC/0xAD, a broken 0x7C's two halves
+    case kFUN_00239e80_endOnClip:   // type 0x109, the dive's splash
+    case kFUN_002e9ea0_hoverDrop:   // type 0x10A, one of 0x7D's drops
     case 0x002D0EA8u: // FUN_002d0ea8, type 0x58, the field HP gauge
     case 0x002D5748u: // 0x002d5748, type 0x68, the health bar
     case 0x002EB990u: // FUN_002eb990, type 0x10E, the flyer's shot
@@ -9017,6 +9023,16 @@ namespace orphen::ported::entity
       return "FUN_002f1558 (guard marker 0x11e)";
     case 0x00296030u:
       return "FUN_00296030 (tentacle monster 0x93)";
+    case kFUN_00273980_flock7c:
+      return "FUN_00273980 (flock 0x7c)";
+    case kFUN_00275358_hover7d:
+      return "FUN_00275358 (hovering enemy 0x7d)";
+    case kLAB_002e9bd0_flockDebris:
+      return "LAB_002e9bd0 (flock debris 0xac/0xad)";
+    case kFUN_00239e80_endOnClip:
+      return "FUN_00239e80 (free on clip end)";
+    case kFUN_002e9ea0_hoverDrop:
+      return "FUN_002e9ea0 (hover drop 0x10a)";
     case kFUN_002cfe08_streamedProp:
       return "FUN_002cfe08 (map-streamed prop)";
     case 0x002D04E0u:
@@ -9402,6 +9418,21 @@ namespace orphen::ported::entity
         break;
       case 0x00296030u:
         FUN_00296030_tentacle93(entity, slot, slotEnvironment, trace);
+        break;
+      case kFUN_00273980_flock7c:
+        FUN_00273980_flock7c(entity, slot, slotEnvironment, trace);
+        break;
+      case kFUN_00275358_hover7d:
+        FUN_00275358_hover7d(entity, slot, slotEnvironment, trace);
+        break;
+      case kLAB_002e9bd0_flockDebris:
+        LAB_002e9bd0_flock_debris(entity, slot, slotEnvironment);
+        break;
+      case kFUN_00239e80_endOnClip:
+        FUN_00239e80_end_on_clip(entity, slot, slotEnvironment);
+        break;
+      case kFUN_002e9ea0_hoverDrop:
+        FUN_002e9ea0_hover_drop(entity, slot, slotEnvironment);
         break;
       case kFUN_00239e78_noOp:
       default:
