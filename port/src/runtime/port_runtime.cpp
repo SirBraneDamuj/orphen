@@ -301,6 +301,7 @@ namespace orphen::port
       gameOver.DAT_00355670_lightColour = &sceneScript_.state().uGpffffb700_vectorRgb;
       gameOver.DAT_00355674_fogColour = &sceneScript_.state().uGpffffb704_color1;
       gameOver.DAT_003439c8_lightDirection = sceneScript_.state().DAT_003439c8_vector;
+      gameOver.DAT_00343a10_sunOffsetZ = &sceneScript_.state().DAT_00343a08_sunOffset[2];
       gameOver.applySceneEnvironment = [this] { applySceneEnvironment(); };
 
       gameOver.FUN_00265ec0_release = [this](std::size_t slot)
@@ -786,24 +787,7 @@ namespace orphen::port
     environment.FUN_0020b600_project =
         [this](const orphen::ported::psm2::Vec3 &world,
                orphen::ported::entity::ActorEnvironment::ProjectedPoint &out) {
-          const auto viewSpace = renderCamera_.toViewSpace(world);
-          if (viewSpace.z <= orphen::ported::render::kDAT_0035209c_spriteNearClip)
-          {
-            return false;
-          }
-          out.gsX = static_cast<std::int32_t>(viewSpace.x * renderCamera_.projection.at(0, 0) /
-                                                  viewSpace.z +
-                                              renderCamera_.projection.at(2, 0));
-          out.gsY = static_cast<std::int32_t>(viewSpace.y * renderCamera_.projection.at(1, 1) /
-                                                  viewSpace.z +
-                                              renderCamera_.projection.at(2, 1));
-          out.viewZ = viewSpace.z;
-          // FUN_0020f510's own depth key, so a screen-space sprite lands in the
-          // same bucket range as a projected one.
-          out.gsZ = static_cast<std::int32_t>(
-              orphen::ported::render::kDAT_003555a4_depthNumerator / viewSpace.z +
-              orphen::ported::render::kDAT_003555a0_depthOffset);
-          return true;
+          return FUN_0020b600_project(world, out);
         };
 
     // DAT_00354E96 / DAT_00354ECC, which FUN_002d73e8 reads to decide whether
@@ -8562,6 +8546,15 @@ namespace orphen::port
           << mapViewer_.screenFadeRgb() << "/"
           << static_cast<unsigned>(mapViewer_.screenFadeAlpha()) << std::dec
           << " (last drawn frame)\n";
+      // FUN_002025E0. sun=(x,y) is DAT_00354B98/9C in field pixels, -100 off
+      // screen; brightness is the last read-back, intensity the flare's.
+      const float *sunOffset = sceneScript_.state().DAT_00343a08_sunOffset;
+      out << "lens flare: offset=(" << sunOffset[0] << ", " << sunOffset[1] << ", " << sunOffset[2]
+          << ") sun=(" << DAT_00354b90_lensFlare_.DAT_00354b98_sunX() << ", "
+          << DAT_00354b90_lensFlare_.DAT_00354b9c_sunY()
+          << ") sample=" << mapViewer_.lensFlareSample().value_or(-1)
+          << " brightness=" << DAT_00354b90_lensFlare_.DAT_00354b90_brightness()
+          << " intensity=" << DAT_00354b90_lensFlare_.lastIntensity() << "\n";
     }
 
     out << "\n=== end snapshot ===\n";
@@ -10841,6 +10834,36 @@ namespace orphen::port
     {
       mapViewer_.setFrameFeedbackQuad(std::nullopt);
     }
+    // FUN_002000c0:216-219: the lens flare, whenever 0x99 has given the scene a
+    // sun and the area map is not up. The projection is this frame's camera,
+    // which updateMapVisibility has already built, and the brightness comes
+    // from the picture render() last finished -- the console reads the field
+    // on screen, which is the same frame.
+    if (sceneScript_.state().DAT_00343a08_sunOffset[2] != orphen::ported::render::kLensFlareOff &&
+        DAT_00354d2c_gameMode_ != static_cast<std::uint32_t>(orphen::ported::scene::kAreaMapMode))
+    {
+      const auto &lead = entityPool_.leadPlayer();
+      const float *offset = sceneScript_.state().DAT_00343a08_sunOffset;
+      const orphen::ported::psm2::Vec3 sunWorld{lead.positionX20 + offset[0],
+                                                lead.positionZ24 + offset[1],
+                                                lead.positionY28 + offset[2]};
+      std::optional<orphen::ported::render::LensFlareProjection> sunProjection;
+      orphen::ported::entity::ActorEnvironment::ProjectedPoint projected;
+      if (FUN_0020b600_project(sunWorld, projected))
+      {
+        sunProjection = orphen::ported::render::LensFlareProjection{projected.gsX, projected.gsY,
+                                                                    projected.gsZ};
+      }
+      mapViewer_.setLensFlare(DAT_00354b90_lensFlare_.FUN_002025e0_step(
+          mapViewer_.lensFlareSample(), sunProjection));
+      mapViewer_.setLensFlareSampleRect(DAT_00354b90_lensFlare_.FUN_002025e0_sampleRect());
+    }
+    else
+    {
+      mapViewer_.setLensFlare({});
+      mapViewer_.setLensFlareSampleRect(std::nullopt);
+    }
+
     // FUN_002000c0:224-226, in the same not-the-area-map block as the smear.
     // The scroll advances here, once per step, for the reason the smear's
     // ramp does.
@@ -11704,10 +11727,36 @@ namespace orphen::port
 
   // FUN_00213EF0. The original pushes fifteen regions onto the scratch stack at
   // 0x01949A10 and overwrites each; this saves and overwrites the ones the
-  // port has state for. The one it does not is opcode 0x99's lead offset at
+  // port has state for. One it skips is opcode 0x99's sun offset at
   // 0x00343A08, whose DAT_00343A10 goes to -1000.0 -- the literal
-  // FUN_002000C0:216 reads as "skip FUN_002025E0", which the port does not
-  // draw at all.
+  // FUN_002000C0:217 reads as "skip FUN_002025E0". The port's flare step tests
+  // the game mode as well, as FUN_002000C0 does, so leaving the offset alone
+  // and letting the close restore nothing comes to the same thing.
+  // FUN_0020b600 (0x0020b600), the VU0 transform-and-project, for the
+  // behaviours that need a screen position before render() runs: FUN_002d73e8's
+  // target cursor and FUN_002025E0's sun. `renderCamera_` is the same matrix
+  // the sprite pass projects with, so they all agree exactly.
+  bool PortRuntime::FUN_0020b600_project(
+      const orphen::ported::psm2::Vec3 &world,
+      orphen::ported::entity::ActorEnvironment::ProjectedPoint &out) const
+  {
+    const auto viewSpace = renderCamera_.toViewSpace(world);
+    if (viewSpace.z <= orphen::ported::render::kDAT_0035209c_spriteNearClip)
+    {
+      return false;
+    }
+    out.gsX = static_cast<std::int32_t>(viewSpace.x * renderCamera_.projection.at(0, 0) / viewSpace.z +
+                                        renderCamera_.projection.at(2, 0));
+    out.gsY = static_cast<std::int32_t>(viewSpace.y * renderCamera_.projection.at(1, 1) / viewSpace.z +
+                                        renderCamera_.projection.at(2, 1));
+    out.viewZ = viewSpace.z;
+    // FUN_0020f510's own depth key, so a screen-space sprite lands in the
+    // same bucket range as a projected one.
+    out.gsZ = static_cast<std::int32_t>(orphen::ported::render::kDAT_003555a4_depthNumerator / viewSpace.z +
+                                        orphen::ported::render::kDAT_003555a0_depthOffset);
+    return true;
+  }
+
   void PortRuntime::FUN_00213ef0_open_area_map()
   {
     auto &lead = entityPool_.leadPlayer();

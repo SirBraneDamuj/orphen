@@ -197,6 +197,8 @@ target_sources(orphen_port
         src/ported/render/original_fade_track.cpp
         src/ported/render/original_fade_track.h
         src/ported/render/original_frame_feedback.cpp
+        src/ported/render/original_lens_flare.cpp
+        src/ported/render/original_lens_flare.h
         src/ported/render/original_frame_feedback.h
         src/ported/render/original_screen_layers.cpp
         src/ported/render/original_screen_layers.h

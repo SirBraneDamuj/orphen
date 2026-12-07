@@ -31,7 +31,7 @@
 //   0x0035567C         \ the fade radii, 500.0 and 600.0
 //   0x00355680         /
 //   0x003439C8 +0x0C   the key light direction
-//   0x00343A08 +0x0C   opcode 0x99's offset from the lead, which FUN_002025E0
+//   0x00343A08 +0x0C   opcode 0x99's sun offset from the lead, which FUN_002025E0
 //                      projects to the screen; DAT_00343A10 is then set to
 //                      -1000, the literal FUN_002000C0:216 tests to decide
 //                      whether to run FUN_002025E0 at all

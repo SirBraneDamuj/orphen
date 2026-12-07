@@ -13,6 +13,7 @@
 #include "ported/psm2/psm2_runtime.h"
 #include "ported/render/original_background_model.h"
 #include "ported/render/original_hud_quads.h"
+#include "ported/render/original_lens_flare.h"
 #include "ported/render/original_sprite_pass.h"
 #include "ported/render/original_frame_feedback.h"
 #include "ported/render/original_map_visibility.h"
@@ -280,6 +281,23 @@ namespace orphen::harness
     // place: over the fog-colour clear, before the world.
     void setWorldUnderlayAlpha(std::uint8_t alpha) { worldUnderlayAlpha_ = alpha; }
 
+    // FUN_002025E0's output for this frame (see ported/render/original_lens_flare.h):
+    // the sun disc in bucket 2, drawn after the backdrop and before both the
+    // underlay and the map; the rings in bucket 0x1009, under the dialogue
+    // text; and the white wash, FUN_0025D0E0 in bucket 0x1007, under the bars
+    // and the fade. Default-constructed hides all three.
+    void setLensFlare(orphen::ported::render::LensFlareFrame frame) { lensFlare_ = std::move(frame); }
+    // The 8x4 block of the 640x224 field FUN_002025E0 reads back next. render()
+    // samples it from the finished picture; lensFlareSample() is r+g+b summed
+    // the way the original sums its 32 pixels, or nothing before the first
+    // sample. It is kept, not consumed, so a catch-up step with no render in
+    // between reads the picture that is still on screen.
+    void setLensFlareSampleRect(std::optional<orphen::ported::render::LensFlareSampleRect> rect)
+    {
+      lensFlareSampleRect_ = rect;
+    }
+    std::optional<int> lensFlareSample() const { return lensFlareSample_; }
+
     // The dialogue system's sprite list for this frame -- FUN_00237fc0's
     // 300-entry glyph array, reduced to what is actually placed. Drawn over the
     // fade, out of the texture slots, in the order given. Empty hides it.
@@ -538,6 +556,9 @@ namespace orphen::harness
     std::uint32_t screenFadeRgb_ = 0;
     std::uint8_t screenFadeAlpha_ = 0;
     std::uint8_t worldUnderlayAlpha_ = 0;
+    orphen::ported::render::LensFlareFrame lensFlare_;
+    std::optional<orphen::ported::render::LensFlareSampleRect> lensFlareSampleRect_;
+    mutable std::optional<int> lensFlareSample_;
     std::vector<orphen::ported::text::DialogueSprite> dialogueSprites_;
     std::vector<orphen::ported::render::HudQuad> hudQuads_;
     std::vector<orphen::ported::render::HudQuad> screenLayerQuads_;
@@ -596,6 +617,18 @@ namespace orphen::harness
     };
     static ViewportRect gameViewportRect(int framebufferWidth, int framebufferHeight);
     void captureFrameFeedbackSource(const ViewportRect &gameView) const;
+    // HudQuads clipped to the game's picture, from anywhere in the frame: sets
+    // the full-window viewport drawHudQuads expects and puts back the viewport,
+    // scissor, cull, blend and texture state the world pass had.
+    void drawGameViewHudQuads(const std::vector<orphen::ported::render::HudQuad> &quads,
+                              int framebufferWidth,
+                              int framebufferHeight) const;
+    // FUN_002F9918's read of the lens flare's block, into lensFlareSample_.
+    void sampleLensFlare(const ViewportRect &gameView) const;
+    // An untextured, alpha-blended quad over the game's picture: FUN_0025D0E0.
+    void drawScreenOverlayQuad(const ViewportRect &gameView,
+                               std::uint32_t packedRgb,
+                               std::uint8_t alpha) const;
     void drawFrameFeedbackQuad(const ViewportRect &gameView) const;
 
     // Where the original's 640x448 virtual screen lands in the window.

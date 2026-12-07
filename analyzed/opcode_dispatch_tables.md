@@ -118,7 +118,7 @@ Naming note: Until we confirm behavior, our "best-guess" name defaults to the cu
 0x96 set_global_rgb_color  # orig FUN_002618c0 — read three values via evaluator, pack low bytes into uGpffffb6fc (0xRRGGBB); see analyzed/ops/0x96_set_global_rgb_color.c
 0x97 set_3d_vector_with_rgb  # orig FUN_00261910 — read 6 params (XYZ + RGB), normalize XYZ by fGpffff8cd0, pack RGB to uGpffffb700, store vector at 0x3439c8, call FUN_00216510; see analyzed/ops/0x97_set_3d_vector_with_rgb.c
 0x98 set_3d_vector_polar_with_rgb  # orig FUN_002619e0 — read 6 params (angle/magnitude/z + RGB), convert polar→cartesian, pack RGB, store at 0x3439c8, call FUN_00216510; see analyzed/ops/0x98_set_3d_vector_polar_with_rgb.c
-0x99 set_3d_vector_simple  # orig FUN_00261af0 — read 3 params (XYZ), normalize by fGpffff8cd8, store at 0x343a08 (no RGB, no function call); see analyzed/ops/0x99_set_3d_vector_simple.c
+0x99 set_3d_vector_simple  # orig FUN_00261af0 — read 3 params (XYZ), divide by fGpffff8cd8 (no normalising), store at 0x343a08: the sun offset from the lead, read by the lens flare FUN_002025e0; see analyzed/ops/0x99_set_3d_vector_simple.c
 0x9A dispatch_indexed_event_with_dual_rgb  # orig FUN_00261b80 — read 8 params (index + 2 RGB triplets + param), validate index<16, pack dual RGB, call FUN_0025d408; see analyzed/ops/0x9A_dispatch_indexed_event_with_dual_rgb.c
 0x9B advance_fade_track  # orig FUN_00261c38 — see [analyzed/ops/0x9B_0x9C_fade_track.c](../analyzed/ops/0x9B_0x9C_fade_track.c)
 0x9C configure_fade_slot  # orig FUN_00261c60 — see [analyzed/ops/0x9B_0x9C_fade_track.c](../analyzed/ops/0x9B_0x9C_fade_track.c)

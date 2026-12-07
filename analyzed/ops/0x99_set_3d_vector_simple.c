@@ -19,6 +19,12 @@
 // - No RGB packing
 // - No graphics function call
 //
+// What it is: the sun's position relative to the lead. FUN_002025e0 (the lens
+// flare) adds DAT_00343a08..10 to DAT_0058bed0 (slot 0's +0x20) every frame and
+// projects the sum; FUN_002000c0:217 skips the flare while DAT_00343a10 is
+// -1000.0, which FUN_0022a418 writes on every scene load. s03_e002 sets
+// (-20.9, 14.75, 13.208). The port calls this set_sun_offset.
+//
 // Related opcodes:
 // - 0x97: set_3d_vector_with_rgb (includes RGB, calls graphics)
 // - 0x98: set_3d_vector_polar_with_rgb (polar input, includes RGB)

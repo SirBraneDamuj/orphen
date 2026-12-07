@@ -367,3 +367,48 @@ have.
 written on, how many were non-zero, the peak, and whether any caller reached for
 `0xC9`'s transform.
 
+
+## The sun and its lens flare
+
+`FUN_002025E0`, called from `FUN_002000C0:217` beside the smear whenever
+`DAT_00343A10 != -1000.0` and the area map is not up. Ported in
+`ported/render/original_lens_flare.*`; s03_e002 is the first scene that has
+one.
+
+- **Opcode `0x99` is the sun, not a "lead offset".** It writes
+  `DAT_00343A08..10`, and the flare adds them to `DAT_0058BED0` (slot 0's
+  `+0x20`) every frame. The sun walks with the player; only the camera's
+  angle moves it on screen. `FUN_0022A418:345` writes `-1000.0` to the third
+  value on every scene load and `FUN_00255820` (the game over) does the same,
+  so a scene without `0x99` never runs it. s03_e002 sets
+  `(-20.9, 14.75, 13.208)`.
+- **Visibility is a framebuffer read, not a depth test.** It opens by
+  reading an 8×4 block of the field on screen at last frame's sun position
+  (`FUN_002F9918`, FBP `(DAT_00354C2C ^ 1) * 0x8C0`), takes the mean channel
+  less 191, scales it to 0..255 and averages it with last frame's. The sun disc
+  (element 0) goes into bucket 2, after the backdrop and before the map, so a
+  wall in front of it leaves dark pixels there and the next frame turns the
+  flare off. The port reads the same block out of the finished picture in
+  `MapViewer::sampleLensFlare`, scaled to the window and normalised to 32
+  pixels. It is one `glReadPixels` a frame, and only while the sun is in the
+  box.
+- **Eight sprites from `DAT_00314950`** run along the line from the sun
+  through the screen centre. Element 0 is the sun at full colour. Elements
+  1..7 are rings at `I * a / 256`, in bucket `0x1009` under the dialogue
+  glyphs. All eight are additive and use texture slot `0x2B` (4-bit) through
+  CLUT banks `DAT_00354BA0 = {0x0F, 0x08, 0x0D, 0x0E}`, which is static data.
+  Past `I = 0x6E` it also lays a white `FUN_0025D0E0` wash in bucket `0x1007`.
+
+Checked against a hardware GS dump (`savestates/s03_e002_lens_flare.p2s`,
+local only): the sun quad centred at field (609.6, 0.9) puts ring 1 at
+(473.9, 52.8), exactly where the formula does. The rings drew with alpha 6/4
+after the fold, which fits a reading of 128: the sun had come on screen that
+frame and was averaged with the previous 0.
+
+**In normal play the sun is just off the top of the screen.** Once the field
+camera settles (pitch -0.164) the sun projects to y ≈ -34 in s03_e002, on
+hardware as in the port. It shows only while the camera is still catching up,
+for example on a jump or right after walking toward it. To see it, script
+the lead west to (-10, 7.5) on the walkway, then `press cross` and capture
+about 7 frames later. `G` prints a `lens flare:` line with the read-back and
+the intensity.

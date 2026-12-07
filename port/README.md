@@ -37,7 +37,7 @@ New findings go in the file for their subsystem, not in this README.
 - [Camera](docs/camera.md)
 - [Rendering](docs/rendering.md) - map draw pipeline, blending, texture slots, billboards, the backdrop
 - [Lighting](docs/lighting.md) - dynamic point lights, the lantern pool
-- [Effects](docs/effects.md) - rain, smoke, the spark shower, the screen smear
+- [Effects](docs/effects.md) - rain, smoke, the spark shower, the screen smear, the sun's lens flare
 - [Player model, close-up rig and bandana](docs/player-model-and-bandana.md)
 - [Text, dialogue and subtitles](docs/text-and-subtitles.md)
 - [Voice](docs/voice.md) - VOICE.BIN, how dialogue waits on its clip, multi-clip spell banks

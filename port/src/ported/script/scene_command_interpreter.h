@@ -94,10 +94,12 @@ namespace orphen::ported::script
     std::uint32_t uGpffffb6fc_globalRgb = 0;
     std::uint32_t uGpffffb700_vectorRgb = 0;
     float DAT_003439c8_vector[3]{};
-    // DAT_00343A08..10, opcode 0x99's three values. FUN_002025E0 adds them to
-    // the lead's position (DAT_0058BED0) and projects the sum to the screen; the
-    // port has no FUN_002025E0 yet, so nothing reads this.
-    float DAT_00343a08_leadOffset[3]{};
+    // DAT_00343A08..10, opcode 0x99's three values: the sun's offset from the
+    // lead. FUN_002025E0 adds them to DAT_0058BED0 (slot 0's +0x20) and
+    // projects the sum for the lens flare. FUN_0022A418:345 sets the third to
+    // -1000.0 on every scene load, which is FUN_002000C0:217's "no sun"; a
+    // fresh state is a scene load. See ported/render/original_lens_flare.h.
+    float DAT_00343a08_sunOffset[3]{0.0f, 0.0f, -1000.0f};
 
     // DAT_00572078: the sixteen colour-ramp tracks opcodes 0x9A/0x9B/0x9C drive.
     // A global in the original, but nothing outside the script reads it and a
@@ -1287,7 +1289,7 @@ namespace orphen::ported::script
         const orphen::ported::resource::StatRecord &record);
     void FUN_002618c0_set_global_rgb();      // 0x96
     void FUN_00261910_set_vector_with_rgb(); // 0x97
-    void FUN_00261af0_set_lead_offset();     // 0x99
+    void FUN_00261af0_set_sun_offset();     // 0x99
     void FUN_00261b80_arm_fade_track();      // 0x9A
     std::int32_t FUN_00263f28_allocate_light(); // 0xBF / 0xC0
     std::uint32_t FUN_0025d768_read_work_or_flag(); // 0x36, 0x38

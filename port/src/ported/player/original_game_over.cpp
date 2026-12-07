@@ -98,6 +98,12 @@ namespace orphen::ported::player
       hooks.stopEffectPools();
     }
 
+    // FUN_00255820:28, DAT_00343A10 = -1000.0: no lens flare over the game over.
+    if (hooks.DAT_00343a10_sunOffsetZ != nullptr)
+    {
+      *hooks.DAT_00343a10_sunOffsetZ = -1000.0f;
+    }
+
     // 0x002558E0. The scene's lighting, replaced. The direction is written
     // straight down and then normalised by FUN_00216510; (0, 0, -1) already is.
     if (hooks.DAT_0035566c_ambient != nullptr)

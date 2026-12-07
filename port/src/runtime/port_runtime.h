@@ -27,6 +27,7 @@
 #include "ported/resource/hit_parameter_table.h"
 #include "ported/resource/item_database.h"
 #include "ported/render/original_frame_feedback.h"
+#include "ported/render/original_lens_flare.h"
 #include "ported/render/original_screen_layers.h"
 #include "ported/render/original_letterbox.h"
 #include "ported/render/original_screen_fade.h"
@@ -955,6 +956,10 @@ namespace orphen::port
     // DAT_00356100, opcode 0x138's full-screen layers. Stepped with the smear
     // for the same reason; deliberately *not* cleared on a scene load.
     orphen::ported::render::ScreenLayers DAT_00356100_screenLayers_;
+    // DAT_00354B90..9C, FUN_002025E0's sun: the smoothed brightness and last
+    // frame's screen position. Stepped beside the smear; never reset, as in
+    // the original, where a scene load only turns the caller off.
+    orphen::ported::render::LensFlare DAT_00354b90_lensFlare_;
     // DAT_00355054 / DAT_00355CFC, the cinematic bars. Opcode 0x6D arms them,
     // FUN_0025b778's tail steps them, the renderer draws them and the dialogue
     // window reads the mode to move its text clear -- one object, the way the
@@ -1094,6 +1099,9 @@ namespace orphen::port
     AreaMapSavedGlobals areaMapSaved_;
     // FUN_00213EF0 and FUN_002141D8.
     void FUN_00213ef0_open_area_map();
+    // FUN_0020B600 against this frame's camera; false behind the near plane.
+    bool FUN_0020b600_project(const orphen::ported::psm2::Vec3 &world,
+                              orphen::ported::entity::ActorEnvironment::ProjectedPoint &out) const;
     void FUN_002141d8_close_area_map();
     // FUN_00214300, in the slot FUN_00208EE8 gives it. The camera it builds is
     // held here until updateMapVisibility, which is where the field frame's

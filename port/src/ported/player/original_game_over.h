@@ -100,6 +100,9 @@ namespace orphen::ported::player
     std::uint32_t *DAT_00355674_fogColour = nullptr;
     // Three floats, the way the scene state stores them.
     float *DAT_003439c8_lightDirection = nullptr;
+    // DAT_00343A10, the third of opcode 0x99's sun offsets. FUN_00255820:28
+    // writes -1000.0 to it, which turns the lens flare off for the game over.
+    float *DAT_00343a10_sunOffsetZ = nullptr;
     // Whatever has to happen for a write to the four above to reach the
     // renderer. Called once per FUN_00255820 and once per FUN_002559E8 frame.
     std::function<void()> applySceneEnvironment;

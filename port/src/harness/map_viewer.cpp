@@ -3041,6 +3041,177 @@ namespace orphen::harness
     glMatrixMode(GL_MODELVIEW);
   }
 
+  void MapViewer::drawScreenOverlayQuad(const ViewportRect &gameView,
+                                        std::uint32_t packedRgb,
+                                        std::uint8_t alpha) const
+  {
+    // **Only over the game's picture.** The original's sprite is a GS
+    // primitive inside the 640x224 frame; there is nothing outside that frame
+    // for it to cover. The port's frame is the letterboxed 4:3 box, so the
+    // quad is scissored to it and the bars stay the window's own colour --
+    // drawn full-window, the fade to white washed the bars out too.
+    const GLboolean scissorWasEnabled = glIsEnabled(GL_SCISSOR_TEST);
+    GLint previousScissor[4] = {0, 0, 0, 0};
+    glGetIntegerv(GL_SCISSOR_BOX, previousScissor);
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(gameView.x, gameView.y, gameView.width, gameView.height);
+
+    glMatrixMode(GL_PROJECTION);
+    glPushMatrix();
+    glLoadIdentity();
+    glOrtho(0.0, 1.0, 1.0, 0.0, -1.0, 1.0);
+    glMatrixMode(GL_MODELVIEW);
+    glPushMatrix();
+    glLoadIdentity();
+
+    const GLboolean depthWasEnabled = glIsEnabled(GL_DEPTH_TEST);
+    const GLboolean textureWasEnabled = glIsEnabled(GL_TEXTURE_2D);
+    const GLboolean fogWasEnabled = glIsEnabled(GL_FOG);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_TEXTURE_2D);
+    glDisable(GL_FOG);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+    glColor4f((packedRgb & 0xFF) / 255.0f,
+              ((packedRgb >> 8) & 0xFF) / 255.0f,
+              ((packedRgb >> 16) & 0xFF) / 255.0f,
+              alpha / 255.0f);
+    glBegin(GL_QUADS);
+    glVertex2f(0.0f, 0.0f);
+    glVertex2f(1.0f, 0.0f);
+    glVertex2f(1.0f, 1.0f);
+    glVertex2f(0.0f, 1.0f);
+    glEnd();
+    glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+
+    if (fogWasEnabled == GL_TRUE)
+    {
+      glEnable(GL_FOG);
+    }
+    if (textureWasEnabled == GL_TRUE)
+    {
+      glEnable(GL_TEXTURE_2D);
+    }
+    if (depthWasEnabled == GL_TRUE)
+    {
+      glEnable(GL_DEPTH_TEST);
+    }
+    glScissor(previousScissor[0], previousScissor[1], previousScissor[2], previousScissor[3]);
+    if (scissorWasEnabled != GL_TRUE)
+    {
+      glDisable(GL_SCISSOR_TEST);
+    }
+
+    glMatrixMode(GL_MODELVIEW);
+    glPopMatrix();
+    glMatrixMode(GL_PROJECTION);
+    glPopMatrix();
+    glMatrixMode(GL_MODELVIEW);
+  }
+
+  void MapViewer::drawGameViewHudQuads(const std::vector<orphen::ported::render::HudQuad> &quads,
+                                       int framebufferWidth,
+                                       int framebufferHeight) const
+  {
+    if (quads.empty() || framebufferWidth <= 0 || framebufferHeight <= 0)
+    {
+      return;
+    }
+    const ViewportRect gameView = gameViewportRect(framebufferWidth, framebufferHeight);
+
+    GLint previousViewport[4] = {0, 0, 0, 0};
+    glGetIntegerv(GL_VIEWPORT, previousViewport);
+    GLint previousScissor[4] = {0, 0, 0, 0};
+    glGetIntegerv(GL_SCISSOR_BOX, previousScissor);
+    const GLboolean scissorWasEnabled = glIsEnabled(GL_SCISSOR_TEST);
+    const GLboolean cullWasEnabled = glIsEnabled(GL_CULL_FACE);
+    const GLboolean blendWasEnabled = glIsEnabled(GL_BLEND);
+    const GLboolean textureWasEnabled = glIsEnabled(GL_TEXTURE_2D);
+    GLint previousBlendSrc = GL_ONE;
+    GLint previousBlendDst = GL_ZERO;
+    glGetIntegerv(GL_BLEND_SRC, &previousBlendSrc);
+    glGetIntegerv(GL_BLEND_DST, &previousBlendDst);
+
+    // The GS scissor is the 640x224 field; a sprite reaching past its edge
+    // (the sun near a screen corner) stops there rather than in the bars.
+    glViewport(0, 0, framebufferWidth, framebufferHeight);
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(gameView.x, gameView.y, gameView.width, gameView.height);
+    // drawHudQuads' ortho is y-down, which turns its fans back-facing.
+    glDisable(GL_CULL_FACE);
+
+    drawHudQuads(quads, framebufferWidth, framebufferHeight);
+
+    glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+    glBlendFunc(static_cast<GLenum>(previousBlendSrc), static_cast<GLenum>(previousBlendDst));
+    if (blendWasEnabled == GL_TRUE)
+    {
+      glEnable(GL_BLEND);
+    }
+    if (textureWasEnabled == GL_TRUE)
+    {
+      glEnable(GL_TEXTURE_2D);
+    }
+    if (cullWasEnabled == GL_TRUE)
+    {
+      glEnable(GL_CULL_FACE);
+    }
+    glScissor(previousScissor[0], previousScissor[1], previousScissor[2], previousScissor[3]);
+    if (scissorWasEnabled != GL_TRUE)
+    {
+      glDisable(GL_SCISSOR_TEST);
+    }
+    glViewport(previousViewport[0], previousViewport[1], previousViewport[2], previousViewport[3]);
+  }
+
+  void MapViewer::sampleLensFlare(const ViewportRect &gameView) const
+  {
+    if (!lensFlareSampleRect_.has_value() || gameView.width <= 0 || gameView.height <= 0)
+    {
+      return;
+    }
+    using orphen::ported::render::LensFlareSampleRect;
+    const LensFlareSampleRect &rect = *lensFlareSampleRect_;
+
+    // The block in the 640x224 field, scaled into the game's picture and
+    // flipped into GL's bottom-up rows. At 640x448 that is 8x8 pixels for the
+    // original's 8x4; the original sums 32 pixels, so the sum below is the mean
+    // over however many this covers, times 32.
+    const auto toWindowX = [&](int fieldX) {
+      return gameView.x + (fieldX * gameView.width) / 640;
+    };
+    const auto toWindowRowFromTop = [&](int fieldY) {
+      return (fieldY * gameView.height) / 224;
+    };
+    int left = toWindowX(rect.x);
+    int right = toWindowX(rect.x + LensFlareSampleRect::kWidth);
+    const int topFromTop = toWindowRowFromTop(rect.y);
+    const int bottomFromTop = toWindowRowFromTop(rect.y + LensFlareSampleRect::kHeight);
+    int bottom = gameView.y + gameView.height - bottomFromTop;
+    int top = gameView.y + gameView.height - topFromTop;
+    left = std::max(left, gameView.x);
+    right = std::min(right, gameView.x + gameView.width);
+    bottom = std::max(bottom, gameView.y);
+    top = std::min(top, gameView.y + gameView.height);
+    const int width = std::max(1, right - left);
+    const int height = std::max(1, top - bottom);
+
+    std::vector<std::uint8_t> pixels(static_cast<std::size_t>(width) * height * 4u);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glReadPixels(left, bottom, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+
+    std::uint64_t channelSum = 0;
+    for (std::size_t pixel = 0; pixel < pixels.size(); pixel += 4)
+    {
+      channelSum += static_cast<std::uint64_t>(pixels[pixel]) + pixels[pixel + 1] + pixels[pixel + 2];
+    }
+    const std::uint64_t pixelCount = static_cast<std::uint64_t>(width) * height;
+    const std::uint64_t originalPixels =
+        static_cast<std::uint64_t>(LensFlareSampleRect::kWidth) * LensFlareSampleRect::kHeight;
+    lensFlareSample_ = static_cast<int>((channelSum * originalPixels) / pixelCount);
+  }
+
   void MapViewer::drawHudQuads(const std::vector<orphen::ported::render::HudQuad> &quads,
                                int framebufferWidth,
                                int framebufferHeight) const
@@ -5224,6 +5395,14 @@ namespace orphen::harness
         // backdrop before anything else. Here that is simply "draw it first".
         drawBackgroundQuads(backgroundQuads_, mapSlotTextureIds(), backgroundProjection);
 
+        // FUN_002025E0's sun disc, bucket 2. FUN_002000C0 submits it after
+        // FUN_002239C8, so it draws before the underlay below; the map then
+        // covers it, which is the whole of its occlusion.
+        if (lensFlare_.sun.has_value() && !flying)
+        {
+          drawGameViewHudQuads({*lensFlare_.sun}, framebufferWidth, framebufferHeight);
+        }
+
         // Bucket 2, between the backdrop and the map. See setWorldUnderlayAlpha.
         // A full-screen quad, so it belongs to the game's picture only.
         if (!flying)
@@ -5422,6 +5601,14 @@ namespace orphen::harness
       drawHudQuads(screenLayerQuads_, framebufferWidth, framebufferHeight);
     }
 
+    // FUN_002025E0's white wash: FUN_0025D0E0(alpha << 24 | 0xFFFFFF, 1),
+    // bucket 0x1007. Submitted after the bars and the fade and before
+    // FUN_00202FF8's layers, so it draws between them.
+    if (lensFlare_.washAlpha.has_value() && !flying)
+    {
+      drawScreenOverlayQuad(gameView, 0x00FFFFFFu, *lensFlare_.washAlpha);
+    }
+
     // FUN_0025cfb8's bars. They and the fade share GS sort bucket 0x1007, and
     // both FUN_002239c8 and FUN_00224320 submit the fade first -- insertion is
     // LIFO within a bucket, so the bars are the earlier draw and the fade tints
@@ -5436,70 +5623,15 @@ namespace orphen::harness
       // FUN_0025d0e0's quad. It covers the scene, so it goes down before the
       // debug overlays -- the original's debug text is drawn by FUN_00268270
       // after the fade for the same reason.
-      //
-      // **Only over the game's picture.** The original's sprite is a GS
-      // primitive inside the 640x224 frame; there is nothing outside that frame
-      // for it to cover. The port's frame is the letterboxed 4:3 box, so the
-      // quad is scissored to it and the bars stay the window's own colour --
-      // drawn full-window, the fade to white washed the bars out too.
-      const GLboolean scissorWasEnabled = glIsEnabled(GL_SCISSOR_TEST);
-      GLint previousScissor[4] = {0, 0, 0, 0};
-      glGetIntegerv(GL_SCISSOR_BOX, previousScissor);
-      glEnable(GL_SCISSOR_TEST);
-      glScissor(gameView.x, gameView.y, gameView.width, gameView.height);
+      drawScreenOverlayQuad(gameView, screenFadeRgb_, screenFadeAlpha_);
+    }
 
-      glMatrixMode(GL_PROJECTION);
-      glPushMatrix();
-      glLoadIdentity();
-      glOrtho(0.0, 1.0, 1.0, 0.0, -1.0, 1.0);
-      glMatrixMode(GL_MODELVIEW);
-      glPushMatrix();
-      glLoadIdentity();
-
-      const GLboolean depthWasEnabled = glIsEnabled(GL_DEPTH_TEST);
-      const GLboolean textureWasEnabled = glIsEnabled(GL_TEXTURE_2D);
-      const GLboolean fogWasEnabled = glIsEnabled(GL_FOG);
-      glDisable(GL_DEPTH_TEST);
-      glDisable(GL_TEXTURE_2D);
-      glDisable(GL_FOG);
-      glEnable(GL_BLEND);
-      glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-
-      glColor4f((screenFadeRgb_ & 0xFF) / 255.0f,
-                ((screenFadeRgb_ >> 8) & 0xFF) / 255.0f,
-                ((screenFadeRgb_ >> 16) & 0xFF) / 255.0f,
-                screenFadeAlpha_ / 255.0f);
-      glBegin(GL_QUADS);
-      glVertex2f(0.0f, 0.0f);
-      glVertex2f(1.0f, 0.0f);
-      glVertex2f(1.0f, 1.0f);
-      glVertex2f(0.0f, 1.0f);
-      glEnd();
-      glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
-
-      if (fogWasEnabled == GL_TRUE)
-      {
-        glEnable(GL_FOG);
-      }
-      if (textureWasEnabled == GL_TRUE)
-      {
-        glEnable(GL_TEXTURE_2D);
-      }
-      if (depthWasEnabled == GL_TRUE)
-      {
-        glEnable(GL_DEPTH_TEST);
-      }
-      glScissor(previousScissor[0], previousScissor[1], previousScissor[2], previousScissor[3]);
-      if (scissorWasEnabled != GL_TRUE)
-      {
-        glDisable(GL_SCISSOR_TEST);
-      }
-
-      glMatrixMode(GL_MODELVIEW);
-      glPopMatrix();
-      glMatrixMode(GL_PROJECTION);
-      glPopMatrix();
-      glMatrixMode(GL_MODELVIEW);
+    // FUN_002025E0's rings, bucket 0x1009 with the text. FUN_002000C0 reaches
+    // the flare after FUN_002239C8 has queued the dialogue glyphs, and a bucket
+    // draws last-in first, so the rings go under them.
+    if (!lensFlare_.rings.empty() && !flying)
+    {
+      drawGameViewHudQuads(lensFlare_.rings, framebufferWidth, framebufferHeight);
     }
 
     if (!dialogueSprites_.empty() && !flying)
@@ -5530,6 +5662,13 @@ namespace orphen::harness
     if (!flying)
     {
       captureFrameFeedbackSource(gameView);
+    }
+
+    // FUN_002025E0 reads this same finished picture back at the start of the
+    // next frame -- the field the player is looking at.
+    if (!flying)
+    {
+      sampleLensFlare(gameView);
     }
 
     {
