@@ -5502,14 +5502,27 @@ namespace orphen::ported::script
     //
     //   0xCA FUN_00264500  the dialogue speaker byte
     //   0xD6 FUN_00264d68  renderer byte uGpffffb08c
-    //   0xDA FUN_00264ea0  uGpffffb6f0
     //   0xE3 FUN_00265120  DAT_00355641, which s01_e012 clears on its way out
     case 0xCA:
     case 0xD6:
-    case 0xDA:
     case 0xE3:
       noteOpcode(opcode, OpcodeSupport::OperandsOnly);
       return consumeOnly(opcode, 1);
+
+    // 0xDA (FUN_00264EA0): one expression, its low byte into cGpffffb6f0 --
+    // which texture the 0x3E shine pass reads (page 9 at zero, the displayed
+    // framebuffer otherwise). See SceneScriptState::cGpffffb6f0_shineSource.
+    case 0xDA:
+    {
+      noteOpcode(opcode, OpcodeSupport::Modelled);
+      const std::uint32_t value = FUN_0025c258_evaluate();
+      if (halted_)
+      {
+        return 0;
+      }
+      environment_.state->cGpffffb6f0_shineSource = static_cast<std::uint8_t>(value & 0xFFu);
+      return 0;
+    }
 
     // 0xC8 (FUN_00264448) and 0xC9 (FUN_00264470): the screen smear.
     //

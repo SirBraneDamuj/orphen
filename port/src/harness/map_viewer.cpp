@@ -156,17 +156,142 @@ namespace orphen::harness
     };
     FramebufferSlotSource g_framebufferSlot;
 
-    // Section E byte 8 == 9 after FUN_0022C3D8's 0x0F fold.
-    bool isFramebufferSlot(const orphen::ported::psm2::MaterialSlot &slot)
-    {
-      return slot.type == 0x09;
-    }
-
     // The GS window, as a fraction of the 640x224 frame the game renders.
     inline constexpr float kFramebufferSlotOriginU = 64.0f / 640.0f;
     inline constexpr float kFramebufferSlotOriginV = 64.0f / 224.0f;
     inline constexpr float kFramebufferSlotSpanU = 512.0f / 640.0f;
     inline constexpr float kFramebufferSlotSpanV = 128.0f / 224.0f;
+
+    // ------------------------------------------------- the shine pass, 0x3E
+    //
+    // **The framebuffer is only one of the two things slot 0x3E can be.**
+    // FUN_00200E38:75-83 refills GS register block 0x3D every frame:
+    //
+    //   cGpffffb6f0 == 0  -> a copy of block 9, the map's page 9
+    //   cGpffffb6f0 != 0  -> the displayed framebuffer, the window above
+    //
+    // and opcode 0xDA is the only script writer of that byte. s14_e002 sets it
+    // to 1 (the murk reads last frame's picture); s03_e006 sets it to 0, and
+    // its ice draws a reflection sheet off page 9 -- TBP 8100 in a GS dump of
+    // the rock in front of the arrival point, where the port drew the rock's
+    // own bound texture.
+    //
+    // Both the map's type 9 and a PSC3 subdraw's selector 0xF land here, and
+    // both make VU1 take the environment-map branch at 0x00E7 (header byte 6 ==
+    // 0x3E), which **replaces** the texture coordinate. See
+    // vu1_00e7_shineCoordinate.
+    struct ShinePass
+    {
+      // DAT_0058BC80 and DAT_0058BCC0, VU1 mem[4..6] and mem[0..3].
+      const orphen::ported::render::ViewProjection *camera = nullptr;
+      std::uint8_t cGpffffb6f0 = 0;
+      // VU1 mem[0x2A9]: the map's UV-animation track 1, in texels. The branch
+      // loads `mem[0x2A8 + header byte 7]` into vf24 for every vertex, and
+      // header byte 7 is 1 on exactly the primitives that take the constant-
+      // offset arm below.
+      float track1U = 0.0f;
+      float track1V = 0.0f;
+      // Global slot 9, for cGpffffb6f0 == 0.
+      unsigned int slot9Texture = 0;
+    };
+    ShinePass g_shine;
+
+    // VU1 0x00E7..0x0111, one vertex of a 0x3E pass. `normal` is in game space
+    // and already in the packet's units -- each component `trunc(f * 126)`,
+    // rotated by the bone on the entity path (qw1.z == 1) and not on the map's.
+    // `perVertexNormal` is header byte 7: primitive flag 0x8 on an entity
+    // (FUN_00212058:204), 0x4 on the map (FUN_00211230:184).
+    //
+    //   n'  = normal through the view matrix's rotation, x and y only
+    //   st  = n' * |n'| * 2e-5
+    //   st += per-vertex normal ? (mem[0x2A9] - (31000, 32000)) * (1e-5, -1e-5)
+    //       : cGpffffb6f0 == 0 ? (screen - (32768, 32768)) * (1e-4, -1e-4)
+    //       :                    (screen - (30800, 32500)) * (2e-4, -4e-4)
+    //   st += (0.1, 0.43)
+    //
+    // `screen` is the vertex's projected GS position, 12.4 with 32768 at the
+    // centre, divided by max(w, 0.01). The branch rejoins at 0x0169, past the
+    // 0x0168 MULq, so the coordinate goes out with Q = 1 -- unlike every other
+    // pass it is not perspective-divided.
+    std::pair<float, float> vu1_00e7_shineCoordinate(const orphen::ported::psm2::Vec3 &normal,
+                                                     const orphen::ported::psm2::Vec3 &gamePosition,
+                                                     bool perVertexNormal)
+    {
+      if (g_shine.camera == nullptr)
+      {
+        return {0.0f, 0.0f};
+      }
+      const auto &view = g_shine.camera->view;
+      const float nx = normal.x * view.at(0, 0) + normal.y * view.at(1, 0) + normal.z * view.at(2, 0);
+      const float ny = normal.x * view.at(0, 1) + normal.y * view.at(1, 1) + normal.z * view.at(2, 1);
+      float s = nx * std::fabs(nx) * 1.99999995e-05f;
+      float t = ny * std::fabs(ny) * 1.99999995e-05f;
+
+      float offsetS = 0.0f;
+      float offsetT = 0.0f;
+      if (perVertexNormal)
+      {
+        offsetS = (g_shine.track1U - 31000.0f) * 9.99999975e-06f;
+        offsetT = (g_shine.track1V - 32000.0f) * -9.99999975e-06f;
+      }
+      else
+      {
+        const auto &vp = g_shine.camera->viewProjection;
+        const float x = gamePosition.x * vp.at(0, 0) + gamePosition.y * vp.at(1, 0) +
+                        gamePosition.z * vp.at(2, 0) + vp.at(3, 0);
+        const float y = gamePosition.x * vp.at(0, 1) + gamePosition.y * vp.at(1, 1) +
+                        gamePosition.z * vp.at(2, 1) + vp.at(3, 1);
+        const float w = std::max(gamePosition.x * vp.at(0, 3) + gamePosition.y * vp.at(1, 3) +
+                                     gamePosition.z * vp.at(2, 3) + vp.at(3, 3),
+                                 0.01f);
+        const float q = 1.0f / w;
+        const float screenX = x * q;
+        const float screenY = y * q;
+        if (g_shine.cGpffffb6f0 == 0)
+        {
+          offsetS = (screenX - 32768.0f) * 9.99999975e-05f;
+          offsetT = (screenY - 32768.0f) * -9.99999975e-05f;
+        }
+        else
+        {
+          offsetS = (screenX - 30800.0f) * 1.99999995e-04f;
+          offsetT = (screenY - 32500.0f) * -3.99999990e-04f;
+        }
+      }
+      s += offsetS;
+      t += offsetT;
+      return {s + 0.100000001f, t + 0.430000007f};
+    }
+
+    // Section E byte 8 == 9 after FUN_0022C3D8's 0x0F fold: the 0x3E pass.
+    bool isShineSlot(const orphen::ported::psm2::MaterialSlot &slot)
+    {
+      return slot.type == 0x09;
+    }
+
+    // Whether the 0x3E pass is reading last frame's picture this frame.
+    bool shineReadsFramebuffer()
+    {
+      return g_shine.cGpffffb6f0 != 0;
+    }
+
+    // A shine coordinate placed on whichever texture block 0x3D holds. The
+    // framebuffer window is 512x128 at (64, 64) of the frame, and the capture
+    // only fills part of its power-of-two texture.
+    std::pair<float, float> placeShineCoordinate(std::pair<float, float> st)
+    {
+      if (!shineReadsFramebuffer())
+      {
+        return st;
+      }
+      return {(kFramebufferSlotOriginU + st.first * kFramebufferSlotSpanU) * g_framebufferSlot.usedU,
+              (kFramebufferSlotOriginV + st.second * kFramebufferSlotSpanV) * g_framebufferSlot.usedV};
+    }
+
+    unsigned int shineTexture()
+    {
+      return shineReadsFramebuffer() ? g_framebufferSlot.texture : g_shine.slot9Texture;
+    }
 
     // Entity +0x134 for the model currently being drawn, already turned into a
     // 0..1 multiplier. 1.0 is the not-fading case, which is what a zero +0x134
@@ -1318,6 +1443,43 @@ namespace orphen::harness
               currentU += object.uvAnimationOffsets[bank - 1].u;
               currentV += object.uvAnimationOffsets[bank - 1].v;
             }
+
+            // Selector 0xF is the 0x3E pass (FUN_00212058:200-204), and VU1
+            // 0x00E7 throws the baked coordinate away. The normal is the one
+            // FUN_00212058:287-299 packs -- `trunc(n * 126)`, per vertex under
+            // flag 0x8 and the primitive's otherwise -- turned by the bone the
+            // way 0x00F0..0x00F2 turn it (an orthonormal palette, so its length
+            // survives), and header byte 7 is that same flag 0x8.
+            if (subdraw->textureSlot() == 0xF)
+            {
+              const bool perVertexNormal = primitive.perVertexColour();
+              const std::uint16_t normalIndex =
+                  perVertexNormal ? model.vertices[primitive.vertexIndices[corner]].normalIndex
+                                  : primitive.flatNormalIndex;
+              orphen::ported::psm2::Vec3 packed{};
+              if (normalIndex < model.normals.size())
+              {
+                const auto &n = model.normals[normalIndex];
+                packed = {std::trunc(n.x * 126.0f), std::trunc(n.y * 126.0f), std::trunc(n.z * 126.0f)};
+              }
+              const float length =
+                  std::sqrt(packed.x * packed.x + packed.y * packed.y + packed.z * packed.z);
+              orphen::ported::psm2::Vec3 turned{};
+              if (length > 0.0f)
+              {
+                const auto unit = orphen::harness::posedWorldNormal(
+                    model, palette, model.vertices[primitive.vertexIndices[corner]].boneIndex,
+                    {packed.x / length, packed.y / length, packed.z / length});
+                turned = {unit.x * length, unit.y * length, unit.z * length};
+              }
+              // points[] are in viewer space, (x, z, -y) of the game's.
+              const auto &viewer = points[corner];
+              const orphen::ported::psm2::Vec3 gamePosition{viewer.x, -viewer.z, viewer.y};
+              const auto st = placeShineCoordinate(
+                  vu1_00e7_shineCoordinate(turned, gamePosition, perVertexNormal));
+              currentU = st.first;
+              currentV = st.second;
+            }
           }
           // Flat-shaded primitives hold one colour at colourIndex; only the
           // per-vertex ones have a colour per corner. Same for the normal:
@@ -1551,7 +1713,17 @@ namespace orphen::harness
           if (!untexturedPass && subdraw != nullptr)
           {
             const std::uint16_t selector = subdraw->textureSlot();
-            if (selector != 0 && selector != 0xF)
+            if (selector == 0xF)
+            {
+              // Block 0x3D: page 9 or last frame's picture, see ShinePass.
+              passTexture = shineTexture();
+              passSlot = 9;
+              if (passTexture == 0)
+              {
+                continue;
+              }
+            }
+            else if (selector != 0)
             {
               if ((primitive.flags & 0x0800u) == 0)
               {
@@ -1929,6 +2101,33 @@ namespace orphen::harness
         return {0.0f, 0.0f};
       }
 
+      // The 0x3E pass ignores the slot's own coordinates: VU1 0x00E7 builds one
+      // from the packet normal -- FUN_00211230:242-256, `trunc(n * 126)` of the
+      // section B normal under primitive flag 0x4 and of the face normal
+      // otherwise -- and the projected position. The map is never skinned.
+      if (isShineSlot(*slot))
+      {
+        const auto &record80 = map.DAT_003556ac_dRecords80[triangle.primitiveIndex];
+        const std::uint16_t vertex = triangle.vertexIndices[triangleCornerIndex];
+        const bool perVertexNormal = (record80.primitiveFlags & 0x4u) != 0;
+        orphen::ported::psm2::Vec3 normal = record80.normal;
+        if (perVertexNormal && vertex < map.DAT_0035569c_sectionCRecords.size())
+        {
+          const std::uint16_t normalIndex = map.DAT_0035569c_sectionCRecords[vertex].sectionBIndex;
+          if (normalIndex < map.DAT_003556a4_sectionBRecords.size())
+          {
+            normal = map.DAT_003556a4_sectionBRecords[normalIndex].normal;
+          }
+        }
+        const orphen::ported::psm2::Vec3 packed{std::trunc(normal.x * 126.0f), std::trunc(normal.y * 126.0f),
+                                                std::trunc(normal.z * 126.0f)};
+        const orphen::ported::psm2::Vec3 position =
+            vertex < map.DAT_0035569c_sectionCRecords.size()
+                ? map.DAT_0035569c_sectionCRecords[vertex].position
+                : orphen::ported::psm2::Vec3{};
+        return placeShineCoordinate(vu1_00e7_shineCoordinate(packed, position, perVertexNormal));
+      }
+
       const std::uint8_t sourceCorner = triangle.cornerIndices[triangleCornerIndex] & 3;
       // Section E byte 9 picks a UV animation track, and FUN_0020eec0 hands
       // VU1 its accumulated offset to add to these baked coordinates. Byte 9
@@ -1939,17 +2138,6 @@ namespace orphen::harness
       const float u = static_cast<float>(slot->textureCoordinates[sourceCorner * 2]) / 256.0f + offset.u;
       const float v =
           static_cast<float>(slot->textureCoordinates[sourceCorner * 2 + 1]) / 256.0f + offset.v;
-
-      // A framebuffer slot's coordinates are normalised against its own 512x128
-      // window, so they land inside the captured frame rather than across the
-      // whole of it. The capture is the game viewport, so the window's fraction
-      // of a 640x224 frame is also its fraction of the texture -- scaled by the
-      // part of the power-of-two texture the copy actually filled.
-      if (isFramebufferSlot(*slot))
-      {
-        return {(kFramebufferSlotOriginU + u * kFramebufferSlotSpanU) * g_framebufferSlot.usedU,
-                (kFramebufferSlotOriginV + v * kFramebufferSlotSpanV) * g_framebufferSlot.usedV};
-      }
       return {u, v};
     }
 
@@ -2187,31 +2375,31 @@ namespace orphen::harness
       const orphen::ported::psm2::MaterialSlot *slot =
           materialSlotForPrimitive(map, primitiveIndex, slotIndex);
 
-      // The sentinel slot draws from last frame's picture, not from a page. It
-      // is a real texture, so it must not take the untextured path -- which
-      // modulates the vertex colour against `flatColour()`, the first three
-      // *UV* bytes reinterpreted as a colour. That is what turned s14_e002's
-      // underwater murk into flat olive slabs: 152 primitives asking for page
-      // 9 of a map that has pages 0..8, each one drawn additively at alpha 0x1F
-      // against a colour read out of its own texture coordinates.
-      const bool framebufferSlot = slot != nullptr && isFramebufferSlot(*slot);
-      if (framebufferSlot && g_framebufferSlot.texture == 0)
+      // The 0x3E slot draws from whatever block 0x3D holds this frame -- page 9
+      // or last frame's picture, see ShinePass. It is a real texture either
+      // way, so it must not take the untextured path, which modulates the
+      // vertex colour against `flatColour()`, the first three *UV* bytes
+      // reinterpreted as a colour. That is what turned s14_e002's underwater
+      // murk into flat olive slabs.
+      const bool shineSlot = slot != nullptr && isShineSlot(*slot);
+      if (shineSlot && shineTexture() == 0)
       {
-        // Nothing captured yet -- the first frame of a scene. On the console
-        // the other buffer always holds something; here the honest stand-in is
-        // to leave the pass out, because an additive pass with no source is the
-        // one thing it can never be.
+        // Nothing to sample: the first frame of a scene before a capture
+        // exists, or a scene with no page 9. On the console the block always
+        // holds something; here the honest stand-in is to leave the pass out,
+        // because an additive pass with no source is the one thing it can
+        // never be.
         return;
       }
 
       const std::optional<std::size_t> texturePage =
-          framebufferSlot ? std::nullopt : texturePageForSlot(map, primitiveIndex, slotIndex);
-      const bool hasTexture = framebufferSlot ||
+          shineSlot ? std::nullopt : texturePageForSlot(map, primitiveIndex, slotIndex);
+      const bool hasTexture = shineSlot ||
                               (texturePage.has_value() && *texturePage < textureIds.size() &&
                                textureIds[*texturePage] != 0);
-      const unsigned int texture = framebufferSlot ? g_framebufferSlot.texture
-                                   : hasTexture   ? textureIds[*texturePage]
-                                                  : 0u;
+      const unsigned int texture = shineSlot    ? shineTexture()
+                                   : hasTexture ? textureIds[*texturePage]
+                                                : 0u;
       const bool modulate = !hasTexture;
       const auto &record80 = map.DAT_003556ac_dRecords80[primitiveIndex];
       const bool twoSided = (record80.primitiveFlags & kRecord80TwoSidedBit) != 0;
@@ -2708,6 +2896,11 @@ namespace orphen::harness
   void MapViewer::setRenderCamera(const orphen::ported::render::ViewProjection &viewProjection)
   {
     renderCamera_ = viewProjection;
+  }
+
+  void MapViewer::setShineSource(std::uint8_t cGpffffb6f0)
+  {
+    cGpffffb6f0_shineSource_ = cGpffffb6f0;
   }
 
   void MapViewer::setMapDrawList(std::vector<orphen::ported::render::MapDrawItem> drawList)
@@ -5199,6 +5392,20 @@ namespace orphen::harness
         frameFeedbackTextureHeight_ > 0
             ? static_cast<float>(frameFeedbackCapturedHeight_) / static_cast<float>(frameFeedbackTextureHeight_)
             : 1.0f;
+    // The 0x3E pass's inputs, FUN_00200E38's per-frame upload.
+    g_shine = ShinePass{};
+    g_shine.camera = renderCamera_.has_value() ? &*renderCamera_ : nullptr;
+    g_shine.cGpffffb6f0 = cGpffffb6f0_shineSource_;
+    if (map_.has_value())
+    {
+      const auto track1 = orphen::ported::psm2::uvOffsetForMaterialByte9(map_->DAT_003556f4_uvAnimation, 1);
+      g_shine.track1U = track1.u * 256.0f;
+      g_shine.track1V = track1.v * 256.0f;
+    }
+    if (const auto &mapSlots = mapSlotTextureIds(); mapSlots.size() > 9)
+    {
+      g_shine.slot9Texture = mapSlots[9];
+    }
     g_gleamProbes = gleamProbeSink_;
     // A fly frame is not a game frame, so it is not measured. With the inset
     // up, the game pass that precedes it is.

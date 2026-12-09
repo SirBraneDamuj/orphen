@@ -456,6 +456,38 @@ now loads them, which is what makes the rest of this resolvable.
 Byte 6 is `globalSlot + 1` on the map path too (`FUN_00211230:186`), which is what
 pins the arithmetic down.
 
+### The 0x3E "shine" pass
+
+Selector 0xF and the map's material type 9 both become byte 6 = 0x3E, which
+does two things:
+
+- **The texture is GS register block 0x3D**, which `FUN_00200E38:75-83` refills
+  every frame from `cGpffffb6f0` (opcode `0xDA`): a copy of block 9, the
+  map's page 9, when it is 0; the displayed framebuffer otherwise. s14_e002
+  sets 1 (its murk reads last frame's picture); s03_e006 sets 0 (its ice
+  reflects page 9). Only boot clears the byte, so it carries across scenes.
+- **The texture coordinate is generated**, by VU1 `0x00E7`
+  (see `docs/vu1_microprogram.md`). With the normal as packed (`trunc(n*126)`,
+  bone-turned on entities) and turned by the view rotation:
+
+  ```
+  st  = n'.xy * |n'.xy| * 2e-5
+  st += header byte 7 ? (mem[0x2A9] - (31000, 32000)) * (1e-5, -1e-5)
+      : b6f0 == 0     ? (screen - (32768, 32768)) * (1e-4, -1e-4)
+      :                 (screen - (30800, 32500)) * (2e-4, -4e-4)
+  st += (0.1, 0.43)
+  ```
+
+  Header byte 7 is the per-vertex-normal flag (0x8 on an entity, 0x4 on the
+  map); `mem[0x2A9]` is the map's UV-animation track 1 in texels. The branch
+  rejoins past the `MULq`, so Q = 1. The port still interpolates it with
+  perspective correction.
+
+The port used to draw selector 0xF with the entity's bound texture and baked
+coordinates, and always read the framebuffer for type 9. s03_e006's ice rock
+(type 0x287, grp_0218, `gslot0:28 gslot1:40 none:40`) is the case: hardware
+draws its 40 shine passes off TBP 8100 (page 9) at about half alpha, additive.
+
 `--model-report` prints the histogram per entity as `passes={…}`. For `s01_e012`:
 
 | model | passes | drew with | should draw with |

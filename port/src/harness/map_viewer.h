@@ -148,6 +148,9 @@ namespace orphen::harness
     // both because the visibility pass mutates per-primitive fade state and so
     // has to run on the fixed simulation step, not on the render rate.
     void setRenderCamera(const orphen::ported::render::ViewProjection &viewProjection);
+    // Opcode 0xDA's cGpffffb6f0: what GS register block 0x3D holds this frame
+    // -- page 9 when zero, the displayed framebuffer otherwise (FUN_00200E38).
+    void setShineSource(std::uint8_t cGpffffb6f0);
     void setMapDrawList(std::vector<orphen::ported::render::MapDrawItem> drawList);
     // DAT_00355628. Bounds the GL far plane and the fog band.
     void setDrawDistance(float drawDistance);
@@ -531,6 +534,7 @@ namespace orphen::harness
     void drawFlyCameraInset(int framebufferWidth, int framebufferHeight) const;
     const std::vector<orphen::ported::render::MapDrawItem> &wholeMapDrawList() const;
     std::optional<orphen::ported::render::ViewProjection> renderCamera_;
+    std::uint8_t cGpffffb6f0_shineSource_ = 0;
     std::vector<orphen::ported::render::MapDrawItem> mapDrawList_;
     // Captured each frame so a click can build its ray in exactly the space the
     // frame was drawn in, rather than re-deriving the camera and hoping.

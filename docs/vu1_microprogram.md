@@ -246,8 +246,11 @@ Two different producers fill that region:
   header byte 6 equals `0x3e`. Transforms the normal, squares it, and adds a
   scaled screen position; three constant sets (`30800/32500`, `32768/32768`,
   `31000/32000` with scales `2e-4`, `1e-4`, `1e-5`) are selected by
-  `mem[0x01b].w`. The result replaces the texture coordinate — a screen-space
-  reflection/shine map.
+  `mem[0x01b].w` (= `cGpffffb6f0`) and header byte 7. The result replaces the
+  texture coordinate — a screen-space reflection/shine map. Ported 2026-12-09;
+  the exact rule, and which constant set each selector picks, is in
+  `port/docs/rendering.md` "The 0x3E shine pass". The texture is block 0x3D,
+  page 9 or the framebuffer by the same byte.
 - **`0x112` and `0x121`, alternate alphas.** Selected by `mem[TOPS+0x2e].x`:
   0 gives a rim alpha, `|dot(normal, mem[0x01b].xyz)| * 128`; 1 or 2 give a
   distance alpha, `clamp((8 - |pos - mem[0x01a].xyz|) * 16, 0, 128)`.
@@ -478,6 +481,6 @@ Not implemented, deliberately:
 - **The second additive term.** For entities `ctx+0x1BC` is zero. For the map
   it needs the VU0 point-light program and the light list that feeds it, which is
   a separate port — this is the remaining real gap in the lighting.
-- **The environment map and the alternate alphas.** Both are fully described
-  above; neither has been needed yet. (The specular pass at `0x0200` is
-  implemented but flag-gated, above.)
+- **The alternate alphas.** Fully described above; not needed yet. The
+  environment map is ported (2026-12-09, `port/docs/rendering.md`), and the
+  specular pass at `0x0200` is implemented but flag-gated, above.

@@ -55,7 +55,10 @@ namespace orphen::ported::script
       decltype(SceneScriptState::DAT_003437b8_itemCounts) carriedItems;
       std::copy(std::begin(state_.DAT_003437b8_itemCounts),
                 std::end(state_.DAT_003437b8_itemCounts), std::begin(carriedItems));
+      // cGpffffb6f0 too: only the boot-time FUN_00228E28 clears it.
+      const std::uint8_t carriedShineSource = state_.cGpffffb6f0_shineSource;
       state_ = SceneScriptState{};
+      state_.cGpffffb6f0_shineSource = carriedShineSource;
       std::copy(std::begin(carried), std::end(carried),
                 std::begin(state_.DAT_00342b70_flags));
       std::copy(std::begin(carriedItems), std::end(carriedItems),

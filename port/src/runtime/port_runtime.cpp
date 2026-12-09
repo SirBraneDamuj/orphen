@@ -11176,6 +11176,7 @@ namespace orphen::port
       }
 
       mapViewer_.setRenderCamera(renderCamera_);
+      mapViewer_.setShineSource(sceneScript_.state().cGpffffb6f0_shineSource);
       // Not the orbit's angles. FUN_00200E38 reads DAT_0058bea0 every frame
       // in every mode, and nothing mode 12 runs writes it: its only writers
       // are FUN_00216AA0, FUN_00217A70, FUN_00218270, FUN_002184E8 and
@@ -11227,6 +11228,7 @@ namespace orphen::port
     }
 
     mapViewer_.setRenderCamera(renderCamera_);
+    mapViewer_.setShineSource(sceneScript_.state().cGpffffb6f0_shineSource);
     // VU1 mem[0x18]: the specular half-vector. It depends on where the camera
     // is looking, so FUN_00200e38 rebuilds it every frame and so does this.
     // DAT_0058bea0 itself, not a rebuild from yaw and pitch: the pitch is
