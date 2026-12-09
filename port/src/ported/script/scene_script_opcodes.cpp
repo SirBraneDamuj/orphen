@@ -5636,6 +5636,71 @@ namespace orphen::ported::script
       return 0;
     }
 
+    // 0xD2 (FUN_00264858): an offset into the blob, a width byte, and the
+    // value of `width` bytes read there, little endian. A width outside 1..4 is
+    // an assert (FUN_0026bfc0(0x34d368)) and reads 0. s03_e002 reads back the
+    // entity index its 0xD3 stored at 0x2424.
+    case 0xD2:
+    {
+      noteOpcode(opcode, OpcodeSupport::Modelled);
+      const std::uint32_t offset = FUN_0025c258_evaluate();
+      const std::uint8_t width = readU8();
+      if (halted_)
+      {
+        return 0;
+      }
+      if (static_cast<std::uint8_t>(width - 1u) >= 4u)
+      {
+        std::cerr << "[scr] 0xD2: width " << static_cast<int>(width) << " is not 1..4\n";
+        return 0;
+      }
+      if (static_cast<std::size_t>(offset) + width > blob_.size())
+      {
+        std::cerr << "[scr] 0xD2: offset 0x" << std::hex << offset << std::dec
+                  << " is outside the blob\n";
+        return 0;
+      }
+      std::uint32_t value = 0;
+      for (std::uint32_t i = 0; i < width; ++i)
+      {
+        value |= static_cast<std::uint32_t>(blob_[offset + i]) << (8u * i);
+      }
+      return value;
+    }
+
+    // 0xD3 (FUN_002648F8): an offset into the blob, a width byte, and a value
+    // whose low `width` bytes are written there, little endian. A width outside
+    // 1..4 asserts (FUN_0026bfc0(0x34d388)) and the loop still runs `width`
+    // times -- none for 0. s03_e002 stores the record-1 entity's index at
+    // 0x2424 for the 0x80-floor cutscene's later 0xD2 reads.
+    case 0xD3:
+    {
+      noteOpcode(opcode, OpcodeSupport::Modelled);
+      const std::uint32_t offset = FUN_0025c258_evaluate();
+      const std::uint8_t width = readU8();
+      std::uint32_t value = FUN_0025c258_evaluate();
+      if (halted_)
+      {
+        return 0;
+      }
+      if (static_cast<std::uint8_t>(width - 1u) > 3u)
+      {
+        std::cerr << "[scr] 0xD3: width " << static_cast<int>(width) << " is not 1..4\n";
+      }
+      if (static_cast<std::size_t>(offset) + width > blob_.size())
+      {
+        std::cerr << "[scr] 0xD3: offset 0x" << std::hex << offset << std::dec
+                  << " is outside the blob\n";
+        return 0;
+      }
+      for (std::uint32_t i = 0; i < width; ++i)
+      {
+        blob_[offset + i] = static_cast<std::uint8_t>(value);
+        value >>= 8;
+      }
+      return 0;
+    }
+
     // 0xD7 FUN_00264d90  a palette slot and its byte.
     case 0xD7:
       noteOpcode(opcode, OpcodeSupport::OperandsOnly);

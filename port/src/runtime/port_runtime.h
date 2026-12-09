@@ -468,6 +468,20 @@ namespace orphen::port
     orphen::harness::MapViewer mapViewer_;
     orphen::ported::entity::EntityPool entityPool_;
     orphen::ported::script::SceneScript sceneScript_;
+    // FUN_0025B390: a group-0xE (battle) script loads *above* the field script
+    // (DAT_0035561c + DAT_00355040) with its own work array and slot table, so
+    // the field's blob, its work at DAT_00343470 and its slots at the old
+    // DAT_00355CF4 stay in memory through the battle. The return (request bit
+    // 0x40000, cVar3 = -1) points back at them without clearing either. The port
+    // keeps one SceneScript, so it holds the field's copies here instead.
+    struct HeldFieldScript
+    {
+      std::vector<std::uint8_t> blob;
+      std::uint32_t work[orphen::ported::script::SceneScriptState::kWorkWordCount]{};
+      std::uint32_t slots[orphen::ported::script::SceneScriptState::kObjectScriptSlots]{};
+    };
+    std::optional<HeldFieldScript> heldFieldScript_;
+    bool sceneScriptIsGroupE_ = false;
     orphen::ported::script::ScriptTrace scriptTrace_;
     OriginalLeadPlayer leadPlayer_;
     orphen::ported::camera::OriginalFieldCamera fieldCamera_;

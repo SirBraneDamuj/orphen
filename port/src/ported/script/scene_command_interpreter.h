@@ -1183,7 +1183,8 @@ namespace orphen::ported::script
   class SceneCommandInterpreter
   {
   public:
-    SceneCommandInterpreter(std::span<const std::uint8_t> scriptBlob,
+    // The blob is writable because opcode 0xD3 writes into it (FUN_002648F8).
+    SceneCommandInterpreter(std::span<std::uint8_t> scriptBlob,
                             ScriptEnvironment environment,
                             ScriptTrace &trace)
         : blob_(scriptBlob), environment_(std::move(environment)), trace_(trace)
@@ -1223,7 +1224,7 @@ namespace orphen::ported::script
   private:
     static constexpr std::size_t kCallStackDepth = 0x10;
 
-    std::span<const std::uint8_t> blob_;
+    std::span<std::uint8_t> blob_;
     ScriptEnvironment environment_;
     ScriptTrace &trace_;
 

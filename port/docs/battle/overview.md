@@ -399,7 +399,9 @@ was a no-op, and its placeholder never joined. And **opcode `0x8D` is the way
 out of a battle** (`FUN_00261068`): request `0x40001` (no `0x20000`, so the
 load takes the field scene still recorded) and the departure position opcode
 `0x8E` saved copied into the spawn point, so Orphen lands where he stepped on
-the trigger.
+the trigger. Bit `0x40000` also makes FUN_0025B390 resume the field script
+still in memory -- blob, work array and running routines -- rather than load
+it fresh; see [s03_e002](../scenes/s03_e002.md).
 
 Verified by script from `--scene s03_e002 --from-scene s03_e005`: stepping
 on the terrain-0x40 floor at (-24.25, 9.25) enters s14_e005; with the party's

@@ -5272,6 +5272,23 @@ namespace orphen::port
   void PortRuntime::runSceneScript()
   {
     scriptTrace_.reset();
+    // FUN_0022a418:125-130 and FUN_0025B390. See heldFieldScript_. A battle
+    // loaded from a field scene leaves the field script where it is; a battle
+    // loaded from another battle (s14_e001 -> s14_e031) stacks on the same
+    // field script, so only the first one takes the copy.
+    const bool resumeFieldScript = (DAT_003551ec_sceneRequest_ & 0x40000u) != 0;
+    if (DAT_003555d3_groupEScene_ && !sceneScriptIsGroupE_ && sceneScript_.loaded())
+    {
+      HeldFieldScript held;
+      const auto blob = sceneScript_.blob();
+      held.blob.assign(blob.begin(), blob.end());
+      std::copy(std::begin(sceneScript_.state().DAT_00355060_work),
+                std::end(sceneScript_.state().DAT_00355060_work), std::begin(held.work));
+      std::copy(std::begin(sceneScript_.state().DAT_00355cf4_objectScriptSlots),
+                std::end(sceneScript_.state().DAT_00355cf4_objectScriptSlots),
+                std::begin(held.slots));
+      heldFieldScript_ = std::move(held);
+    }
     // The event flags at DAT_00342B70 outlive the script: a scene that raises
     // one for the next scene to read is relying on that. s14_e001 sets BFLG 58
     // to tell s14_e031 which spell to demonstrate. Replacing the whole
@@ -5319,8 +5336,19 @@ namespace orphen::port
       return;
     }
 
-    std::vector<std::uint8_t> decoded = resources->decodeRecord(*record);
-    if (battleLogo_)
+    // On the return from a battle the field script is not read from disc again:
+    // FUN_0025B390's `param_2 < 0` branch points DAT_00355058 back at the copy
+    // still in memory, so anything the scene wrote into its own blob (0xD3)
+    // survives too.
+    const bool resumingHeldScript = resumeFieldScript && heldFieldScript_.has_value();
+    if (resumeFieldScript && !resumingHeldScript)
+    {
+      std::cout << "[scr] battle return with no field script held (the battle was not entered"
+                   " from a field scene); loading it fresh\n";
+    }
+    std::vector<std::uint8_t> decoded =
+        resumingHeldScript ? heldFieldScript_->blob : resources->decodeRecord(*record);
+    if (battleLogo_ && !resumingHeldScript)
     {
       restoreDisabledBattleLogo(decoded);
     }
@@ -5347,6 +5375,22 @@ namespace orphen::port
       FUN_0022a178_bind_map_textures();
       return;
     }
+    // FUN_0025B390's `param_2 < 0` branch returns before the work-array and
+    // slot-table clears, so the field's routines from before the battle --
+    // s03_e002's floor poller among them -- carry on beside whatever the start
+    // entry installs.
+    if (resumingHeldScript)
+    {
+      std::copy(std::begin(heldFieldScript_->work), std::end(heldFieldScript_->work),
+                std::begin(sceneScript_.state().DAT_00355060_work));
+      std::copy(std::begin(heldFieldScript_->slots), std::end(heldFieldScript_->slots),
+                std::begin(sceneScript_.state().DAT_00355cf4_objectScriptSlots));
+    }
+    if (!DAT_003555d3_groupEScene_)
+    {
+      heldFieldScript_.reset();
+    }
+    sceneScriptIsGroupE_ = DAT_003555d3_groupEScene_;
     // FUN_0022a418's order: FUN_0025B600 (inside load) fills DAT_00325394,
     // then FUN_0022A178 binds the pages it names.
     FUN_0022a178_bind_map_textures();
