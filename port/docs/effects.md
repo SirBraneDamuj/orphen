@@ -1,6 +1,6 @@
 # Effects
 
-The effect pools: rain, the smoke cloud, the spark pool, and the screen smear.
+The effect pools: rain, snow, the smoke cloud, the spark pool, and the screen smear.
 The pools share nothing with each other (each has its own storage and step
 function); what they do share is `FUN_00207DE8`'s colour fold and
 `FUN_0020B6A0`'s clip reject. Dust, plumes, haze and the other pools are in
@@ -73,6 +73,38 @@ a frame against the dump's 411. `FUN_00218EE0`'s near test **is** modelled.
 
 Splash counts line up where it can be checked: parked at the dump's own player
 position, `--actor-report` prints `splashes=7` against the dump's 9.
+
+## The snow (opcode 0x104)
+
+s03_e006 halted in its start entry on `0x104` (`FUN_002624D8`). It arms the
+pool next to the rain's: 1000 records of 0x18 at `DAT_00355AE0`, gate
+`DAT_00354CAC` (opcode `0x100` byte **2**), carved by `FUN_0021B5B8`, walked by
+`FUN_0021B648`, one record stepped by `FUN_0021B8B0`. "Snow" is the port's
+name; the game has none. Port: `src/ported/entity/original_snow_pool.*`, whose
+header has the full walk-through.
+
+How it differs from the rain:
+
+- **A spiral, not a straight drop.** Each flake keeps an angle at `+0x0C` that
+  turns a degree a frame, and x/y step 0.01 along it.
+- **The flake faces the camera in pitch too.** The billboard is
+  `Rz(-yaw - pi/2) * Rx(pitch)` (`FUN_0020BB98` over the shared scratch
+  matrices `0x342828` / `0x3427A8`), a 0.025 square.
+- **It settles on a floor, not on the ground under each flake.** The floor is
+  worked out once a frame: `FUN_00227798` under the anchor entity, or with no
+  entity the anchor's own z -- **eye height**. s03_e006 arms it camera-locked,
+  so its flakes settle in mid-air at eye level and fade there. That is the code.
+- A settled flake lies flat for 960 ticks, fading `255 - t/960*255`
+  **truncated** (`FUN_0030BDB0` is `__fixunssfsi`). The rain's splash used
+  `lround` for the same call; fixed alongside.
+- The opcode's entity operand at 0x100 or above **keeps the current selection**
+  (`DAT_00355044`), not "no entity". `0x102` and `0x109` read it the same way
+  in the binary; their ports still treat it as none.
+
+Same sheet as the rain (slot 0x20), one UV box at `DAT_003155D8`:
+(248.4, 0.4)..(255.4, 7.4). Colour `0xF0F0F0F0` before the fold, blend mode 1.
+s03_e006 asks for 300 and, by the halfway rule, gets 150 live. Not yet checked
+against hardware.
 
 ## The smoke cloud, and the halt hiding behind it
 

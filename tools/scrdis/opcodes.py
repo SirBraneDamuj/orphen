@@ -210,7 +210,7 @@ _TABLE: dict[int, tuple] = {
     0xB3: (0x263978, "port", "set_bone_translation", "e:entity e:bone e:x e:y e:z"),
     0xB4: (0x263A58, "port", "set_bone_field", "e:entity e:bone b:field e:value"),
     0xB5: (0x263B18, "port", "sample_bone", "e:entity e:bone e:work"),
-    0xB6: (0x263C10, "elf", "clear_anim_slot", "e:entity e:slot"),
+    0xB6: (0x263C10, "elf", "bone_for_role", "e:entity e:role"),
     0xB7: (0x263C58, "port", "set_entity_short_and_word", "e:entity e:a e:b"),
     0xB8: (0x263CB8, "port", "set_draw_distance", "e:distance"),
     0xB9: (0x263D10, "port", "set_fog_colour", "e:r e:g e:b"),

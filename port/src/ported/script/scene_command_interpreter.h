@@ -582,6 +582,22 @@ namespace orphen::ported::script
     int entityIndex = -1;
   };
 
+  // The DAT_00355AE0 pool, as opcode 0x104 spells it. FUN_002624D8 reads seven
+  // expressions -- count, fall, magnitude, height, rotateX, rotateZ, entity --
+  // and FUN_0021B4B8 takes them as (fall, rotateX, rotateZ, count, magnitude,
+  // height, entity). fall and the two angles are over DAT_00352C68 (100000).
+  struct ScriptSnowField
+  {
+    int count = 0;
+    float fall = 0.0f;
+    int magnitude = 0;
+    int height = 0;
+    float rotateX = 0.0f;
+    float rotateZ = 0.0f;
+    // Negative, or 0x100 and above, means the fall is camera-locked.
+    int entityIndex = -1;
+  };
+
   // One burst of the DAT_00355B80 pool, as opcode 0x114 spells it. Eleven
   // expressions: the count first, then nine scaled by 100000 (fGpffff8d20),
   // then the colour raw. The ninth scaled one is the sprite size, and it is the
@@ -784,11 +800,15 @@ namespace orphen::ported::script
     // two pools this port does not have, so only 0x102 reaches a pool.
     std::function<void(const ScriptRainField &)> FUN_0021ac00_arm_rain;
 
+    // FUN_002624D8 -> FUN_0021B4B8, opcode 0x104: the snow pool.
+    std::function<void(const ScriptSnowField &)> FUN_0021b4b8_arm_snow;
+
     // FUN_002620A8, opcode 0x100: one inline byte clearing one of the six pool
     // gates at uGpffffad38..ad4c. **The byte is 1-based** -- the handler does
     // `index = byte - 1` and takes 1..6 -- so byte 1 is uGpffffad38, the rain's,
-    // and byte 5 is uGpffffad48, the haze field's; the other four belong to
-    // pools this port does not have, and byte 0 selects nothing at all.
+    // byte 2 is DAT_00354CAC, the snow's, and byte 5 is uGpffffad48, the haze
+    // field's; the other three belong to pools this port does not have, and
+    // byte 0 selects nothing at all.
     std::function<void(std::uint8_t selector)> FUN_002620a8_clear_pool_gate;
 
     // FUN_0025FA40 -> FUN_00257C78, opcode 0x67: turn the selected entity's

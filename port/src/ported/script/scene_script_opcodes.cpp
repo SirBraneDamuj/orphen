@@ -4923,6 +4923,34 @@ namespace orphen::ported::script
       FUN_00263c58_set_entity_short_and_word();
       return 0;
 
+    // 0xB6 (FUN_00263C10): selector and role. It selects the entity through
+    // FUN_0025D6C0 and **tail-returns FUN_0020DD78** -- the first submesh whose
+    // +0x0B low nibble equals the role, or 0 -- so it is a value, not the
+    // "clear anim slot" an old note called it. s03_e006 feeds it straight into
+    // 0x141 as the bone to attach to: `attach_prop_bone(0, 0xB6(0, 7), ...)`.
+    //
+    // FUN_0020DD78 compares the nibble against the whole argument, so a role
+    // above 0xF never matches and answers 0.
+    case 0xB6:
+    {
+      noteOpcode(opcode, OpcodeSupport::Modelled);
+      const std::size_t savedCurrent = currentEntity_;
+      const std::uint32_t selector = FUN_0025c258_evaluate();
+      const std::uint32_t role = FUN_0025c258_evaluate();
+      if (halted_)
+      {
+        return 0;
+      }
+      resolveEntityFrom(selector, savedCurrent);
+      if (role > 0x0Fu || currentEntity_ >= orphen::ported::entity::kEntitySlotCount ||
+          !environment_.FUN_0020dd78_bone_for_role)
+      {
+        return 0;
+      }
+      return static_cast<std::uint32_t>(
+          environment_.FUN_0020dd78_bone_for_role(currentEntity_, static_cast<std::uint8_t>(role)));
+    }
+
     // 0xB5 (FUN_00263b18): three expressions -- an object selector, a bone
     // index, and a **work-memory index**, which the original asserts is 3..0x82.
     // It bakes that bone's world origin into three consecutive work words,
@@ -6110,6 +6138,45 @@ namespace orphen::ported::script
       if (environment_.FUN_0021ac00_arm_rain)
       {
         environment_.FUN_0021ac00_arm_rain(field);
+      }
+      return 0;
+    }
+
+    // 0x104 (FUN_002624d8): seven expressions, arming the DAT_00355AE0 snow
+    // pool through FUN_0021B4B8. See original_snow_pool.h.
+    //
+    // The read order is not the call order: count, fall, magnitude, height,
+    // rotateX, rotateZ, entity are read, and FUN_0021B4B8 takes (fall, rotateX,
+    // rotateZ, count, magnitude, height, entity), with fall and the two angles
+    // over DAT_00352C68 (100000).
+    //
+    // The entity: negative is none (camera-locked); under 0x100 indexes the
+    // pool; **0x100 and above keeps DAT_00355044**, the current selection,
+    // which FUN_002624D8 loaded before evaluating anything.
+    case 0x104:
+    {
+      note(OpcodeSupport::Modelled);
+      const std::size_t selectedBefore = currentEntity_;
+      orphen::ported::script::ScriptSnowField field;
+      field.count = static_cast<int>(static_cast<std::int32_t>(FUN_0025c258_evaluate()));
+      field.fall = scaledOperand();
+      field.magnitude = static_cast<int>(static_cast<std::int32_t>(FUN_0025c258_evaluate()));
+      field.height = static_cast<int>(static_cast<std::int32_t>(FUN_0025c258_evaluate()));
+      field.rotateX = scaledOperand();
+      field.rotateZ = scaledOperand();
+      field.entityIndex = static_cast<int>(static_cast<std::int32_t>(FUN_0025c258_evaluate()));
+      if (halted_)
+      {
+        return 0;
+      }
+      if (field.entityIndex >= 0x100)
+      {
+        field.entityIndex =
+            selectedBefore == kNoEntity ? -1 : static_cast<int>(selectedBefore);
+      }
+      if (environment_.FUN_0021b4b8_arm_snow)
+      {
+        environment_.FUN_0021b4b8_arm_snow(field);
       }
       return 0;
     }

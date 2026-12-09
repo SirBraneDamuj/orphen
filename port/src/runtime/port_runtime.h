@@ -48,6 +48,7 @@
 #include "ported/entity/original_haze_particles.h"
 #include "ported/entity/original_plume_pool.h"
 #include "ported/entity/original_rain_pool.h"
+#include "ported/entity/original_snow_pool.h"
 #include "ported/render/original_background_model.h"
 #include "ported/entity/original_gather_particles.h"
 #include "ported/entity/original_smoke_cloud.h"
@@ -721,6 +722,8 @@ namespace orphen::port
     // ground becomes a splash rather than dying. s01_e013's deck is the scene
     // that wants it.
     orphen::ported::entity::RainParticlePool DAT_00355ac0_rain_;
+    // FUN_0021B5B8's pool at DAT_00355AE0, opcode 0x104.
+    orphen::ported::entity::SnowParticlePool DAT_00355ae0_snow_;
     // DAT_00355B80, the converging streaks opcodes 0x114 and 0x115 drive.
     orphen::ported::entity::GatherParticlePool DAT_00355b80_gather_;
 

@@ -289,8 +289,10 @@ namespace orphen::ported::entity
                    particle.y04 + kDAT_00315598_splashCorners[corner][1] * radius,
                    particle.z08};
         }
-        // FUN_0030BDB0 rounds `255 - progress * 255` into the packet's top byte.
-        quad.alpha = static_cast<int>(std::lround(255.0f - progress * 255.0f));
+        // FUN_0030BDB0 is `__fixunssfsi`: it *truncates* `255 - progress * 255`
+        // into the packet's top byte, and answers 0 for anything not positive.
+        const float fade = 255.0f - progress * 255.0f;
+        quad.alpha = fade > 0.0f ? static_cast<int>(static_cast<std::uint32_t>(fade)) : 0;
         quad.splash = true;
         draws_.push_back(quad);
 

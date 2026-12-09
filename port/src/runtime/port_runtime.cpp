@@ -316,14 +316,15 @@ namespace orphen::port
             [this] { return FUN_00216868_random(); });
       };
 
-      // FUN_002218F0(-1) and the six uGpffffad38..ad4c gates. Selectors 1 and 5
-      // are the two pools the port has; the other four are unported, so this is
+      // FUN_002218F0(-1) and the six uGpffffad38..ad4c gates. Selectors 1, 2 and
+      // 5 are the three pools the port has; the other three are unported, so this is
       // the whole of "every weather pool stops" that there is to do.
       gameOver.stopEffectPools = [this]
       {
         DAT_00355b80_gather_.FUN_002218f0_release(
             -1, &DAT_00355b74_hitSparks_.DAT_00355b7c_activeGroupsRef());
         DAT_00355ac0_rain_.FUN_002620a8_clear_gate();
+        DAT_00355ae0_snow_.FUN_002620a8_clear_gate();
         DAT_00355b50_haze_.FUN_002620a8_clear_gate();
       };
 
@@ -2583,6 +2584,14 @@ namespace orphen::port
                                             field.rotateZ, field.count, field.magnitude,
                                             field.height, field.entityIndex);
       };
+      // Opcode 0x104 into the DAT_00355AE0 snow.
+      environment.FUN_0021b4b8_arm_snow =
+          [this](const orphen::ported::script::ScriptSnowField &field)
+      {
+        DAT_00355ae0_snow_.FUN_0021b4b8_arm(field.fall, field.rotateX, field.rotateZ,
+                                            field.count, field.magnitude, field.height,
+                                            field.entityIndex);
+      };
       // Opcode 0x100. **The inline byte is 1-based**: FUN_002620A8 does
       // `index = byte - 1` and rejects anything outside 1..6, so byte 1 is the
       // rain's uGpffffad38 and byte 5 the haze field's uGpffffad48. Selectors 1
@@ -2592,6 +2601,10 @@ namespace orphen::port
         if (selector == 1)
         {
           DAT_00355ac0_rain_.FUN_002620a8_clear_gate();
+        }
+        if (selector == 2)
+        {
+          DAT_00355ae0_snow_.FUN_002620a8_clear_gate();
         }
         if (selector == 5)
         {
@@ -6688,6 +6701,46 @@ namespace orphen::port
       quads.push_back(quad);
     }
 
+    // FUN_0021B8B0's two draws, in FUN_0021B648's place right after the rain.
+    // The same FUN_002190F8 world-space quad, the same near guard and the same
+    // channel-halving fold.
+    for (const auto &flake : DAT_00355ae0_snow_.drawList())
+    {
+      orphen::ported::render::SpriteQuad quad;
+      quad.oriented = true;
+      bool visible = true;
+      for (int corner = 0; corner < 4; ++corner)
+      {
+        const auto view = viewProjection.toViewSpace(flake.corners[corner]);
+        if (!(view.z >= orphen::ported::entity::kHitSparkMinViewDepth))
+        {
+          visible = false;
+          break;
+        }
+        quad.cornerX[corner] = view.x;
+        quad.cornerY[corner] = view.y;
+        quad.cornerZ[corner] = view.z;
+        quad.cornerU[corner] = orphen::ported::entity::kSnowTexels[corner][0];
+        quad.cornerV[corner] = orphen::ported::entity::kSnowTexels[corner][1];
+      }
+      if (!visible)
+      {
+        continue;
+      }
+      const std::uint32_t colour = (orphen::ported::entity::kSnowColour & 0x00FFFFFFu) |
+                                   (static_cast<std::uint32_t>(flake.alpha & 0xFF) << 24);
+      for (int channel = 0; channel < 4; ++channel)
+      {
+        quad.colour[channel] =
+            static_cast<float>(((colour >> (channel * 8)) & 0xFEu) >> 1) / 128.0f;
+      }
+      quad.blendMode = orphen::ported::entity::kSnowBlendMode;
+      quad.textureSlot = orphen::ported::entity::kSnowTextureSlot;
+      quad.displayListBucket = orphen::ported::entity::kSnowDisplayListBucket;
+      quad.depthTest = true;
+      quads.push_back(quad);
+    }
+
     // FUN_0021C288's draw half, in the place FUN_002192C0 gives FUN_0021BEF0:
     // after the dust and before the spray. The near cutoff and the fade that
     // goes with it are the original's own, and they are applied here because
@@ -9630,6 +9683,10 @@ namespace orphen::port
                                [](const orphen::ported::entity::RainQuad &drop)
                                { return drop.splash; })
               << "\n";
+    std::cout << "snow: alive=" << DAT_00355ae0_snow_.DAT_00355ac4_aliveCount()
+              << " gate=" << (DAT_00355ae0_snow_.DAT_00354cac_gate() ? 1 : 0)
+              << " entity=" << DAT_00355ae0_snow_.DAT_00355adc_entityIndex()
+              << " drawn=" << DAT_00355ae0_snow_.drawList().size() << "\n";
     std::cout << "haze field: alive=" << DAT_00355b50_haze_.iGpffffbbc4_aliveCount()
               << " gate=" << (DAT_00355b50_haze_.DAT_00354cb8_gate() ? 1 : 0)
               << " entity=" << DAT_00355b50_haze_.DAT_00355b4c_entityIndex()
@@ -9908,9 +9965,42 @@ namespace orphen::port
             return hit.height;
           });
     }
+    // FUN_0021B648, the snow, immediately after the rain. Its ground query is
+    // made once a frame, under the anchor, and only when an entity holds it.
+    {
+      orphen::ported::entity::SnowCameraFrame snowCamera;
+      snowCamera.fGpffffb6d4_yaw = fieldCamera_.yawRadians();
+      snowCamera.fGpffffb6d8_pitch = fieldCamera_.pitchRadians();
+      const auto &snowEye = fieldCamera_.DAT_0058c0a8_eye();
+      snowCamera.DAT_0058c0a8_eyeX = snowEye.x;
+      snowCamera.DAT_0058c0ac_eyeY = snowEye.y;
+      snowCamera.DAT_0058c0b0_eyeZ = snowEye.z;
+
+      std::optional<orphen::ported::entity::SnowEntityAnchor> snowAnchor;
+      const int snowEntity = DAT_00355ae0_snow_.DAT_00355adc_entityIndex();
+      if (snowEntity >= 0 && static_cast<std::size_t>(snowEntity) < entityPool_.slotCount())
+      {
+        const auto &host = entityPool_.slot(static_cast<std::size_t>(snowEntity));
+        snowAnchor = orphen::ported::entity::SnowEntityAnchor{
+            host.positionX20, host.positionZ24, host.positionY28};
+      }
+
+      auto *snowMap = mapViewer_.loadedMap();
+      DAT_00355ae0_snow_.FUN_0021b648_step(
+          frameTicks, snowCamera, snowAnchor, [this] { return FUN_00216868_random(); },
+          [snowMap](float x, float y, float z) -> float
+          {
+            // FUN_00227798, answering FUN_00227070's 128 when nothing is there.
+            if (snowMap == nullptr)
+            {
+              return kNoGroundHeight;
+            }
+            return FUN_00227070_sample_ground(*snowMap, x, y, z, 0.0f, 0.0f, 2u, 0u).height;
+          });
+    }
     // FUN_0021BEF0, in the slot FUN_002192C0 gives it: after FUN_0021A760 and
-    // before FUN_0021E5E0. The four pools between them in that list are not
-    // ported. The entity branch is resolved here because the pool cannot
+    // before FUN_0021E5E0. The three pools between it and the snow in that
+    // list are not ported. The entity branch is resolved here because the pool cannot
     // reach either the entity pool or the terrain.
     {
       orphen::ported::entity::HazeCameraFrame hazeCamera;
@@ -9981,6 +10071,7 @@ namespace orphen::port
   {
     DAT_0054f080_smoke_.clearFrameDraws();
     DAT_00355ac0_rain_.clearFrameDraws();
+    DAT_00355ae0_snow_.clearFrameDraws();
     DAT_00355b50_haze_.clearFrameDraws();
     DAT_00355b58_spray_.clearFrameDraws();
     DAT_00355b60_fountain_.clearFrameDraws();
@@ -11229,6 +11320,8 @@ namespace orphen::port
     // rest -- a scene that does not arm the rain must not inherit the last
     // one's.
     DAT_00355ac0_rain_.FUN_0021ad00_reset();
+    // FUN_0021B5B8, the next carve in FUN_00219258, for the same reason.
+    DAT_00355ae0_snow_.FUN_0021b5b8_reset();
     DAT_00355b60_fountain_.FUN_0021f108_reset();
     // FUN_0021FA88. Carved once at boot in the original, but the gate, both
     // counts and every record are scene state, so a scene that does not arm a
