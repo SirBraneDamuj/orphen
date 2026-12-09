@@ -3011,6 +3011,59 @@ namespace orphen::ported::battle
       return;
     }
 
+    // :45-48. DAT_00354FC2 bit 8 lets go of anyone held.
+    if ((party.DAT_00354fc2() & 8u) != 0)
+    {
+      entity.halfword04 = static_cast<std::uint16_t>(entity.halfword04 | 0x10u);
+      entity.battleFlags96 = static_cast<std::uint8_t>(entity.battleFlags96 & 0xFBu);
+    }
+
+    // :50-82. **Held.** +0x96 bit 4 is raised by whatever has the character in
+    // its grip -- the 0x7D's bite in s14_e005, the Maneater clone's grab -- and
+    // for as long as it stays up the member does nothing else: current action
+    // 0x83, pose 0x1D written straight into +0xA0 every frame, the guard arc
+    // dropped, its walk cancelled, and the bones the rest of this function
+    // drives let go. The grabber clears the bit when it is done; until then
+    // FUN_0023C340 sees action 0x83 with the bit up and turns the battle camera
+    // onto the victim.
+    if ((entity.battleFlags96 & 4u) != 0)
+    {
+      entity.guardArc124 = 0.0f;
+      tables.write<std::uint8_t>(control + control::kCurrentAction0f, kActionStagger83);
+      entity.animationA0 = 0x1D;
+      entity.flags06 = static_cast<std::uint16_t>(entity.flags06 & 0xFFEFu);
+      if (entity.byte95 == 1)
+      {
+        // FUN_00206A90 then FUN_00206CE0: a spell line still speaking is cut.
+        if (environment.FUN_00206a90_voice_busy && environment.FUN_00206a90_voice_busy() &&
+            environment.FUN_00206ce0_cut_voice)
+        {
+          environment.FUN_00206ce0_cut_voice();
+        }
+        // :63-65. FUN_0023BBD8(0, 0xC) on +0x06 bit 0: the pad motor. No
+        // motor here.
+      }
+      if (environment.paths != nullptr)
+      {
+        environment.paths->FUN_002445c8_release(entitySlot);
+      }
+      if (entitySlot < environment.boneOverrides.size())
+      {
+        auto &held = environment.boneOverrides[entitySlot];
+        if (characterClass == 1)
+        {
+          orphen::ported::model::FUN_0020d9c8_clear_bone_override(held, kBoneArm10);
+          orphen::ported::model::FUN_0020d9c8_clear_bone_override(held, kBoneSpine20);
+          orphen::ported::model::FUN_0020d9c8_clear_bone_override(held, kBoneArm09);
+        }
+        if (characterClass == 6)
+        {
+          orphen::ported::model::FUN_0020d9c8_clear_bone_override(held, 2);
+        }
+      }
+      return;
+    }
+
     // :84-101. Death, and the lead's own end-of-battle path. Both halfwords are
     // signed `lh` loads, and **a negative +0xBE skips the test for the lead**:
     // that is a blocked hit waiting for state 117 to spend it. Reading +0xBE

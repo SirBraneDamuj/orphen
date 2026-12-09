@@ -136,6 +136,9 @@ namespace orphen::ported::battle
     std::function<bool()> FUN_00206c28_voice_load_idle;
     // FUN_00206a90, i.e. DAT_00356788: something is already speaking.
     std::function<bool()> FUN_00206a90_voice_busy;
+    // FUN_00206CE0: cut the line that is speaking. FUN_00249610 calls it when
+    // the lead is grabbed.
+    std::function<void()> FUN_00206ce0_cut_voice;
     // FUN_00206f08(channel, clipIndex). True for its 0, meaning it started.
     std::function<bool(std::uint32_t channel, std::uint32_t clipIndex)> FUN_00206f08_play_voice;
   };

@@ -455,6 +455,27 @@ picked, not 5.
 - The weave and the strafe call `FUN_00225BC8` every frame, which restarts the
   animation every frame. That is the original's own code.
 
+**The grab's effect on the victim is not in the 0x7D at all.** It only raises
+`+0x96` bit 2. Two readers turn that into the stun and the camera cut, and
+both were unported until 2026-12-07:
+
+- `FUN_00249610:45-82`, the member's battle update. While the bit is up it
+  returns before anything else runs: current action 0x83, `+0xA0 = 0x1D`
+  written straight in every frame, `+0x124` (the guard arc) zeroed, `+0x06`
+  bit 0x10 off, its walk released (`FUN_002445C8`), class 1's bones 9/10/0x20
+  (class 6's bone 2) released, and for the lead a speaking spell line cut
+  (`FUN_00206CE0`) and the pad motor. `DAT_00354FC2` bit 8 clears the bit
+  for everyone.
+- `FUN_0023C340` at `0x0023C8A4`, the battle camera. The driven member in
+  action 0x83 with the bit up (or control `+0x38` bit 0x400) gets the
+  **held shot**: `FUN_0023E090` 2.5 units off the victim at 30 degrees past
+  its facing, still -- or, if the victim's `+0x192` names a carrier, off the
+  carrier at 90 degrees, turning 0.000113 rad a tick. The workspace mode is
+  left at 2, so the spline re-arms the frame the grip lets go. A victim in
+  pose 0x1C past 0x1E0 ticks also gets a smear; that rests on the per-frame
+  smear reset at `0x0023C3B4`, which the port does not have, so it is named
+  in the code rather than written. The 0x7D poses 0x1D and never reaches it.
+
 ### Its random rolls are unsigned
 
 Ghidra writes every `(float)(uint)(rand % n)` in these files as a signed `%`,

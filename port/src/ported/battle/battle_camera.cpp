@@ -167,6 +167,58 @@ namespace orphen::ported::battle
     camera.FUN_00217d70_set_manual_camera(eye, look);
   }
 
+  std::int16_t FUN_0023e090_frame_subject(orphen::ported::camera::OriginalFieldCamera &camera,
+                                          const orphen::ported::entity::OriginalEntity &subject,
+                                          float angle,
+                                          float rate,
+                                          std::int16_t distanceMilli,
+                                          std::uint8_t mode,
+                                          TargetCameraWork &work,
+                                          std::int32_t DAT_003551f8_sceneEntry,
+                                          std::int32_t frameTicks)
+  {
+    // DAT_0031D0C8/CC and DAT_0031D0D8/DC: the arena points section-14
+    // entries 0x11 and 0x29 aim from. DAT_003555C6's override (DAT_0031D0B8/BC)
+    // is named, not written: nothing in the port raises that byte.
+    constexpr float kDAT_0031d0c8_x = -1.9500000476837158f;
+    constexpr float kDAT_0031d0cc_y = 10.71500015258789f;
+    constexpr float kDAT_0031d0d8_x = -6.2769999504089355f;
+    constexpr float kDAT_0031d0dc_y = 5.203999996185303f;
+
+    // A new mode arms the workspace: the tick count back to zero and the angle
+    // measured from the subject's facing.
+    if (static_cast<std::int8_t>(work.byte00_mode) != static_cast<std::int8_t>(mode))
+    {
+      work.byte00_mode = mode;
+      work.half2e_ticks = 0;
+      work.float04_angle = angle + subject.facingRadians5c;
+      if (DAT_003551f8_sceneEntry == 0x11)
+      {
+        work.float04_angle = std::atan2(kDAT_0031d0cc_y - subject.positionZ24, kDAT_0031d0c8_x - subject.positionX20);
+      }
+      if (DAT_003551f8_sceneEntry == 0x29)
+      {
+        work.float04_angle = std::atan2(kDAT_0031d0dc_y - subject.positionZ24, kDAT_0031d0d8_x - subject.positionX20);
+      }
+    }
+
+    // The eye is placed from this frame's angle, then the angle moves on.
+    const float radius = static_cast<float>(distanceMilli) / 1000.0f;
+    const float c = std::cos(work.float04_angle);
+    const float s = std::sin(work.float04_angle);
+    work.float04_angle += rate * static_cast<float>(frameTicks);
+    const Vec3 eye{radius * c + subject.positionX20, radius * s + subject.positionZ24,
+                   subject.positionY28 + subject.height58 * 1.5f};
+    const Vec3 look{subject.positionX20, subject.positionZ24, subject.positionY28 + subject.height58 * 0.5f};
+
+    // FUN_00246F40: FUN_00217E18(0), then FUN_00217D70(eye, look).
+    camera.FUN_00217e18_release_manual_camera(false);
+    camera.FUN_00217d70_set_manual_camera(eye, look);
+
+    work.half2e_ticks = static_cast<std::int16_t>(work.half2e_ticks + static_cast<std::int16_t>(frameTicks));
+    return work.half2e_ticks;
+  }
+
   bool FUN_0023e790_close_up(orphen::ported::camera::OriginalFieldCamera &camera,
                              const orphen::ported::entity::OriginalEntity &subject,
                              float angle,

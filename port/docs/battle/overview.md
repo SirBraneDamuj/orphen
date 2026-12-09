@@ -409,6 +409,20 @@ Magnus and Sephy back as type 0x37 followers. With no input at all Orphen
 dies -- on hardware too: the same save, left alone, has him at 39, 28 and 9
 hit points 1200, 2400 and 3900 frames in, and dead by 5400.
 
+**Each member's ground ring rides that member.** `FUN_00242DF0` spawns one
+type 0x18F per member through `FUN_002D9AE8(control +0x08)`, which writes the
+member's pool slot into `+0x198`; `FUN_002D9C88` copies that entity's position
+every frame. The port's copy skipped the `+0x198` write, so all three rings
+rode slot 0 and stacked under Orphen. It also set `+0x06` bit 0x10, which
+belongs to the aura loop beside it, and skipped the scales, `+0x134 = 2` and
+`+0x19C = 0`. The aura loop was missing `+0x198 = 0` (a word store, clearing
+the status at `+0x19A` too), `+0x19C = member + 1` and its scales.
+
+**A scene load resets the camera's zoom and roll** (`FUN_0022A418:282`,
+`DAT_00355658 = 1.0`, and `:292`, `DAT_0035564C = 0`). s14_e005's victory pose
+ends on a `camera_path_roll_zoom`, so without the reset the field it hands
+back to came up zoomed in on Orphen.
+
 ## Class-1 state handlers and the harness hold
 
 Of the 24 class-1 state handlers at `0x0031DD60`, all of 101..122 are ported

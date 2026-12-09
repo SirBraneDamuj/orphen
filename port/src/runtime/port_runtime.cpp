@@ -3349,6 +3349,17 @@ namespace orphen::port
     // disc image, so a load is never in flight.
     environment.FUN_00206c28_voice_load_idle = [] { return true; };
     environment.FUN_00206a90_voice_busy = [this] { return FUN_00206a90_voice_busy(); };
+    // FUN_00206CE0, as the battle pause does it: the original marks
+    // DAT_00356788 0xFF and the IOP's key-off clears it; the port clears it at
+    // once.
+    environment.FUN_00206ce0_cut_voice = [this]
+    {
+      if (DAT_00356788_voiceHoldTicks_ != 0)
+      {
+        DAT_00356788_voiceHoldTicks_ = 0;
+        soundEngine_.FUN_00206a48_stop_voice_line();
+      }
+    };
     environment.FUN_00206f08_play_voice = [this](std::uint32_t channel, std::uint32_t clipIndex)
     { return FUN_00206f08_play_voice_clip(channel, clipIndex); };
     return environment;
@@ -5428,6 +5439,13 @@ namespace orphen::port
     const std::uint16_t initHaltOpcode = sceneScript_.lastHaltOpcode();
     const std::uint32_t initHaltOffset = sceneScript_.lastHaltOffset();
     const bool initHaltedOnUnimplemented = sceneScript_.lastRunHaltedOnUnimplemented();
+
+    // FUN_0022a418:282 and :292: the camera zoom back to 1.0 and the roll
+    // flat. Without these a scene inherited whatever the last camera path
+    // left -- s14_e005's victory pose ends on a zoom curve, and the field it
+    // returns to came up still zoomed in.
+    fieldCamera_.setZoomLog2(1.0f);
+    fieldCamera_.setRoll(0.0f);
 
     // FUN_0022a418:284, after the init entry, so only the start entry's 0x13B
     // survives the load.

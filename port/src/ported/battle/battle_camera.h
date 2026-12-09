@@ -60,6 +60,15 @@ namespace orphen::ported::battle
   inline constexpr std::uint8_t kSwingMode = 6;
   inline constexpr std::uint8_t kOrbitMode = 10;
 
+  // FUN_0023C340's held shot (0x0023C924-0x0023C9D4), FUN_0023E090 at 2.5
+  // units either way. DAT_0035266C, 30 degrees off the victim's facing and no
+  // turn ($f13 cleared); DAT_00352674/78, 90 degrees off a carrier's facing,
+  // turning 0.0001134 radians a tick.
+  inline constexpr std::int16_t kHeldDistanceMilli = 0x9C4;
+  inline constexpr float kDAT_0035266c_heldAngle = 0.5235986709594727f;
+  inline constexpr float kDAT_00352674_carrierAngle = 1.570796012878418f;
+  inline constexpr float kDAT_00352678_carrierRate = 0.0001134463818743825f;
+
   // DAT_00571B80, the 0x70-byte camera workspace FUN_0023C340 clears with
   // FUN_00267E78 when it picks a new spline. Only the four fields the two
   // movers touch are modelled; the rest belongs to the parts of the battle
@@ -88,9 +97,32 @@ namespace orphen::ported::battle
     float float24_y = 0.0f;
     float float28_z = 0.0f;
 
+    // +0x2E: FUN_0023E090's tick count since it armed, which it returns.
+    // FUN_0023C340 reads it to time the held shot's screen smear.
+    std::int16_t half2e_ticks = 0;
+
     // FUN_00267E78(0x571b80, 0x70).
     void FUN_00267e78_clear() { *this = TargetCameraWork{}; }
   };
+
+  // FUN_0023E090 (0x0023E090): sit `distanceMilli / 1000` units off the
+  // subject at `angle` past its own facing, one and a half heights up, looking
+  // at its middle, and turn `rate` radians a tick. FUN_0023C340's held shot
+  // and its per-action framing both use it. Returns the ticks since the mode
+  // armed.
+  //
+  // Real argument order, off the call at 0x0023C93C: subject in $a0, distance
+  // $a1, mode $a2, workspace $a3, angle $f12, rate $f13. The $f14 every caller
+  // loads is never read.
+  std::int16_t FUN_0023e090_frame_subject(orphen::ported::camera::OriginalFieldCamera &camera,
+                                          const orphen::ported::entity::OriginalEntity &subject,
+                                          float angle,
+                                          float rate,
+                                          std::int16_t distanceMilli,
+                                          std::uint8_t mode,
+                                          TargetCameraWork &work,
+                                          std::int32_t DAT_003551f8_sceneEntry,
+                                          std::int32_t frameTicks);
 
   // FUN_0023DB98. Puts the eye half a unit behind the player's head and turns
   // the look point one `steps`-th of the way onto the target, so a repeated

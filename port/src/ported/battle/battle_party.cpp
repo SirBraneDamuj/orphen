@@ -1,5 +1,6 @@
 #include "ported/battle/battle_party.h"
 
+#include <bit>
 #include <cmath>
 
 #include "ported/battle/battle_command_input.h"
@@ -1168,6 +1169,58 @@ namespace orphen::ported::battle
         FUN_002de500_unfreeze(*environment.pool);
       }
 
+      // :209-240 (0x0023C8A4-0x0023C9DC). **The held shot.** The member the
+      // player drives is in action 0x83 with +0x96 bit 4 up -- something has
+      // it in its grip, and FUN_00249610 has frozen it in pose 0x1D -- or its
+      // control block carries 0x400: the camera leaves the spline and frames
+      // the victim, 2.5 units out at 30 degrees off its facing, standing
+      // still. A victim whose +0x192 names a carrier frames the carrier
+      // instead, from 90 degrees and turning slowly. Either way the workspace
+      // mode is left at 2, so the frame the grip lets go re-arms a fresh
+      // spline below.
+      if (environment.camera != nullptr && DAT_00354ebe_ >= 1 &&
+          DAT_00354ebe_ <= static_cast<std::int16_t>(kControlBlockCount))
+      {
+        const std::uint32_t control = BattleTables::controlBlock(static_cast<std::uint32_t>(DAT_00354ebe_ - 1));
+        const std::int32_t victimSlot = entitySlotAt(control + control::kEntity08);
+        if (tables_.read<std::uint8_t>(control + control::kCurrentAction0f) == 0x83 &&
+            victimSlot != kNoEntity)
+        {
+          const auto &victim = environment.pool->slot(static_cast<std::size_t>(victimSlot));
+          const bool held = (victim.battleFlags96 & 4u) != 0;
+          // 0x0023C8F0: +0x38 bit 0x800 instead raises DAT_00354E8C, the
+          // two-frame smear pulse, which the port does not model.
+          if (held || (tables_.read<std::uint32_t>(control + control::kFlags38) & 0x400u) != 0)
+          {
+            const std::int16_t carrier = victim.parentSlot192;
+            if (carrier == -1)
+            {
+              // 0x0023C944-0x0023C98C: past 0x1E0 ticks, a victim in pose 0x1C
+              // also gets a 0x78 smear at alpha 0x50. It rests on
+              // FUN_0023C340's per-frame smear reset at 0x0023C3B4, which the
+              // port does not have, so it is named rather than written. The
+              // 0x7D's grip poses 0x1D and never reaches it.
+              FUN_0023e090_frame_subject(*environment.camera, victim, kDAT_0035266c_heldAngle, 0.0f,
+                                         kHeldDistanceMilli, 2, DAT_00571b80_cameraWork_,
+                                         environment.DAT_003551f8_sceneEntry,
+                                         static_cast<std::int32_t>(frameTicks));
+              return;
+            }
+            const std::int32_t carrierSlot = carrier < 0 ? static_cast<std::int16_t>(-carrier) : carrier;
+            if (static_cast<std::size_t>(carrierSlot) < orphen::ported::entity::kEntitySlotCount)
+            {
+              FUN_0023e090_frame_subject(*environment.camera,
+                                         environment.pool->slot(static_cast<std::size_t>(carrierSlot)),
+                                         kDAT_00352674_carrierAngle, kDAT_00352678_carrierRate,
+                                         kHeldDistanceMilli, 2, DAT_00571b80_cameraWork_,
+                                         environment.DAT_003551f8_sceneEntry,
+                                         static_cast<std::int32_t>(frameTicks));
+            }
+            return;
+          }
+        }
+      }
+
       // :299-306 and 0x0023D02C. The camera workspace's mode byte is how every
       // other shot in FUN_0023C340 -- the target framing here, and the reaction
       // shots that are not ported -- hands the camera back: it is left non-zero,
@@ -1549,8 +1602,13 @@ namespace orphen::ported::battle
       return;
     }
 
-    // :40-64. One type-399 marker per member, bound back to the member's
-    // entity through +0x198.
+    // :40-64. One type-399 marker per member: FUN_002d9ae8(control +0x08).
+    //
+    // The +0x198 write is the one that matters. It names the member's entity
+    // as a pool slot, and FUN_002d9c88 copies that entity's position every
+    // frame; a ring left at 0 rides the lead, so every member's ring stacked
+    // under Orphen and the companions stood on bare ground. FUN_002d9ae8 does
+    // not touch +0x06 -- the 0x10 the aura loop below sets is the aura's own.
     for (std::int32_t member = 0; member < DAT_00354ebc_; ++member)
     {
       const std::uint32_t control = BattleTables::controlBlock(static_cast<std::uint32_t>(member));
@@ -1560,6 +1618,9 @@ namespace orphen::ported::battle
       {
         continue;
       }
+      // The original divides whatever pointer +0x08 holds; a member with no
+      // entity would get a garbage slot. Every member the battle builds has
+      // one, so the port skips the case rather than invent the garbage.
       const std::int32_t owner = entitySlotAt(control + control::kEntity08);
       if (owner == kNoEntity)
       {
@@ -1568,11 +1629,16 @@ namespace orphen::ported::battle
       const std::int32_t marker = FUN_002d6c68_spawn(environment, 399);
       if (marker != kNoEntity)
       {
+        // 0x002D9B28-0x002D9B5C.
         auto &entity = environment.pool->slot(static_cast<std::size_t>(marker));
-        entity.flags06 = static_cast<std::uint16_t>(entity.flags06 | 0x10);
+        entity.scale14c = 1.0f;
+        entity.fadeLevel134 = 2;
         entity.halfword08 = static_cast<std::uint16_t>(entity.halfword08 | 1);
+        entity.scaleZ150 = 1.0f;
         entity.animationA0 = 0;
         entity.byte95 = 0;
+        entity.markerRingTimer19c = 0;
+        entity.markerCaster198 = static_cast<std::uint16_t>(owner & 0xFF);
       }
       setEntitySlotAt(kDAT_0031da8c_slotEntity + static_cast<std::uint32_t>(member) * 4, marker);
     }
@@ -1589,9 +1655,17 @@ namespace orphen::ported::battle
       const std::int32_t aura = FUN_002d6c68_spawn(environment, 0x118);
       if (aura != kNoEntity)
       {
+        // :74-82. +0x198 is a word store, so it clears the victim and the
+        // status halfword at +0x19A together; +0x19C gets member + 1 as an
+        // integer, over the bits the port reads as the float height.
         auto &entity = environment.pool->slot(static_cast<std::size_t>(aura));
+        entity.auraVictim198 = 0;
+        entity.auraStatus19a = 0;
         entity.flags06 = static_cast<std::uint16_t>(entity.flags06 | 0x10);
         entity.halfword08 = static_cast<std::uint16_t>(entity.halfword08 | 1);
+        entity.auraHeight19c = std::bit_cast<float>(static_cast<std::int32_t>(member + 1));
+        entity.scaleZ150 = 1.0f;
+        entity.scale14c = 1.0f;
         entity.animationA0 = 0;
       }
       setEntitySlotAt(kDAT_0031da7c_auraEntity + static_cast<std::uint32_t>(member) * 4, aura);
