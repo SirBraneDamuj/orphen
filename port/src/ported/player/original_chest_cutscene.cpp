@@ -135,14 +135,20 @@ namespace orphen::ported::player
       // slot 4. Slot 0 is not in the loop, and the chest is un-hidden a few
       // lines below, which is why those two are all that is left.
       //
-      // FUN_00233b28 snapshots +0x04 and +0x08 first; state 0x13 restores them.
+      // FUN_00233b28 snapshots +0x04, +0x08, the camera and the lead's facing
+      // first; state 0x13 restores them.
+      if (context.snapshot != nullptr)
+      {
+        context.snapshot->camera = context.camera->FUN_00233b28_snapshot();
+        context.snapshot->DAT_0058bf0c_leadFacing = player.facingRadians5c;
+      }
       for (std::size_t slot = 2; slot < orphen::ported::entity::kEntitySlotCount; ++slot)
       {
         OriginalEntity &other = context.pool->slot(slot);
-        if (context.entityFlagSnapshot != nullptr)
+        if (context.snapshot != nullptr)
         {
-          context.entityFlagSnapshot->halfword04[slot] = other.halfword04;
-          context.entityFlagSnapshot->halfword08[slot] = other.halfword08;
+          context.snapshot->halfword04[slot] = other.halfword04;
+          context.snapshot->halfword08[slot] = other.halfword08;
         }
         other.halfword04 = static_cast<std::uint16_t>(other.halfword04 | 0x4000);
         other.halfword08 = static_cast<std::uint16_t>(other.halfword08 | 0x0001);
@@ -169,9 +175,6 @@ namespace orphen::ported::player
       {
         context.FUN_00255ce8_black_quad(0xFF);
       }
-
-      // The camera snapshot FUN_00233eb8 later restores is the third; the
-      // FUN_00217d70 below saves what state 0x13 needs on its own.
 
       const float cameraAngle = FUN_00216690_wrapAngle(standAngle + fGpffff89f0_cameraYawOffset);
       context.camera->FUN_00217e18_release_manual_camera(false);
@@ -410,11 +413,11 @@ namespace orphen::ported::player
       for (std::size_t slot = 2; slot < orphen::ported::entity::kEntitySlotCount; ++slot)
       {
         OriginalEntity &other = context.pool->slot(slot);
-        if (context.entityFlagSnapshot != nullptr)
+        if (context.snapshot != nullptr)
         {
-          other.halfword04 = context.entityFlagSnapshot->halfword04[slot];
+          other.halfword04 = context.snapshot->halfword04[slot];
           other.halfword08 =
-              static_cast<std::uint16_t>(context.entityFlagSnapshot->halfword08[slot] | 0x0010);
+              static_cast<std::uint16_t>(context.snapshot->halfword08[slot] | 0x0010);
         }
         else
         {
@@ -431,10 +434,16 @@ namespace orphen::ported::player
       {
         context.setItemSceneRenderState(false);
       }
-      context.camera->FUN_00217e18_release_manual_camera(true);
-      // FUN_002241d8's `DAT_00355658 = 1.0`, which is what puts the projection
-      // back after the chest's camera swing zoomed it to 3x.
+      // Drops the lid swing's camera path before the pose goes back.
       context.camera->FUN_002241d8_reset_zoom();
+      if (context.snapshot != nullptr)
+      {
+        context.camera->FUN_00233eb8_restore(context.snapshot->camera);
+        player.facingRadians5c = context.snapshot->DAT_0058bf0c_leadFacing;
+      }
+      // 0x00255418, `DAT_00355658 = 1.0`: the zoom ends at 1.0 whatever the
+      // snapshot held.
+      context.camera->setZoomLog2(1.0f);
 
       if (chest != nullptr && chest->staggerTimer12a != 0)
       {
@@ -491,8 +500,7 @@ namespace orphen::ported::player
       }
 
       // FUN_002241d8: back to the field frame loop. Its FUN_0023bae8 call is
-      // the HUD's own restore and is not ported; its DAT_00355658 = 1.0 is the
-      // FUN_002241d8_reset_zoom above.
+      // the HUD's own restore and is not ported.
       *context.DAT_00354d2c_gameMode = kGameModeField;
     }
 

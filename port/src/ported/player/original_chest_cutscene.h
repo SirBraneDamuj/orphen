@@ -53,9 +53,9 @@
 //      never had anything to set it.
 //   3. **The camera is snapshotted and restored.** FUN_00233b28 saves the
 //      whole camera block and FUN_00233eb8 puts it back, `DAT_00355700`
-//      included -- it is the byte at snapshot +0x1DA65. The port uses
-//      FUN_00217d70's own save/restore pair for the camera instead, which
-//      reaches the same place with only ported code.
+//      included -- it is the byte at snapshot +0x1DA65. FUN_00217d70's own
+//      saved pose cannot stand in for it: the lid's camera swing installs a
+//      second manual camera, which overwrites that pose with the chest shot.
 //
 // What is left out of those two is the item scene proper: the second entity,
 // its model, the text window and the lighting and effect state around them.
@@ -107,8 +107,14 @@ namespace orphen::ported::player
   // here -- it does not just clear the bits it set, because some of those
   // entities were hidden before the chest was opened (the type 0x38 boxes in
   // every s01_e012 doorway are).
-  struct ChestCutsceneEntityFlags
+  //
+  // The camera and the lead's facing come from the same snapshot. The facing is
+  // DAT_0058bf0c (+0x1DA94), slot 0's +0x5C: FUN_00254db0 turns the lead square
+  // to the chest after the snapshot, and FUN_00233eb8 turns them back.
+  struct ChestCutsceneSnapshot
   {
+    orphen::ported::camera::OriginalFieldCamera::Snapshot camera;
+    float DAT_0058bf0c_leadFacing = 0.0f;
     std::array<std::uint16_t, orphen::ported::entity::kEntitySlotCount> halfword04{};
     std::array<std::uint16_t, orphen::ported::entity::kEntitySlotCount> halfword08{};
   };
@@ -126,7 +132,7 @@ namespace orphen::ported::player
     std::uint32_t frameTicks = 0;
     // Written by state 0x0D, read back by state 0x13. The caller owns it so it
     // outlives the per-frame context.
-    ChestCutsceneEntityFlags *entityFlagSnapshot = nullptr;
+    ChestCutsceneSnapshot *snapshot = nullptr;
     // DAT_003437B8, the inventory: FUN_00254F60:26 adds the chest's item here.
     std::uint8_t *DAT_003437b8_itemCounts = nullptr;
 

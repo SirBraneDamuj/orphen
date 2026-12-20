@@ -11451,7 +11451,7 @@ namespace orphen::port
     context.camera = &fieldCamera_;
     context.DAT_00354d2c_gameMode = &DAT_00354d2c_gameMode_;
     context.DAT_00355700_globalFadeCap = &DAT_00355700_globalFadeCap_;
-    context.entityFlagSnapshot = &chestEntityFlagSnapshot_;
+    context.snapshot = &chestSnapshot_;
     context.setItemSceneRenderState = [this](bool enable) { setItemSceneRenderState(enable); };
     context.FUN_00255ce8_black_quad = [this](std::uint8_t alpha) { DAT_00255ce8_underlayAlpha_ = alpha; };
     context.DAT_003437b8_itemCounts = sceneScript_.state().DAT_003437b8_itemCounts;

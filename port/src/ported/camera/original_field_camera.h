@@ -96,6 +96,25 @@ namespace orphen::ported::camera
     // the follow camera to snap.
     void FUN_00217e18_release_manual_camera(bool restore);
 
+    // The camera part of FUN_00233b28's snapshot (+0x1DA40..+0x1DA64, +0x1DA98).
+    // It is separate from the pose FUN_00217d70 saves, because every new manual
+    // camera overwrites that one: the chest lid's camera swing installs its own,
+    // which leaves only the chest shot in it.
+    struct Snapshot
+    {
+      orphen::ported::psm2::Vec3 DAT_0058c0a8_eye{};
+      orphen::ported::psm2::Vec3 DAT_0058be90_lookAt{};
+      float uGpffffb6d4_yaw = 0.0f;
+      float uGpffffb6d8_pitch = 0.0f;
+      float uGpffffb6dc_roll = 0.0f;
+      float uGpffffb6e8_zoomLog2 = 1.0f;
+      std::uint8_t uGpffffb6e1_subMode = 0;
+    };
+    Snapshot FUN_00233b28_snapshot() const;
+    // FUN_00233eb8's camera half. It releases with FUN_00217e18(0), so unlike a
+    // restoring release it asks for no snap and starts the settle counter.
+    void FUN_00233eb8_restore(const Snapshot &snapshot);
+
     bool manualCameraActive() const { return cGpffffad2f_manualCamera_ != 0; }
 
     // FUN_00255820:38-44, the game over's half of the camera. `cGpffffb6e2 |= 4`
@@ -238,6 +257,10 @@ namespace orphen::ported::camera
     std::uint8_t cGpffffb6e1_subMode_ = 0;
     std::uint8_t cGpffffb6e2_cutsceneGate_ = 0;
     std::uint8_t cGpffffb6e3_snapRequest_ = 0;
+    // DAT_0058c0ea: follow frames left after a FUN_00217e18(0). While it runs the
+    // idle stick does not hold the yaw back, so the camera eases toward the
+    // lead's back.
+    std::int16_t DAT_0058c0ea_settleFrames_ = 0;
     std::uint8_t cGpffffb6e4_freeLook_ = 0;
     // cGpffffad2f: a manual camera is installed. FUN_00217d70 latches it so a
     // second request cannot displace the first.

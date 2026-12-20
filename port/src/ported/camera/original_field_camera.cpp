@@ -361,8 +361,7 @@ namespace orphen::ported::camera
 
     if (!restore)
     {
-      // The original's zero-argument path only sets DAT_0058c0ea, a settle
-      // counter for the follow camera that is not ported.
+      DAT_0058c0ea_settleFrames_ = 0x1e;
       return;
     }
 
@@ -370,6 +369,25 @@ namespace orphen::ported::camera
     fGpffffb6d4_yaw_ = DAT_0055f8e4_savedYaw_;
     fGpffffb6d8_pitch_ = DAT_0055f8e8_savedPitch_;
     cGpffffb6e3_snapRequest_ = 1;
+  }
+
+  OriginalFieldCamera::Snapshot OriginalFieldCamera::FUN_00233b28_snapshot() const
+  {
+    return {DAT_0058c0a8_eye_, DAT_0058be90_lookAt_, fGpffffb6d4_yaw_, fGpffffb6d8_pitch_,
+            uGpffffb6dc_roll_, fGpffffb6e8_zoomLog2_, cGpffffb6e1_subMode_};
+  }
+
+  void OriginalFieldCamera::FUN_00233eb8_restore(const Snapshot &snapshot)
+  {
+    FUN_00217e18_release_manual_camera(false);
+    DAT_0058c0a8_eye_ = snapshot.DAT_0058c0a8_eye;
+    fGpffffb6d4_yaw_ = snapshot.uGpffffb6d4_yaw;
+    fGpffffb6d8_pitch_ = snapshot.uGpffffb6d8_pitch;
+    uGpffffb6dc_roll_ = snapshot.uGpffffb6dc_roll;
+    DAT_0058be90_lookAt_ = snapshot.DAT_0058be90_lookAt;
+    publishOrientation(); // FUN_00217a70
+    cGpffffb6e1_subMode_ = snapshot.uGpffffb6e1_subMode;
+    fGpffffb6e8_zoomLog2_ = snapshot.uGpffffb6e8_zoomLog2;
   }
 
   void OriginalFieldCamera::snapToTarget(const orphen::ported::psm2::Vec3 &target)
@@ -479,17 +497,13 @@ namespace orphen::ported::camera
       }
     }
 
-    // A snap was requested (scene load, distance change): place the camera and
-    // skip every smoothing path this frame.
-    if (cGpffffb6e3_snapRequest_ != 0)
-    {
-      snapToTarget(target);
-      return;
-    }
-
     // --- yaw deadzone ------------------------------------------------------
     bool clampYawBySpeed = false;
-    if (input.stickMagnitude < 40.0f)
+    if (DAT_0058c0ea_settleFrames_ > 0)
+    {
+      --DAT_0058c0ea_settleFrames_;
+    }
+    else if (input.stickMagnitude < 40.0f)
     {
       clampYawBySpeed = true;
     }
@@ -500,6 +514,14 @@ namespace orphen::ported::camera
       {
         clampYawBySpeed = true;
       }
+    }
+
+    // A snap was requested (scene load, distance change): place the camera and
+    // skip every smoothing path this frame.
+    if (cGpffffb6e3_snapRequest_ != 0)
+    {
+      snapToTarget(target);
+      return;
     }
 
     followTargetHeight(frameTicks, target);

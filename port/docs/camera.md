@@ -47,6 +47,31 @@ Not ported:
 - submode `0x20`, re-aim at the target;
 - camera collision beyond the ground clamp.
 
+## After a treasure chest the camera goes back to your angle
+
+Every chest used to end with the camera 45 degrees off the chest, whatever the
+player had before. The port restored the pose `FUN_00217D70` saves, and that
+pose is overwritten each time a manual camera is installed: the lid's camera
+swing (`FUN_002D1EA8`) installs a second one, so the saved pose was the chest
+shot.
+
+The original does not use that pose here. `FUN_00233B28` copies the eye,
+look-at, yaw, pitch, roll, zoom and submode -- and the lead's facing -- before
+the cutscene starts, and `FUN_00233EB8` puts them back
+(`FUN_00233b28_snapshot` / `FUN_00233eb8_restore`).
+
+It then lets go with `FUN_00217E18(0)`, which sets `DAT_0058C0EA` to 30. While
+that counter runs, an idle stick does not hold the yaw back, so the camera eases
+toward the lead's back. Any `FUN_00217E18(0)` does this, not only the chest's.
+
+Hardware, `s03_e006` chest at (5.0, 5.5): the turn after 13, 14, 24 and 84
+follow frames is 0.0794, 0.0916, 0.2618 and 0.589 rad. The port gives the same to
+its printed 0.001 from four different starting angles.
+
+Still different: a snap request (`cGpffffb6e3` = 1) only zeroes the follow
+speeds and sets the two heights in `FUN_00216AA0`. The port's `snapToTarget`
+also moves the eye to the full follow distance behind the target.
+
 ## Camera zones: the scripts do not move the camera — scene modules do
 
 Walk onto the `0x20` panel and Orphen froze there for good. The zone takes
