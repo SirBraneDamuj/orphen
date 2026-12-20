@@ -926,3 +926,48 @@ not a useful discriminator in this game: most of the scene is blended, nearly
 every texture shows opaque ~= abe because each primitive gets a second packet,
 and the register-block index is a separate thing (see "`ABE` is not the
 register-block index").
+
+## The entity fade byte, +0x134
+
+Rules from `FUN_0020C810`, `FUN_0020EEC0:115` and VU1 `0x1E8..0x1F0` /
+`0x21C..0x220`:
+
+| `+0x134` | Draw |
+|---|---|
+| 0, or `0x7F` and up | Not fading. |
+| 3 | **Nothing is drawn**: no model, trails or shadow. The pose is still built and the drawn latch (`+0x0C` `0x3000`) still raised. |
+| 1, 2 | Alternate alphas (distance, rim). Not ported. |
+| anything else | Every pass blends, untextured ones too, and its alpha is `min(alpha, fade)`. The specular pass takes the same ceiling. |
+
+3 is what scripts write for "posed but invisible". s03_e006 parks the party on
+it until the warp brings them in. The port used to draw it at 3/128, multiply
+where VU1 takes a minimum, leave untextured passes solid, and ignore the fade in
+the specular pass.
+
+The battle's type 399 marker is spawned with 2, so it wants the rim alpha; the
+port still draws that as 2/128.
+
+## Fog on blended passes
+
+VU1 `0x1E1..0x1E7` computes `F = clamp(A/z + B, 0, 255)` per vertex from
+`mem[0x017]` (opcode 0xBB's band) and uses it twice:
+
+- As the GS fog coefficient: `colour = (F * colour + (255 - F) * FOGCOL) / 255`.
+  There is one `FOGCOL` for every blend mode.
+- As a ceiling on the vertex alpha, `min(alpha, F)`, for any pass on register
+  blocks 1..3 and for any fading pass. Block 0 keeps its alpha, including the
+  blended passes folded back to it at full alpha.
+
+The second half is what fades an additive pass. GS fog alone turns a distant
+shine layer into fog colour and then *adds* it, so it gets brighter with
+distance. The port had only the first half, which lit up s03_e006's ice walls.
+
+Checked against a GS dump of `s03_e006_after_cutscene.p2s`: of 236 vertices on
+the shine page (TBP 8100, ALPHA 0x48) none has alpha above F, 125 sit exactly on
+it and the rest keep the authored 63. Block 0 draws keep 128 over any F.
+
+The specular pass is PRIM 0x4D, with FGE clear: F is in its alpha and its colour
+is never fogged.
+
+Not ported: the flags that clear FGE on one primitive, PSC3 `+0x08` bit 0x400
+(`FUN_00212058:150`) and map flag 0x8000 (`FUN_00211230:132`).

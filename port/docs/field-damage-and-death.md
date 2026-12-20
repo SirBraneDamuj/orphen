@@ -219,9 +219,10 @@ shared.
 ### A faded model still writes depth
 
 `+0x134` rides in the draw header — `FUN_0020C810:140` copies it to `+0x1FC`,
-substituting `0x80` for zero, and `FUN_0020DFB0:79` hands VU1 `+0x1FC >> 2`. The
-port turns that into a vertex alpha and, because an opaque pass would otherwise
-throw it away, promotes the pass to blending. That promotion used to select
+substituting `0x80` for zero, and `FUN_0020EEC0:115` hands it to VU1 (see
+`rendering.md`, "The entity fade byte"). The port turns that into a vertex alpha
+and, because an opaque pass would otherwise throw it away, promotes the pass to
+blending. That promotion used to select
 register block 1.
 
 **It has to stay on block 0.** The fade never touches the block index; only a

@@ -151,7 +151,9 @@ so `FMAND vi14, vi09` with `vi09 = 0x20` tests **`Sz`, the sign flag of lane z**
 winding, and header byte 9 skips it.
 
 **Second loop, `0x1b2..0x1f3`** — per vertex: lighting (below), then
-`0x1e1..0x1e7` computes the alpha as `min(colour.w, 255 * clamp(header[4].w + ...))`,
+`0x1e1..0x1e7` computes `F = clamp(mem[0x017].w / z + mem[0x017].x, 0, 255)`,
+stores it as the XYZF2 fog coefficient, and for register blocks 1..3 takes
+`alpha = min(colour.w, F)` (block 0 skips the write unless the draw is fading),
 `0x1eb` optionally diverts to a distance or rim alpha, and the results are
 stored to the output packet. `XGKICK vi09` at `0x1f6` sends it.
 
@@ -251,9 +253,15 @@ Two different producers fill that region:
   the exact rule, and which constant set each selector picks, is in
   `port/docs/rendering.md` "The 0x3E shine pass". The texture is block 0x3D,
   page 9 or the framebuffer by the same byte.
-- **`0x112` and `0x121`, alternate alphas.** Selected by `mem[TOPS+0x2e].x`:
-  0 gives a rim alpha, `|dot(normal, mem[0x01b].xyz)| * 128`; 1 or 2 give a
-  distance alpha, `clamp((8 - |pos - mem[0x01a].xyz|) * 16, 0, 128)`.
+- **The entity fade, `0x1e8..0x1f0`, and its alternates `0x112` / `0x121`.**
+  `mem[TOPS+0x2e].x` is entity `+0x134`, via `0x278.z` (0 when it is zero or
+  `>= 0x7f`). Zero skips the block. Anything else swaps in the pass's second GIF
+  tag, the one with ABE set, on textured and untextured passes alike, and then:
+  - 1: a distance alpha, `clamp((8 - |pos - mem[0x01a].xyz|) * 16, 0, 128)`.
+  - 2: a rim alpha, `|dot(normal, mem[0x01b].xyz)| * 128`.
+  - 3 and up: `min(alpha, fade)` -- a ceiling, not a product. The specular pass
+    takes the same ceiling at `0x21c..0x220`. 3 itself never gets here:
+    `FUN_0020C810` returns before submitting the model.
 - **`0x200`, the specular pass.** A second directional light, and the sheen on
   the treasure chests. Its own section below.
 - **`0x084` / `0x0b9`, sprites.** Header at `TOPS+3`, matrices at `416`/`479`/`543`,

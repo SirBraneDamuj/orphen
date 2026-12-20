@@ -7257,7 +7257,7 @@ namespace orphen::port
           // advances once per simulation step, which is what the original does
           // -- FUN_0020c5a8 runs inside the frame function -- and what keeps
           // --frames reproducible.
-          if (view.model != nullptr && !view.model->trails.empty())
+          if (view.submitted() && view.model != nullptr && !view.model->trails.empty())
           {
             std::vector<orphen::ported::render::TrailQuad> ribbons;
             DAT_004fbc7c_weaponTrails_.FUN_0020e840_step(*view.model,

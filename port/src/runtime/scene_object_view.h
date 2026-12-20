@@ -43,6 +43,13 @@ namespace orphen::port
     // 0x80 = x1.0 scale and **zero means fully opaque**, not invisible. The
     // chest cutscene's cross-fade is the only thing that drives it so far.
     std::uint8_t fadeLevel = 0;
+    // FUN_0020c810:0x0020CCE8. A draw alpha of exactly 3 returns after the pose
+    // is built and the drawn latch raised, but before the model (FUN_0020eec0),
+    // the motion trails (FUN_0020e840) and the shadows. So 3 is the scripts'
+    // "posed but invisible", not 3/128 opaque: s03_e006 parks the whole party
+    // on it until the warp. The original tests 0 too, but only its distance
+    // fade can produce that, and the port does not model it.
+    bool submitted() const { return fadeLevel != 3; }
     // Entity +0x138, the additive tint. FUN_0020eec0:53-61 adds its low three
     // bytes -- R, G, B in that order -- onto the byte triple VU0 just wrote to
     // the draw context at ctx+0x1BC, clamping each at 255, which is the same

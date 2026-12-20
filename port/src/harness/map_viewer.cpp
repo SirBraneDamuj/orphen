@@ -293,9 +293,13 @@ namespace orphen::harness
       return shineReadsFramebuffer() ? g_framebufferSlot.texture : g_shine.slot9Texture;
     }
 
-    // Entity +0x134 for the model currently being drawn, already turned into a
-    // 0..1 multiplier. 1.0 is the not-fading case, which is what a zero +0x134
-    // means -- FUN_0020c810:142 substitutes 0x80 for it.
+    // Entity +0x134 for the model currently being drawn, on the 0x80 = 1.0
+    // scale. 1.0 is the not-fading case, which is what a zero +0x134 means --
+    // FUN_0020c810:142 substitutes 0x80 for it.
+    //
+    // **It is a ceiling, not a multiplier.** VU1 0x01EF and 0x0220 both take
+    // MINI(alpha, fade), so a half-alpha pass is untouched until the fade drops
+    // below half.
     float g_entityFadeAlpha = 1.0f;
 
     // Set only while a diagnostic run is collecting, so --gleam-report can
@@ -381,6 +385,21 @@ namespace orphen::harness
         amount = (g_vertexFog.inverseNear - 1.0f / depth) * g_vertexFog.inverseSpan;
       }
       return std::clamp(amount, 0.0f, 1.0f);
+    }
+
+    // VU1 0x01E1..0x01E7: the other half of the fog. `F = clamp(A/z + B, 0, 255)`
+    // is both the GS fog coefficient and, for any pass on register blocks 1..3
+    // or any fading one, a ceiling on the vertex alpha. Block 0 skips the FTOI
+    // at 0x01E7 and keeps its authored alpha.
+    //
+    // The additive passes are why it matters. GS fog turns the source colour
+    // into the fog colour, and adding fog colour *brightens* what is behind it;
+    // only this ceiling takes a distant shine or glow layer down to nothing.
+    // 255 over the GS's 0x80 = 1.0, so a full-alpha pass holds until F is half
+    // gone and a fainter one for longer.
+    float fogCeilingAlpha(float alpha, float fogAmount)
+    {
+      return std::min(alpha, (1.0f - fogAmount) * 255.0f / 128.0f);
     }
 
     // Immediate mode costs four GL calls per vertex -- glTexCoord2f, glColor4f,
@@ -1096,6 +1115,10 @@ namespace orphen::harness
     void drawObjectModel(const orphen::port::SceneObjectView &object,
                          const std::vector<unsigned int> &slotTextures)
     {
+      if (!object.submitted())
+      {
+        return;
+      }
       const auto &model = *object.model;
       if (model.submeshes.empty() || model.primitives.empty())
       {
@@ -1151,9 +1174,11 @@ namespace orphen::harness
       }
 
       // FUN_0020c810:140. A zero +0x134 is "not fading" and becomes 0x80.
-      g_entityFadeAlpha = object.fadeLevel == 0
+      // FUN_0020eec0:115 then uploads anything from 0x7F up as 0, which is
+      // VU1's own "not fading": no ceiling and no forced ABE.
+      g_entityFadeAlpha = object.fadeLevel == 0 || object.fadeLevel >= 0x7F
                               ? 1.0f
-                              : std::min(1.0f, static_cast<float>(object.fadeLevel) / 128.0f);
+                              : static_cast<float>(object.fadeLevel) / 128.0f;
 
       g_currentDrawProbe = nullptr;
       if (g_entityDrawProbes != nullptr)
@@ -1341,6 +1366,8 @@ namespace orphen::harness
       // the same way the GL state it replaces effectively was.
       float currentU = 0.0f;
       float currentV = 0.0f;
+      // Whether the pass being emitted takes fogCeilingAlpha.
+      bool passTakesFogCeiling = false;
 
       for (const auto &primitive : model.primitives)
       {
@@ -1574,8 +1601,12 @@ namespace orphen::harness
             colour[1] = std::min(ceiling, light[1] * implicit);
             colour[2] = std::min(ceiling, light[2] * implicit);
           }
-          batchPush(points[corner], currentU, currentV, colour,
-                    fogAmountAt(points[corner].x, points[corner].y, points[corner].z));
+          const float fogAmount = fogAmountAt(points[corner].x, points[corner].y, points[corner].z);
+          if (passTakesFogCeiling)
+          {
+            colour[3] = fogCeilingAlpha(colour[3], fogAmount);
+          }
+          batchPush(points[corner], currentU, currentV, colour, fogAmount);
         };
 
         for (std::size_t pass = 0; pass < 4; ++pass)
@@ -1630,27 +1661,29 @@ namespace orphen::harness
               {
                 mode = 0;
               }
-              passAlpha *= g_entityFadeAlpha;
+              passAlpha = std::min(passAlpha, g_entityFadeAlpha);
             }
-            // A fading entity has to blend whatever its passes say. The
-            // original gets this for free: +0x134 rides in the draw header and
-            // VU1 folds it into the vertex alpha before the GS's own ALPHA
-            // register ever sees it.
-            //
-            // **It stays on register block 0.** The fade never touches the block
-            // index -- only a pass's own texFlags mode rewrites it -- and block 0
-            // is the one block with ZMSK clear, so a faded model still writes
-            // depth. Promoting to mode 1 here turned the depth mask off and let
-            // every triangle draw over every other in submission order: at the
-            // game over's 0x7C the colour is within 3% of opaque but the body
-            // came out see-through, the far arm showing through the torso.
-            // Confirmed on hardware by poking the lead's +0x134 down to 0x08
-            // mid-game-over: the body blends with the floor behind it -- so ABE
-            // really does come on -- and its own limbs stay correctly sorted.
-            if (!blend && g_entityFadeAlpha < 1.0f)
-            {
-              blend = true;
-            }
+          }
+          // A fading entity blends whatever its passes say, **untextured ones
+          // included**. FUN_00212058 builds every pass a second GIF tag with
+          // ABE set (param_3[10]), and VU1 0x01EC..0x01F0 swaps it in whenever
+          // the fade byte at 0x278.z is non-zero. Leaving the untextured passes
+          // out of this left hard solid specks at the party's feet in s03_e006
+          // while the rest of each model was nearly transparent.
+          //
+          // **It stays on register block 0.** The fade never touches the block
+          // index -- only a pass's own texFlags mode rewrites it -- and block 0
+          // is the one block with ZMSK clear, so a faded model still writes
+          // depth. Promoting to mode 1 here turned the depth mask off and let
+          // every triangle draw over every other in submission order: at the
+          // game over's 0x7C the colour is within 3% of opaque but the body
+          // came out see-through, the far arm showing through the torso.
+          // Confirmed on hardware by poking the lead's +0x134 down to 0x08
+          // mid-game-over: the body blends with the floor behind it -- so ABE
+          // really does come on -- and its own limbs stay correctly sorted.
+          if (g_entityFadeAlpha < 1.0f)
+          {
+            blend = true;
           }
           // FUN_002129B8:87-110 and FUN_00212058:153-167. An untextured pass is
           // only opaque when the primitive's +0x08 lacks bit 0x200. With it,
@@ -1675,8 +1708,9 @@ namespace orphen::harness
             {
               const std::uint32_t alphaByte = model.colours[at];
               const std::uint32_t word = alphaByte | (static_cast<std::uint32_t>(model.colours[at + 1]) << 11);
-              passAlpha = static_cast<float>(alphaByte == 0xFF ? 0x80u : alphaByte >> 1) / 128.0f *
-                          g_entityFadeAlpha;
+              passAlpha = std::min(
+                  static_cast<float>(alphaByte == 0xFF ? 0x80u : alphaByte >> 1) / 128.0f,
+                  g_entityFadeAlpha);
               if ((word & 0x7000u) != 0)
               {
                 mode = (word & 0x4000u) != 0 ? 1 : (word & 0x2000u) != 0 ? 2 : 3;
@@ -1685,6 +1719,7 @@ namespace orphen::harness
             }
           }
           setBlendState(mode, blend);
+          passTakesFogCeiling = mode != 0 || g_entityFadeAlpha < 1.0f;
 
           // **A pass picks its own sheet.** FUN_00212058:180-208 reads the
           // subdraw's texFlags bits 10..7 and writes packet byte 6 from it:
@@ -1895,6 +1930,8 @@ namespace orphen::harness
                         (1.0f - fogAmountAt(points[corner].x, points[corner].y,
                                             points[corner].z)) *
                         (255.0f / 256.0f);
+              // VU1 0x021C..0x0220: the same fade ceiling the main pass takes.
+              opacity = std::min(opacity, g_entityFadeAlpha);
               probe.maxOpacity = std::max(probe.maxOpacity, opacity);
               if (opacity > 0.0f)
               {
@@ -1942,8 +1979,9 @@ namespace orphen::harness
               0.0f};
           const auto pushGleam = [&](std::size_t corner) {
             gleamColour[3] = opacities[corner];
-            batchPush(points[corner], 0.0f, 0.0f, gleamColour,
-                      fogAmountAt(points[corner].x, points[corner].y, points[corner].z));
+            // Its GIF tag is PRIM 0x4D, with FGE clear: the distance is already
+            // in the opacity, and the colour is never fogged.
+            batchPush(points[corner], 0.0f, 0.0f, gleamColour, 0.0f);
           };
 
           pushGleam(0);
@@ -2158,7 +2196,8 @@ namespace orphen::harness
                             std::size_t triangleCornerIndex,
                             std::size_t slotIndex,
                             float alpha,
-                            bool modulateByFlatColour)
+                            bool modulateByFlatColour,
+                            bool takesFogCeiling)
     {
       const auto &record80 = map.DAT_003556ac_dRecords80[triangle.primitiveIndex];
       const std::uint8_t corner = triangle.cornerIndices[triangleCornerIndex] & 3;
@@ -2232,14 +2271,15 @@ namespace orphen::harness
       // full-scale ceiling.
       const float slotScale = modulateByFlatColour ? 2.0f : 1.0f;
       const float ceiling = modulateByFlatColour ? 1.0f : 255.0f / 256.0f;
+      const auto position = viewerVertex(map, triangle.vertexIndices[triangleCornerIndex]);
+      const float fogAmount = fogAmountAt(position.x, position.y, position.z);
       const float vertexColour[4] = {std::min(red * slotScale, ceiling),
                                      std::min(green * slotScale, ceiling),
-                                     std::min(blue * slotScale, ceiling), alpha};
+                                     std::min(blue * slotScale, ceiling),
+                                     takesFogCeiling ? fogCeilingAlpha(alpha, fogAmount) : alpha};
 
       const auto [u, v] = textureCoordinateForCorner(map, triangle, triangleCornerIndex, slotIndex);
-      const auto position = viewerVertex(map, triangle.vertexIndices[triangleCornerIndex]);
-      batchPush(position, u, v, vertexColour,
-                fogAmountAt(position.x, position.y, position.z));
+      batchPush(position, u, v, vertexColour, fogAmount);
     }
 
     // What the accumulated map vertices were built under. A run of primitives
@@ -2415,8 +2455,9 @@ namespace orphen::harness
         // 0x80 is the GS's fully-opaque, so the divisor is 128 and not 255.
         // Read whenever the slot names a mode, not only when the mode survives
         // the fold: `plVar8[4]` is written before the fold, and the folded case
-        // is 0x80 anyway, so the two agree.
-        alpha *= static_cast<float>(slot->alpha) / 128.0f;
+        // is 0x80 anyway, so the two agree. The occlusion fade is a ceiling on
+        // it, not a factor: the map shares VU1 0x01EF with the entities.
+        alpha = std::min(alpha, static_cast<float>(slot->alpha) / 128.0f);
       }
       // A map primitive held down by DAT_00355700 has to blend whatever its
       // material slot says, exactly the way a fading entity does two hundred
@@ -2430,6 +2471,8 @@ namespace orphen::harness
         blend = true;
         blendMode = 1;
       }
+
+      const bool takesFogCeiling = blendMode != 0 || forceBlend;
 
       // The fade alpha rides in the vertex colour, so it is not part of the
       // key -- only the things that are actual GL state are.
@@ -2504,9 +2547,9 @@ namespace orphen::harness
       for (std::size_t offset = 0; offset < record80.triangleCount; ++offset)
       {
         const auto &triangle = map.derivedTriangles[record80.firstTriangle + offset];
-        emitTexturedVertex(map, triangle, 0, slotIndex, alpha, modulate);
-        emitTexturedVertex(map, triangle, 1, slotIndex, alpha, modulate);
-        emitTexturedVertex(map, triangle, 2, slotIndex, alpha, modulate);
+        emitTexturedVertex(map, triangle, 0, slotIndex, alpha, modulate, takesFogCeiling);
+        emitTexturedVertex(map, triangle, 1, slotIndex, alpha, modulate, takesFogCeiling);
+        emitTexturedVertex(map, triangle, 2, slotIndex, alpha, modulate, takesFogCeiling);
       }
     }
 
