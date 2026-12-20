@@ -5528,6 +5528,16 @@ namespace orphen::port
       mapViewer_.setClimbGraph({});
     }
 
+    // FUN_0022A418:351-357, after the init script has had its chance to turn
+    // the lead and before the start script can install a camera.
+    {
+      const auto &lead = entityPool_.leadPlayer();
+      fieldCamera_.FUN_0022a418_reset_for_scene(
+          lead.facingRadians5c,
+          orphen::ported::psm2::Vec3{lead.positionX20, lead.positionZ24, lead.positionY28});
+      mapViewer_.setFollowCameraPose(fieldCamera_.pose());
+    }
+
     // FUN_0022A418:369, `(*DAT_0032536c)(3); FUN_0025b728();`. Mode 3 is the
     // hook a scene module builds its opening shot in, and it runs between the
     // two script entries -- after the init entry has filled the work array it
@@ -5681,10 +5691,7 @@ namespace orphen::port
       entityPool_.leadPlayer().facingRadians5c = departingFacing;
     }
     FUN_0022a418_stamp_lead_player_flags();
-    fieldCamera_.FUN_00216930_install_normal_field_defaults();
-    fieldCamera_.snapToTarget(leadPlayer_.viewState().position);
     mapViewer_.setLeadPlayerView(leadPlayer_.viewState());
-    mapViewer_.setFollowCameraPose(fieldCamera_.pose());
   }
 
   // Resolves an entity's model and builds its bone palette for this frame.
@@ -11398,9 +11405,9 @@ namespace orphen::port
     DAT_00355054_letterbox_.reset();
     mapViewer_.setLetterboxBarHeight(0);
     dialogueStream_.setMovieMode(0);
-    fieldCamera_.FUN_00217e18_release_manual_camera(false);
     fieldCamera_.FUN_00216930_install_normal_field_defaults();
-    fieldCamera_.snapToTarget(leadPlayer_.viewState().position);
+    fieldCamera_.FUN_0022a418_reset_for_scene(entityPool_.leadPlayer().facingRadians5c,
+                                              leadPlayer_.viewState().position);
     mapViewer_.setLeadPlayerView(leadPlayer_.viewState());
     mapViewer_.setFollowCameraPose(fieldCamera_.pose());
   }

@@ -68,9 +68,30 @@ Hardware, `s03_e006` chest at (5.0, 5.5): the turn after 13, 14, 24 and 84
 follow frames is 0.0794, 0.0916, 0.2618 and 0.589 rad. The port gives the same to
 its printed 0.001 from four different starting angles.
 
-Still different: a snap request (`cGpffffb6e3` = 1) only zeroes the follow
-speeds and sets the two heights in `FUN_00216AA0`. The port's `snapToTarget`
-also moves the eye to the full follow distance behind the target.
+## A snap request does not move the camera
+
+`cGpffffb6e3` = 1 is raised by a scene load, a follow-distance change and
+`FUN_00217E18(1)`, the restoring release the climb and the boss cameras use. In
+`FUN_00216AA0` it zeroes the two follow speeds and puts the eye-height goal and
+the look-at height on target. The eye then eases in from wherever it is. The
+port used to teleport it to the full follow distance behind the lead. (The
+original also handles a request of 2, which would move it; nothing writes 2.)
+
+Hardware, `s03_e006`: with the eye written to two positions and the flag raised,
+ten samples over 80 frames match `OriginalFieldCamera` to 0.00001.
+
+A scene load (`FUN_0022A418:291,351-357`) also:
+
+- stands the eye 3.0 behind the lead **along their facing** (`FUN_00216A18`),
+  after the init entry and before the start entry. The port used the yaw left
+  over from the previous scene.
+- clears the submode, the mode, free-look, the ground-clamp switch and the
+  cutscene gate. The last two are what a game over raises. The port never
+  cleared them, so after a game over and New Game L1/R1 did nothing.
+
+The camera reaches gameplay through the rain: which drops are near it decides the
+splashes, those draw from the shared RNG, and `s14_e002`'s boss reads the same
+stream. A camera change there moves the whole fight.
 
 ## Camera zones: the scripts do not move the camera — scene modules do
 

@@ -224,6 +224,7 @@ namespace orphen::ported::camera
     DAT_0058c0a8_eye_.y = target.y - fGpffffad28_distance_ * std::sin(facing);
     cGpffffb6e3_snapRequest_ = 1;
     DAT_0058c0a8_eye_.z = target.z + fGpffffbafc_verticalFollow_;
+    pose_.eye = DAT_0058c0a8_eye_; // the same global in the original
   }
 
   void OriginalFieldCamera::FUN_00217d70_set_manual_camera(const orphen::ported::psm2::Vec3 &eye,
@@ -369,6 +370,9 @@ namespace orphen::ported::camera
     fGpffffb6d4_yaw_ = DAT_0055f8e4_savedYaw_;
     fGpffffb6d8_pitch_ = DAT_0055f8e8_savedPitch_;
     cGpffffb6e3_snapRequest_ = 1;
+    pose_.eye = DAT_0058c0a8_eye_;
+    pose_.yawRadians = fGpffffb6d4_yaw_;
+    pose_.pitchRadians = fGpffffb6d8_pitch_;
   }
 
   OriginalFieldCamera::Snapshot OriginalFieldCamera::FUN_00233b28_snapshot() const
@@ -390,22 +394,17 @@ namespace orphen::ported::camera
     fGpffffb6e8_zoomLog2_ = snapshot.uGpffffb6e8_zoomLog2;
   }
 
-  void OriginalFieldCamera::snapToTarget(const orphen::ported::psm2::Vec3 &target)
+  void OriginalFieldCamera::FUN_0022a418_reset_for_scene(float facing,
+                                                         const orphen::ported::psm2::Vec3 &target)
   {
-    DAT_0055f8c8_targetWork_ = {target.x, target.y, target.z + fGpffffbafc_verticalFollow_};
-    DAT_0058be90_lookAt_ = {target.x, target.y, target.z + iGpffff8230_targetHeight};
-
-    DAT_0058c0a8_eye_.x = target.x - fGpffffbaf8_horizontalFollow_ * std::cos(fGpffffb6d4_yaw_);
-    DAT_0058c0a8_eye_.y = target.y - fGpffffbaf8_horizontalFollow_ * std::sin(fGpffffb6d4_yaw_);
-    DAT_0058c0a8_eye_.z = target.z + fGpffffbafc_verticalFollow_;
-
-    fGpffffacfc_horizontalSpeed_ = 0.0f;
-    fGpffffad00_verticalSpeed_ = 0.0f;
-    fGpffffad04_yawSpeed_ = 0.0f;
-    uGpffffad0c_idleTimer_ = 0;
-    cGpffffb6e3_snapRequest_ = 0;
-
-    publishOrientation();
+    FUN_00217e18_release_manual_camera(false);
+    FUN_00216a18_place_behind(facing, target);
+    cGpffffb6e1_subMode_ = 0;
+    cGpffffb6e2_cutsceneGate_ = 0;
+    bGpffffb6e0_mode_ = FieldCameraMode::None;
+    gameOverModeRequested_ = false;
+    cGpffffb6e4_freeLook_ = 0;
+    cGpffffb6e6_disableGroundClamp_ = 0;
   }
 
   void OriginalFieldCamera::FUN_00216aa0_update(std::uint32_t frameTicks,
@@ -516,15 +515,22 @@ namespace orphen::ported::camera
       }
     }
 
-    // A snap was requested (scene load, distance change): place the camera and
-    // skip every smoothing path this frame.
+    // FUN_00216aa0:120-165. A snap request (scene load, distance change, a
+    // restoring release) drops the follow speeds and puts the two heights on
+    // their goals. It does not move the eye: the follow below eases that from
+    // wherever it is. The original also tests for a request of 2, which would
+    // move it, but nothing ever writes 2.
     if (cGpffffb6e3_snapRequest_ != 0)
     {
-      snapToTarget(target);
-      return;
+      fGpffffacfc_horizontalSpeed_ = 0.0f;
+      fGpffffad00_verticalSpeed_ = 0.0f;
+      DAT_0055f8c8_targetWork_.z = target.z + fGpffffbafc_verticalFollow_;
+      DAT_0058be90_lookAt_.z = target.z + iGpffff8230_targetHeight;
     }
-
-    followTargetHeight(frameTicks, target);
+    else
+    {
+      followTargetHeight(frameTicks, target);
+    }
 
     DAT_0055f8c8_targetWork_.x = target.x;
     DAT_0055f8c8_targetWork_.y = target.y;

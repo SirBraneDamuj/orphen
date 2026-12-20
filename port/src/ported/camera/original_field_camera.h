@@ -72,10 +72,11 @@ namespace orphen::ported::camera
     // FUN_00216968: recompute the derived follow geometry and request a snap.
     void FUN_00216968_set_follow_distance(float distance);
 
-    // Place the camera behind a target immediately, skipping all smoothing.
-    // Used on scene load and on reset, where the original relies on the
-    // cGpffffb6e3 snap flag having been set by FUN_00216968.
-    void snapToTarget(const orphen::ported::psm2::Vec3 &target);
+    // FUN_0022a418:291 and :351-357, the camera's part of a scene load: drop any
+    // manual camera, stand the eye behind the lead along their facing, and clear
+    // the sub-mode, the mode and the gates. The gates matter after a game over,
+    // which takes the shoulder buttons and the ground clamp away.
+    void FUN_0022a418_reset_for_scene(float facing, const orphen::ported::psm2::Vec3 &target);
 
     // One nominal frame of FUN_00216aa0. frameTicks is DAT_003555bc.
     void FUN_00216aa0_update(std::uint32_t frameTicks,
