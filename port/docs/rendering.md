@@ -971,3 +971,57 @@ is never fogged.
 
 Not ported: the flags that clear FGE on one primitive, PSC3 `+0x08` bit 0x400
 (`FUN_00212058:150`) and map flag 0x8000 (`FUN_00211230:132`).
+
+## The depth blur
+
+`FUN_002000C0` makes up to six `FUN_002020A8` calls a frame, `DAT_00355657` of
+them ("bokasi" level, opcode 0x13B, reset to 6 by every scene load), in every
+game mode but the area map. Each blends the buffer being drawn over itself:
+
+| depth | alpha | x, y offset (1/16 px) | GS z in `s03_e006` |
+|---|---|---|---|
+| 19 | 0x40 | +4, +1 | 884 |
+| 16 | 0x40 | -4, -1 | 1078 |
+| 13 | 0x40 | +12, +1 | 1362 |
+| 10 | 0x40 | -12, -1 | 1817 |
+| 7 | 0x32 | +20, +1 | 2662 |
+| 4 | 0x28 | -20, -1 | 4773 |
+
+A pass goes into the world's own depth bucket and is depth tested at that z, so
+it covers what is farther and is drawn over by what is nearer. The port runs
+them from inside `drawMap`'s bucket walk (`ported/render/original_depth_blur.h`,
+`MapViewer::drawDepthBlurPass`), and draws the sprites behind each pass before
+it. `--no-depth-blur` leaves them out.
+
+**The rounding is part of the effect.** The GS floors both filter blends and the
+alpha blend, so each pass also pulls a pixel toward its darkest neighbour. In
+`s03_e006` that is 1.5 levels over the far walls, which stand only a few levels
+clear of the fog. No fixed-function blend floors, so this is the port's one
+shader. It reads its four texels a whole 640x224 pixel apart whatever the window
+size; a filter at the window's resolution would only shift the picture.
+
+Checked by redrawing the far part of a GS dump of `s03_e006` with integer
+arithmetic: with the floors the result is within 0.4 levels of the real frame in
+four wall regions, and with rounding it is 1 to 1.5 too bright. Not modelled: the
+GS reading the buffer while it writes it (the emulator copies it first), and the
+same rounding in ordinary drawing, which leaves the port's fogged walls about
+2 levels brighter than the dump.
+
+## Texture alpha is halved on upload
+
+`FUN_002103D0` writes a palette's alpha to the GS as `0x80` for `0xFF` and
+`alpha >> 1` for anything else. The file's alpha is therefore 0..0xFF, with
+`0xFF` opaque. The port used to read it as 0..0x80 and double it, which drew every
+partly transparent texel at about twice its opacity (smoke, fog sheets, glows,
+the ice shine) while leaving 0 and 0xFF right. The GS dump's palettes match the
+shift on every page compared.
+
+`FUN_00238C90`'s glyph widths test the *file's* byte, `> 100`, before the shift.
+
+## Every layer's depth test accepts equal
+
+All 14,269 depth-tested draws in that dump use `TEST_1 = 0x5000D`, ZTST GEQUAL.
+The port tested mode 0 with `GL_LESS`. A full-alpha layer folds to mode 0 and
+lies exactly on the pass before it, so every such second or third layer was
+rejected, on the map and on PSC3 models. `s03_e006`'s far walls showed it: a
+white mist page covers the top of each wall and most of its shine.

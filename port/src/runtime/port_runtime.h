@@ -192,6 +192,8 @@ namespace orphen::port
     // the source, so two captures of the same frame isolate exactly what
     // the smear contributes.
     bool suppressScreenSmear = false;
+    // --no-depth-blur: skip FUN_002020A8's passes, for the same comparison.
+    bool suppressDepthBlur = false;
     // --map-base-slot: draw only material slot 0, the way the port did before
     // FUN_00211230's slot loop was ported. Diagnostic only.
     bool mapBaseSlotOnly = false;
@@ -531,8 +533,8 @@ namespace orphen::port
     bool DAT_003555d3_groupEScene_ = false;
     // DAT_00355657, the depth-blur level ("bokasi"). FUN_0022a418:284 resets it
     // to 6 between the two script entries and opcode 0x13B writes it.
-    // FUN_002000c0 draws that many FUN_002020a8 passes a frame; the port draws
-    // none of them yet, so nothing reads this.
+    // FUN_002000c0 draws that many FUN_002020a8 passes a frame: see
+    // original_depth_blur.h.
     std::uint8_t DAT_00355657_blurLevel_ = 6;
     // MCB0 section 14. FUN_0022a418:102 passes it as a literal.
     static constexpr std::uint16_t kGroupEScene = 14;

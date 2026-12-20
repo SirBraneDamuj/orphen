@@ -111,6 +111,7 @@ namespace
                  "                  print its geometry counts.\n"
                  "  --no-screen-smear  skip FUN_00201a38's feedback quad, so the same\n"
                  "                  frame can be captured with and without the smear.\n"
+                 "  --no-depth-blur skip FUN_002020A8's depth-of-field passes.\n"
                  "  --frame-stats   print where each frame's time goes, once per\n"
                  "                  second. Windowed runs only.\n"
                  "  --render-bench <N>\n"
@@ -429,6 +430,11 @@ namespace
       if (argument == "--no-screen-smear")
       {
         config.suppressScreenSmear = true;
+        continue;
+      }
+      if (argument == "--no-depth-blur")
+      {
+        config.suppressDepthBlur = true;
         continue;
       }
       if (argument == "--map-base-slot")

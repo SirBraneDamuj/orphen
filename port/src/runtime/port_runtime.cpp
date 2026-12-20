@@ -392,6 +392,7 @@ namespace orphen::port
     battleLogo_ = config.battleLogo;
     mapViewer_.setMapBlendDisabled(config.suppressMapBlend);
     mapViewer_.setScreenSmearDisabled(config.suppressScreenSmear);
+    mapViewer_.setDepthBlurDisabled(config.suppressDepthBlur);
     mapViewer_.setMapBaseSlotOnly(config.mapBaseSlotOnly);
     mapViewer_.setEntityBoundTextureOnly(config.entityBoundTextureOnly);
     if (printGleamReport_)
@@ -11107,6 +11108,12 @@ namespace orphen::port
       mapViewer_.setLensFlare({});
       mapViewer_.setLensFlareSampleRect(std::nullopt);
     }
+
+    // FUN_002000c0's FUN_002020A8 calls, behind the same mode test.
+    mapViewer_.setDepthBlurLevel(
+        DAT_00354d2c_gameMode_ != static_cast<std::uint32_t>(orphen::ported::scene::kAreaMapMode)
+            ? static_cast<int>(static_cast<std::int8_t>(DAT_00355657_blurLevel_))
+            : 0);
 
     // FUN_002000c0:224-226, in the same not-the-area-map block as the smear.
     // The scroll advances here, once per step, for the reason the smear's

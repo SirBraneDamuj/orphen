@@ -8,7 +8,8 @@
 //
 // Only what the renderer actually needs is resolved here. The port is
 // deliberately fixed-function GL 1.1 otherwise; this is not the start of a
-// general extension layer.
+// general extension layer. The one shader is the depth blur's, which needs the
+// GS's round-down arithmetic and no fixed-function blend has it.
 
 namespace orphen::port::gl
 {
@@ -56,5 +57,14 @@ namespace orphen::port::gl
   // back rather than crashes.
   bool hasFogCoordPointer();
   void fogCoordPointer(int stride, const void *pointer);
+
+  // GL 2.0. Compiles and links a program, or returns 0 after printing why. Needs
+  // a current context.
+  unsigned int buildProgram(const char *vertexSource, const char *fragmentSource);
+  // Only with a program buildProgram returned, or 0 for fixed function.
+  void useProgram(unsigned int program);
+  // On the program in use. A name it does not have is ignored.
+  void setUniform(unsigned int program, const char *name, float value);
+  void setUniform(unsigned int program, const char *name, float x, float y);
 
 } // namespace orphen::port::gl

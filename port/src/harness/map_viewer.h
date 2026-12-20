@@ -15,6 +15,7 @@
 #include "ported/render/original_hud_quads.h"
 #include "ported/render/original_lens_flare.h"
 #include "ported/render/original_sprite_pass.h"
+#include "ported/render/original_depth_blur.h"
 #include "ported/render/original_frame_feedback.h"
 #include "ported/render/original_map_visibility.h"
 #include "ported/render/original_view_projection.h"
@@ -183,6 +184,11 @@ namespace orphen::harness
     // before FUN_00211230's ABE block was ported. Diagnostic only.
     void setMapBlendDisabled(bool disabled) { mapBlendDisabled_ = disabled; }
     void setScreenSmearDisabled(bool disabled) { screenSmearDisabled_ = disabled; }
+    // --no-depth-blur. Leaves out FUN_002020A8's passes.
+    void setDepthBlurDisabled(bool disabled) { depthBlurDisabled_ = disabled; }
+    // DAT_00355657, how many of FUN_002000C0's six FUN_002020A8 passes to draw;
+    // 0 in game mode 0xC, which skips the block.
+    void setDepthBlurLevel(int level) { depthBlurLevel_ = level; }
     // --map-base-slot. Draws only material slot 0, the way the port did before
     // FUN_00211230's slot loop was ported. Diagnostic only.
     void setMapBaseSlotOnly(bool baseOnly) { mapBaseSlotOnly_ = baseOnly; }
@@ -415,8 +421,11 @@ namespace orphen::harness
     //
     // `modelView` is for a camera other than the one the quads were built for
     // -- the fly camera -- and takes the game camera's view space to its own.
-    // Null is identity.
-    void drawSpriteQuads(const float *modelView = nullptr) const;
+    // Null is identity. Only quads whose bucket is in [firstBucket, lastBucket]
+    // are drawn: a depth-blur pass has to cover the sprites behind it.
+    void drawSpriteQuads(const float *modelView,
+                         int firstBucket,
+                         int lastBucket) const;
 
   private:
     std::optional<orphen::ported::psm2::Psm2RuntimeState> map_;
@@ -583,6 +592,12 @@ namespace orphen::harness
     // Power-of-two and larger than the window, with the used fraction tracked
     // separately, because a fixed-function context is not promised
     // GL_ARB_texture_non_power_of_two.
+    // The picture so far, copied out for each depth-blur pass.
+    mutable unsigned int depthBlurTexture_ = 0;
+    mutable int depthBlurTextureWidth_ = 0;
+    mutable int depthBlurTextureHeight_ = 0;
+    // Empty until the first pass builds it; 0 if that failed.
+    mutable std::optional<unsigned int> depthBlurProgram_;
     mutable unsigned int frameFeedbackTexture_ = 0;
     mutable int frameFeedbackTextureWidth_ = 0;
     mutable int frameFeedbackTextureHeight_ = 0;
@@ -603,6 +618,8 @@ namespace orphen::harness
     bool wireframe_ = false;
     bool mapBlendDisabled_ = false;
     bool screenSmearDisabled_ = false;
+    bool depthBlurDisabled_ = false;
+    int depthBlurLevel_ = 0;
     bool mapBaseSlotOnly_ = false;
     bool entityBoundTextureOnly_ = false;
 
@@ -620,6 +637,10 @@ namespace orphen::harness
       int height = 0;
     };
     static ViewportRect gameViewportRect(int framebufferWidth, int framebufferHeight);
+    static void copyGameView(const ViewportRect &gameView,
+                             unsigned int &texture,
+                             int &textureWidth,
+                             int &textureHeight);
     void captureFrameFeedbackSource(const ViewportRect &gameView) const;
     // HudQuads clipped to the game's picture, from anywhere in the frame: sets
     // the full-window viewport drawHudQuads expects and puts back the viewport,
@@ -634,6 +655,9 @@ namespace orphen::harness
                                std::uint32_t packedRgb,
                                std::uint8_t alpha) const;
     void drawFrameFeedbackQuad(const ViewportRect &gameView) const;
+    // FUN_002020A8, from inside the world pass with its matrices current.
+    void drawDepthBlurPass(const orphen::ported::render::DepthBlurPass &pass,
+                           const ViewportRect &gameView) const;
 
     // Where the original's 640x448 virtual screen lands in the window.
     //

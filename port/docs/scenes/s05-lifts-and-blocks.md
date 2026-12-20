@@ -97,8 +97,8 @@ it once a frame to draw that many `FUN_002020A8` passes. Each pass takes a
 depth threshold between 4.0 and 19.0 and redraws the frame offset by a few
 pixels, depth-tested, so distant geometry blurs: a depth of field.
 `FUN_0022A418:284` resets the level to 6 between the init entry and the start
-entry, so every scene in the game runs with all six passes. **The port draws
-none of them.** It stores the level and nothing reads it yet.
+entry, so every other scene runs with all six passes. See "The depth blur" in
+`rendering.md`.
 
 ## `s05_e011`'s spinning hazards, and why nothing could hit the lead
 

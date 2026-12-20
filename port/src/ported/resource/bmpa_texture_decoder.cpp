@@ -19,6 +19,20 @@ namespace orphen::ported::resource
 
   } // namespace
 
+  namespace
+  {
+    // FUN_002103D0's palette upload: 0xFF becomes 0x80 and everything else
+    // `alpha >> 1`. So the file's alpha is 0..0xFF, and the GS's 0x80 is opaque.
+    // This is that GS value on GL's scale, 255 being the GS's 0x80.
+    //
+    // It is not the file's byte: 1 becomes 0, which the alpha test discards.
+    std::uint8_t glAlphaFor(std::uint8_t fileAlpha)
+    {
+      const int gsAlpha = fileAlpha == 0xFF ? 0x80 : fileAlpha >> 1;
+      return static_cast<std::uint8_t>((gsAlpha * 255 + 64) / 128);
+    }
+  } // namespace
+
   BmpaTexture decodeBmpaTexture(std::span<const std::uint8_t> bmpaBytes)
   {
     if (bmpaBytes.size() < kTotalBytes)
@@ -46,16 +60,7 @@ namespace orphen::ported::resource
         const std::size_t pixelOffset = (y * BmpaTexture::kWidth + x) * 4;
         texture.indices[y * BmpaTexture::kWidth + x] = paletteIndex;
 
-        // PS2 palette alpha runs 0..0x80, where 0x80 is fully opaque -- not
-        // 0..0xFF. Copying it verbatim into an 8-bit GL alpha drew every opaque
-        // texel at 128/255, so everything textured was half transparent.
-        //
-        // tools/resource_extract's PNGs confirm the scale: their alpha values
-        // are 0, 180, 192, 254 and 255, which is exactly min(255, raw * 2) of
-        // 0, 90, 96, 127 and 128.
-        const std::uint8_t rawAlpha = bmpaBytes[paletteOffset + 3];
-        const std::uint8_t alpha =
-            rawAlpha >= 0x80 ? 0xFF : static_cast<std::uint8_t>(rawAlpha * 2);
+        const std::uint8_t alpha = glAlphaFor(bmpaBytes[paletteOffset + 3]);
 
         texture.rgbaPixels[pixelOffset] = bmpaBytes[paletteOffset + 2];
         texture.rgbaPixels[pixelOffset + 1] = bmpaBytes[paletteOffset + 1];
@@ -82,13 +87,10 @@ namespace orphen::ported::resource
     for (std::size_t at = 0; at < indices.size(); ++at)
     {
       const std::size_t entry = (bankBase + (indices[at] & 0x0Fu)) * 4;
-      // Same 0..0x80 alpha the 8-bit path expands; see the note above.
-      const std::uint8_t rawAlpha = palette[entry + 3];
       pixels[at * 4] = palette[entry + 2];
       pixels[at * 4 + 1] = palette[entry + 1];
       pixels[at * 4 + 2] = palette[entry];
-      pixels[at * 4 + 3] =
-          rawAlpha >= 0x80 ? 0xFF : static_cast<std::uint8_t>(rawAlpha * 2);
+      pixels[at * 4 + 3] = glAlphaFor(palette[entry + 3]);
     }
     return pixels;
   }

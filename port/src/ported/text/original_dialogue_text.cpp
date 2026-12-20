@@ -12,17 +12,17 @@ namespace orphen::ported::text
     int screenY(int entryY) { return kScreenHalfHeight - entryY; }
 
     // FUN_00238c90:56. A texel counts as ink when its palette alpha clears 100
-    // on the 0..0x80 scale, which the decoder has already doubled into 0..0xFF.
-    // The original also requires the palette index to be below 0x10; on both
-    // font sheets every entry above that is transparent anyway, so the alpha
-    // test alone reproduces the shipped table exactly.
-    constexpr std::uint8_t kInkAlpha = 200;
+    // and its palette index is below 0x10. This is the file's own alpha byte,
+    // 0..0xFF, before FUN_002103D0 halves it for the GS.
+    constexpr std::uint8_t kInkAlpha = 100;
+    constexpr std::uint8_t kInkIndexLimit = 0x10;
   } // namespace
 
   void DialogueFont::FUN_00238c90_measure(int bank,
                                           const orphen::ported::resource::BmpaTexture &sheet)
   {
-    if (sheet.rgbaPixels.size() < static_cast<std::size_t>(sheet.width) * sheet.height * 4)
+    if (sheet.indices.size() < static_cast<std::size_t>(sheet.width) * sheet.height ||
+        sheet.palette.size() < static_cast<std::size_t>(kInkIndexLimit) * 4)
     {
       return;
     }
@@ -50,9 +50,9 @@ namespace orphen::ported::text
             {
               continue;
             }
-            const std::size_t at =
-                (static_cast<std::size_t>(texelY) * sheet.width + texelX) * 4 + 3;
-            if (sheet.rgbaPixels[at] > kInkAlpha)
+            const std::uint8_t index =
+                sheet.indices[static_cast<std::size_t>(texelY) * sheet.width + texelX];
+            if (index < kInkIndexLimit && sheet.palette[index * 4u + 3u] > kInkAlpha)
             {
               rightmost = x;
               break;

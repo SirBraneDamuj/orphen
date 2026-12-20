@@ -1355,9 +1355,11 @@ namespace orphen::harness
         case 0:
         default:
           // Block 0 is ALPHA 0x44 as well, and the only block with ZMSK clear.
+          // Its ZTST is GEQUAL like every other block's, and it has to be: a
+          // full-alpha layer folds to this mode and lies on the pass before it.
           glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
           glDepthMask(GL_TRUE);
-          glDepthFunc(GL_LESS);
+          glDepthFunc(GL_LEQUAL);
           break;
         }
       };
@@ -1999,7 +2001,7 @@ namespace orphen::harness
         // GL_DEPTH_BUFFER_BIT in the push covers the mask and the func, but the
         // explicit restore keeps the pass readable next to its setup.
         glDepthMask(GL_TRUE);
-        glDepthFunc(GL_LESS);
+        glDepthFunc(GL_LEQUAL);
         glPopAttrib();
 
         if (g_gleamProbes != nullptr)
@@ -2370,9 +2372,11 @@ namespace orphen::harness
       case 0:
       default:
         // Block 0 is ALPHA 0x44 as well, and the only block with ZMSK clear.
+        // ZTST is GEQUAL here too. s03_e006's far walls have a full-alpha mist
+        // layer over the shine, at the depth their own base pass wrote.
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glDepthMask(GL_TRUE);
-        glDepthFunc(GL_LESS);
+        glDepthFunc(GL_LEQUAL);
         break;
       }
     }
@@ -2738,10 +2742,13 @@ namespace orphen::harness
                  bool cullingEnabled,
                  const orphen::port::SceneObjectViewList &objects,
                  const std::vector<orphen::ported::render::EntityDrawItem> &entityDrawList,
-                 const std::vector<unsigned int> &slotTextures)
+                 const std::vector<unsigned int> &slotTextures,
+                 const std::vector<orphen::ported::render::DepthBlurPass> &depthBlurPasses,
+                 const std::function<void(const orphen::ported::render::DepthBlurPass &)> &drawDepthBlur)
     {
       MapBatchState batchState;
       std::size_t entityCursor = 0;
+      std::size_t blurCursor = 0;
       const auto drawEntitiesUpTo = [&](int bucket) {
         if (entityCursor < entityDrawList.size() &&
             entityDrawList[entityCursor].depthBucket <= bucket)
@@ -2761,15 +2768,29 @@ namespace orphen::harness
         }
       };
 
+      // A blur pass goes ahead of everything in its own bucket, and after every
+      // farther one.
+      const auto advanceTo = [&](int bucket) {
+        while (blurCursor < depthBlurPasses.size() &&
+               depthBlurPasses[blurCursor].depthBucket <= bucket)
+        {
+          drawEntitiesUpTo(depthBlurPasses[blurCursor].depthBucket - 1);
+          flushMapBatch(batchState);
+          drawDepthBlur(depthBlurPasses[blurCursor]);
+          ++blurCursor;
+        }
+        drawEntitiesUpTo(bucket);
+      };
+
       for (const auto &item : drawList)
       {
-        drawEntitiesUpTo(item.depthBucket);
+        advanceTo(item.depthBucket);
         drawPrimitive(map, textureIds, item.primitiveIndex, alphaForFade(item.fade),
                       item.globalFadeCapped, cullingEnabled, batchState);
       }
       // Anything nearer than the last map primitive. The overlay bucket is
       // left for render(), which puts it among the 2D entries.
-      drawEntitiesUpTo(orphen::ported::render::entityDraw::kMaximumBucket);
+      advanceTo(orphen::ported::render::entityDraw::kMaximumBucket);
       flushMapBatch(batchState);
 
       glDisable(GL_TEXTURE_2D);
@@ -4070,6 +4091,60 @@ namespace orphen::harness
     return {(framebufferWidth - width) / 2, (framebufferHeight - height) / 2, width, height};
   }
 
+  // Copies the game's picture out of the back buffer into the bottom-left corner
+  // of `texture`, making it or growing it to the next power of two as needed.
+  void MapViewer::copyGameView(const ViewportRect &gameView,
+                               unsigned int &texture,
+                               int &textureWidth,
+                               int &textureHeight)
+  {
+    const auto nextPowerOfTwo = [](int value) {
+      int result = 1;
+      while (result < value)
+      {
+        result <<= 1;
+      }
+      return result;
+    };
+    const int wantWidth = nextPowerOfTwo(gameView.width);
+    const int wantHeight = nextPowerOfTwo(gameView.height);
+
+    if (texture == 0)
+    {
+      GLuint created = 0;
+      glGenTextures(1, &created);
+      texture = created;
+      textureWidth = 0;
+      textureHeight = 0;
+    }
+
+    glBindTexture(GL_TEXTURE_2D, texture);
+    if (wantWidth != textureWidth || wantHeight != textureHeight)
+    {
+      // RGBA, not RGB. The back buffer is RGBA8, and a three-channel target
+      // makes glCopyTexSubImage2D convert every pixel on the way in. Measured
+      // on s01_e024 at 1280x960, --render-bench 8: 4.0 ms a render with no
+      // capture at all, 4.4 ms with this, 5.15 ms with GL_RGB.
+      glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, wantWidth, wantHeight, 0, GL_RGBA,
+                   GL_UNSIGNED_BYTE, nullptr);
+      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+      // The smear's transformed quad can reach past the source rectangle. TEX0's CLAMP
+      // is cleared to REPEAT by FUN_00201a38, but the original's texture *is*
+      // the framebuffer and its wrap lands on the neighbouring page rather than
+      // on the opposite edge of the picture; clamping is the closer of the two
+      // wrong answers, and it is what a zoom-in never reaches anyway.
+      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+      textureWidth = wantWidth;
+      textureHeight = wantHeight;
+    }
+
+    glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, gameView.x, gameView.y, gameView.width,
+                        gameView.height);
+    glBindTexture(GL_TEXTURE_2D, 0);
+  }
+
   // The source half of FUN_00201a38: keep a copy of the frame the player is
   // looking at, so the next one can blend it back in.
   //
@@ -4088,53 +4163,9 @@ namespace orphen::harness
       return;
     }
 
-    const auto nextPowerOfTwo = [](int value) {
-      int result = 1;
-      while (result < value)
-      {
-        result <<= 1;
-      }
-      return result;
-    };
-    const int wantWidth = nextPowerOfTwo(gameView.width);
-    const int wantHeight = nextPowerOfTwo(gameView.height);
-
-    if (frameFeedbackTexture_ == 0)
-    {
-      GLuint texture = 0;
-      glGenTextures(1, &texture);
-      frameFeedbackTexture_ = texture;
-      frameFeedbackTextureWidth_ = 0;
-      frameFeedbackTextureHeight_ = 0;
-    }
-
-    glBindTexture(GL_TEXTURE_2D, frameFeedbackTexture_);
-    if (wantWidth != frameFeedbackTextureWidth_ || wantHeight != frameFeedbackTextureHeight_)
-    {
-      // RGBA, not RGB. The back buffer is RGBA8, and a three-channel target
-      // makes glCopyTexSubImage2D convert every pixel on the way in. Measured
-      // on s01_e024 at 1280x960, --render-bench 8: 4.0 ms a render with no
-      // capture at all, 4.4 ms with this, 5.15 ms with GL_RGB.
-      glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, wantWidth, wantHeight, 0, GL_RGBA,
-                   GL_UNSIGNED_BYTE, nullptr);
-      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-      // The transformed quad can reach past the source rectangle. TEX0's CLAMP
-      // is cleared to REPEAT by FUN_00201a38, but the original's texture *is*
-      // the framebuffer and its wrap lands on the neighbouring page rather than
-      // on the opposite edge of the picture; clamping is the closer of the two
-      // wrong answers, and it is what a zoom-in never reaches anyway.
-      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-      frameFeedbackTextureWidth_ = wantWidth;
-      frameFeedbackTextureHeight_ = wantHeight;
-    }
-
-    glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, gameView.x, gameView.y, gameView.width,
-                        gameView.height);
+    copyGameView(gameView, frameFeedbackTexture_, frameFeedbackTextureWidth_, frameFeedbackTextureHeight_);
     frameFeedbackCapturedWidth_ = gameView.width;
     frameFeedbackCapturedHeight_ = gameView.height;
-    glBindTexture(GL_TEXTURE_2D, 0);
   }
 
   // The draw half. One alpha-blended textured quad over the game's picture,
@@ -4237,6 +4268,122 @@ namespace orphen::harness
     glMatrixMode(GL_PROJECTION);
     glPopMatrix();
     glMatrixMode(GL_MODELVIEW);
+  }
+
+  namespace
+  {
+    constexpr const char *kDepthBlurVertexShader = R"(#version 120
+void main()
+{
+  gl_Position = gl_ModelViewProjectionMatrix * gl_Vertex;
+  gl_TexCoord[0] = gl_MultiTexCoord0;
+}
+)";
+
+    // The GS's own arithmetic, in 0..255 levels: TEX1's bilinear filter across
+    // and then down, and ALPHA 0x44 against the pixel already there. Each step
+    // is a shift, so each one is floored.
+    constexpr const char *kDepthBlurFragmentShader = R"(#version 120
+uniform sampler2D picture;
+uniform vec2 firstTexel;
+uniform vec2 texelStep;
+uniform vec2 weight;
+uniform float alpha;
+vec3 level(vec2 offset)
+{
+  return floor(texture2D(picture, gl_TexCoord[0].xy + offset).rgb * 255.0 + 0.5);
+}
+vec3 filterStep(vec3 from, vec3 to, float sixteenths)
+{
+  return from + floor((to - from) * sixteenths / 16.0);
+}
+void main()
+{
+  vec2 across = vec2(texelStep.x, 0.0);
+  vec2 down = vec2(0.0, texelStep.y);
+  vec3 upper = filterStep(level(firstTexel), level(firstTexel + across), weight.x);
+  vec3 lower = filterStep(level(firstTexel + down), level(firstTexel + across + down), weight.x);
+  vec3 source = filterStep(upper, lower, weight.y);
+  vec3 here = level(vec2(0.0));
+  gl_FragColor = vec4((here + floor((source - here) * alpha / 128.0)) / 255.0, 1.0);
+}
+)";
+  } // namespace
+
+  // One of FUN_002020A8's passes. The original names the buffer it is drawing
+  // into as the texture; here the picture so far is copied out first.
+  void MapViewer::drawDepthBlurPass(const orphen::ported::render::DepthBlurPass &pass,
+                                    const ViewportRect &gameView) const
+  {
+    using orphen::ported::render::kFeedbackScreenHeight;
+    using orphen::ported::render::kFeedbackScreenWidth;
+    namespace gl = orphen::port::gl;
+    if (gameView.width <= 0 || gameView.height <= 0)
+    {
+      return;
+    }
+    if (!depthBlurProgram_.has_value())
+    {
+      depthBlurProgram_ = gl::buildProgram(kDepthBlurVertexShader, kDepthBlurFragmentShader);
+    }
+    const unsigned int program = *depthBlurProgram_;
+    if (program == 0)
+    {
+      return;
+    }
+
+    glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_TEXTURE_BIT);
+    copyGameView(gameView, depthBlurTexture_, depthBlurTextureWidth_, depthBlurTextureHeight_);
+
+    glMatrixMode(GL_PROJECTION);
+    glPushMatrix();
+    glLoadIdentity();
+    glOrtho(0.0, kFeedbackScreenWidth, kFeedbackScreenHeight, 0.0, -1.0, 1.0);
+    glMatrixMode(GL_MODELVIEW);
+    glPushMatrix();
+    glLoadIdentity();
+
+    glDisable(GL_CULL_FACE);
+    glDisable(GL_ALPHA_TEST);
+    // The shader does the blend.
+    glDisable(GL_BLEND);
+    // ZTST GEQUAL on a z that grows toward the camera, and ZMSK.
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LEQUAL);
+    glDepthMask(GL_FALSE);
+    glBindTexture(GL_TEXTURE_2D, depthBlurTexture_);
+
+    // The copy fills the corner of its texture, bottom row first.
+    const float usedU = static_cast<float>(gameView.width) / static_cast<float>(depthBlurTextureWidth_);
+    const float usedV = static_cast<float>(gameView.height) / static_cast<float>(depthBlurTextureHeight_);
+    const float texelU = usedU / kFeedbackScreenWidth;
+    const float texelV = -usedV / kFeedbackScreenHeight;
+    gl::useProgram(program);
+    gl::setUniform(program, "firstTexel", static_cast<float>(pass.firstTexelX) * texelU,
+                   static_cast<float>(pass.firstTexelY) * texelV);
+    gl::setUniform(program, "texelStep", texelU, texelV);
+    gl::setUniform(program, "weight", static_cast<float>(pass.weightX), static_cast<float>(pass.weightY));
+    gl::setUniform(program, "alpha", static_cast<float>(pass.alpha));
+
+    // Where the world's projection puts this depth. The ortho above negates z.
+    const float depth = -(probeProjection_[10] * pass.viewDepth + probeProjection_[14]) / pass.viewDepth;
+    const auto corner = [&](float x, float y) {
+      glTexCoord2f(x * texelU, usedV + y * texelV);
+      glVertex3f(x, y, depth);
+    };
+    glBegin(GL_TRIANGLE_FAN);
+    corner(pass.left, pass.top);
+    corner(pass.left, pass.bottom);
+    corner(pass.right, pass.bottom);
+    corner(pass.right, pass.top);
+    glEnd();
+    gl::useProgram(0);
+
+    glPopMatrix();
+    glMatrixMode(GL_PROJECTION);
+    glPopMatrix();
+    glMatrixMode(GL_MODELVIEW);
+    glPopAttrib();
   }
 
   void MapViewer::update(float deltaSeconds, const orphen::port::InputSnapshot &input)
@@ -5060,9 +5207,12 @@ namespace orphen::harness
   // through the buffer -- back-to-front within a strip is the record order
   // FUN_0020f510 walks, and across entities it is the pool order, both of which
   // are already baked into the list.
-  void MapViewer::drawSpriteQuads(const float *modelView) const
+  void MapViewer::drawSpriteQuads(const float *modelView, int firstBucket, int lastBucket) const
   {
-    if (spriteQuads_.empty() || textureSlots_ == nullptr)
+    const auto inRange = [firstBucket, lastBucket](const orphen::ported::render::SpriteQuad &quad) {
+      return quad.displayListBucket >= firstBucket && quad.displayListBucket <= lastBucket;
+    };
+    if (textureSlots_ == nullptr || std::none_of(spriteQuads_.begin(), spriteQuads_.end(), inRange))
     {
       return;
     }
@@ -5110,6 +5260,10 @@ namespace orphen::harness
     bool texturingOn = true;
     for (const auto &quad : spriteQuads_)
     {
+      if (!inRange(quad))
+      {
+        continue;
+      }
       // An untextured quad -- FUN_0020e840's motion trails, the only source --
       // carries no slot at all, and its PRIM word has TME clear.
       const orphen::ported::resource::BmpaTexture *image = nullptr;
@@ -5582,6 +5736,8 @@ namespace orphen::harness
     // Snapshot what the frame is actually being drawn with, so probeAt can
     // build its ray from the same matrices instead of a reconstruction.
     glEnable(GL_DEPTH_TEST);
+    // TEST_1 is 0x5000d, ZTST GEQUAL, on every depth-tested draw in the game.
+    glDepthFunc(GL_LEQUAL);
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glPolygonMode(GL_FRONT_AND_BACK, wireframe_ ? GL_LINE : GL_FILL);
@@ -5626,6 +5782,10 @@ namespace orphen::harness
                                                                                 *renderCamera_);
     }
 
+    // FUN_002020A8's passes cut the world into depth ranges, and the sprites
+    // behind each go down before it. Whatever is nearer than the last pass is
+    // drawn after the map.
+    int nextSpriteBucket = std::numeric_limits<int>::min();
     if (!useOriginalCamera)
     {
       drawGrid(renderCameraDistance);
@@ -5660,11 +5820,26 @@ namespace orphen::harness
           drawWorldUnderlay();
         }
 
+        // The blur is of the game's picture, from the game's camera.
+        std::vector<orphen::ported::render::DepthBlurPass> depthBlurPasses;
+        if (!flying && !wireframe_ && !depthBlurDisabled_)
+        {
+          depthBlurPasses =
+              orphen::ported::render::FUN_002000c0_depthBlurPasses(depthBlurLevel_, *renderCamera_);
+        }
+        const ViewportRect blurView = gameViewportRect(framebufferWidth, framebufferHeight);
+        const auto drawDepthBlur = [&](const orphen::ported::render::DepthBlurPass &pass) {
+          drawSpriteQuads(nullptr, nextSpriteBucket, pass.depthBucket - 1);
+          nextSpriteBucket = pass.depthBucket;
+          drawDepthBlurPass(pass, blurView);
+        };
+
         // From the fly camera the game's list still decides what is drawn by
         // default, so walking out of the frustum shows what the visibility
         // pass threw away. F3 swaps in the whole map.
         drawMap(*map_, mapSlotTextureIds(), flying ? flyViewMapDrawList() : mapDrawList_,
-                useOriginalCamera && !wireframe_, sceneObjectViews_, entityDrawList, slotTextureIds_);
+                useOriginalCamera && !wireframe_, sceneObjectViews_, entityDrawList, slotTextureIds_,
+                depthBlurPasses, drawDepthBlur);
 
         if (g_renderStats != nullptr)
         {
@@ -5690,11 +5865,11 @@ namespace orphen::harness
     if (flying && renderCamera_.has_value())
     {
       const auto spriteModelView = flyCamera_.viewFrom(renderCamera_->view);
-      drawSpriteQuads(spriteModelView.element.data());
+      drawSpriteQuads(spriteModelView.element.data(), nextSpriteBucket, std::numeric_limits<int>::max());
     }
     else
     {
-      drawSpriteQuads();
+      drawSpriteQuads(nullptr, nextSpriteBucket, std::numeric_limits<int>::max());
     }
 
     // Buckets 0x1004 and 0x1005, which sort *under* the smear and the fade:
