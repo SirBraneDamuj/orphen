@@ -154,6 +154,9 @@ namespace orphen::port
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
     glReadBuffer(GL_FRONT);
     glReadPixels(0, 0, width, height, GL_RGB, GL_UNSIGNED_BYTE, pixels.data());
+    // Sticky: left on GL_FRONT, every later frame copy (the depth blur, the
+    // screen smear) would read the previous picture.
+    glReadBuffer(GL_BACK);
 
     std::ofstream output(path, std::ios::binary);
     if (!output)

@@ -88,6 +88,7 @@ namespace orphen::harness
   {
     kDrawn,
     kSkipFlag,        // primitive flags bit 0x20, FUN_00212058 line 84
+    kHiddenBone,      // a corner on a bone entity +0x168 hides
     kVertexOutOfRange // an index past the parsed vertex table
   };
 

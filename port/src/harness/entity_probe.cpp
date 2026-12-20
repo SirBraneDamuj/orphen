@@ -95,6 +95,8 @@ namespace orphen::harness
         return "DRAWN";
       case ProbeSkipReason::kSkipFlag:
         return "NOT DRAWN (flags bit 0x20)";
+      case ProbeSkipReason::kHiddenBone:
+        return "NOT DRAWN (a corner on a hidden bone)";
       case ProbeSkipReason::kVertexOutOfRange:
         return "NOT DRAWN (vertex index out of range)";
       }
@@ -234,6 +236,10 @@ namespace orphen::harness
         {
           // Nothing to intersect -- the positions cannot be read at all.
           continue;
+        }
+        if (reason == ProbeSkipReason::kDrawn && object.touchesHiddenBone(model, primitive))
+        {
+          reason = ProbeSkipReason::kHiddenBone;
         }
 
         std::array<Vec3, 4> points{};

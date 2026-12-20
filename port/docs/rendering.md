@@ -1025,3 +1025,15 @@ The port tested mode 0 with `GL_LESS`. A full-alpha layer folds to mode 0 and
 lies exactly on the pass before it, so every such second or third layer was
 rejected, on the map and on PSC3 models. `s03_e006`'s far walls showed it: a
 white mist page covers the top of each wall and most of its shine.
+
+## A hidden bone loses the whole primitive, in every pass
+
+`FUN_0020EEC0` uploads an all-zero matrix for a bone whose `+0x168` byte is
+negative, so its vertices come out of VU1 with w = 0 and no screen position. GL
+would put them at the world origin instead, so the port skips any primitive with
+a corner on a hidden bone (`SceneObjectView::touchesHiddenBone`).
+
+That has to include the specular pass: VU1 `0x0212` reads back the positions the
+main pass stored. It did not, and in `s03_e006`, where the script hides the
+lead's own head for the close-up one, the highlight of neck primitive 799 ran
+from Orphen to the map origin as a thin white line.

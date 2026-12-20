@@ -106,6 +106,24 @@ namespace orphen::port
     {
       return bone < hiddenBones.size() && hiddenBones[bone] != 0;
     }
+    // One hidden corner is enough to lose the primitive, from every pass that
+    // draws it. The caller has already range-checked the vertex indices.
+    bool touchesHiddenBone(const orphen::ported::model::Psc3Model &drawn,
+                           const orphen::ported::model::Psc3Primitive &primitive) const
+    {
+      if (hiddenBones.empty())
+      {
+        return false;
+      }
+      for (std::size_t corner = 0; corner < primitive.cornerCount(); ++corner)
+      {
+        if (boneHidden(drawn.vertices[primitive.vertexIndices[corner]].boneIndex))
+        {
+          return true;
+        }
+      }
+      return false;
+    }
     // The rest of what FUN_0020cdc0 builds the root matrix from: +0x14C scales
     // x and y, +0x150 scales z, and +0x154 / +0x158 are pitch and roll on top
     // of the facing in +0x5C. All of them are 1/1/0/0 for every entity in

@@ -1390,18 +1390,9 @@ namespace orphen::harness
 
         // Entity +0x168's hidden bones. One corner is enough: on VU1 that
         // corner has no finite screen position, so the whole primitive is gone.
-        if (!object.hiddenBones.empty())
+        if (object.touchesHiddenBone(model, primitive))
         {
-          bool touchesHidden = false;
-          for (std::size_t corner = 0; corner < corners && !touchesHidden; ++corner)
-          {
-            touchesHidden =
-                object.boneHidden(model.vertices[primitive.vertexIndices[corner]].boneIndex);
-          }
-          if (touchesHidden)
-          {
-            continue;
-          }
+          continue;
         }
 
         // Header byte 9. Cull state cannot change inside a batch.
@@ -1883,7 +1874,9 @@ namespace orphen::harness
           {
             inRange = inRange && primitive.vertexIndices[corner] < model.vertices.size();
           }
-          if (!inRange)
+          // VU1 0x0212 reads back the screen positions the main pass stored, so
+          // a hidden corner loses this packet too.
+          if (!inRange || object.touchesHiddenBone(model, primitive))
           {
             continue;
           }
