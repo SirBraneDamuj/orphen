@@ -352,7 +352,9 @@ namespace orphen::ported::entity
     quad.blendMode = kFountainBlendMode;
     quad.textureSlot = kFountainTextureSlot;
     quad.displayListBucket = kFountainDisplayListBucket;
-    quad.clutBank = inputs.colour == 0 ? kFountainDefaultClutBank : -1;
+    // 0x0021 is bank 0, not "no bank": slot 0x21 is a PSMT4 page, so
+    // FUN_00207DE8 writes the halfword's high byte plus one into the packet.
+    quad.clutBank = inputs.colour == 0 ? kFountainDefaultClutBank : 0;
     return quad;
   }
 

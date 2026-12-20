@@ -300,6 +300,15 @@ namespace orphen::ported::player
     // FUN_00251ed8's table dispatch is exclusive: exactly one handler runs.
     // A state owned elsewhere -- the chest cutscene, states 0x0C..0x15 --
     // takes the frame and the field branches below do not see it.
+    //
+    // FUN_00252658 runs first: a face too steep to stand on moves the player
+    // and counts in +0x1BA, which is what the field states refuse the pad on.
+    FUN_00252658_update_slope_slide();
+    if (entity().state60 == 0x0C)
+    {
+      // FUN_00254D58, the chest cutscene's first state, drops the ice momentum.
+      FUN_00251cd0_reset_slide();
+    }
     const bool handledElsewhere = scriptedStateStep_ && scriptedStateStep_(clampedFrameTicks);
 
     if (handledElsewhere)
@@ -411,6 +420,13 @@ namespace orphen::ported::player
       {
         FUN_00252de0_start_climb(clampedFrameTicks, input);
       }
+    }
+
+    // FUN_00251ED8's `if (cGpffffb6d0 == 0) FUN_00253080()`: after the state, so
+    // on ice it replaces the step the state just asked for. Not once dead.
+    if (cGpffffb6d0_deathLatch_ == nullptr || !*cGpffffb6d0_deathLatch_)
+    {
+      FUN_00253080_update_drift(clampedFrameTicks, input.stickMagnitude);
     }
 
     // FUN_002262C0 is not called from here. The original controller,
@@ -905,6 +921,20 @@ namespace orphen::ported::player
     // sVar1, +0xA0 as the function found it -- the fidget test compares
     // against this, not against whatever the lines above it wrote.
     const std::uint16_t entryAnimation = entity().animationA0;
+
+    // 0. Sliding down a steep face (FUN_00252658) takes the pad away, except at
+    //    0x1D, the count it parks on when the body is wedged.
+    if (entity().slopeSlide1ba != 0)
+    {
+      if (entity().slopeSlide1ba > 2)
+      {
+        entity().animationA0 = 0;
+      }
+      if (entity().slopeSlide1ba != 0x1D)
+      {
+        return false;
+      }
+    }
 
     // 1. Forced fall. More than fGpffff8a48 above the ground under us hands off
     //    to the airborne state with the falling animation, rather than merely

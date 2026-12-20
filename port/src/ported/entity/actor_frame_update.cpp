@@ -11,6 +11,7 @@
 #include "ported/entity/original_enemy_attack.h"
 #include "ported/entity/original_battle_logo.h"
 #include "ported/entity/original_breakable_prop.h"
+#include "ported/entity/original_ice_spikes.h"
 #include "ported/entity/original_element_object.h"
 #include "ported/entity/original_ship_fire.h"
 #include "ported/entity/original_status_aura.h"
@@ -8844,6 +8845,8 @@ namespace orphen::ported::entity
     case 0x002D04E0u: // FUN_002d04e0, type 0x45, what a broken prop leaves
     case 0x002D05C0u: // 0x002d05c0,   type 0x47, one piece of a broken prop
     case 0x00239FB8u: // LAB_00239fb8, type 0x49, the battle logo
+    case kFUN_0026d988_iceSpike66: // type 0x66, an ice spike
+    case kFUN_0026e078_iceSpike67: // type 0x67, a hanging one
       return true;
     default:
       return false;
@@ -9044,6 +9047,10 @@ namespace orphen::ported::entity
       return "LAB_002d05c0 (break piece 0x47)";
     case 0x00239FB8u:
       return "LAB_00239fb8 (battle logo 0x49)";
+    case kFUN_0026d988_iceSpike66:
+      return "FUN_0026d988 (ice spike 0x66)";
+    case kFUN_0026e078_iceSpike67:
+      return "FUN_0026e078 (hanging ice spike 0x67)";
     default:
       return nullptr;
     }
@@ -9300,6 +9307,12 @@ namespace orphen::ported::entity
         break;
       case 0x00239FB8u:
         LAB_00239fb8_battle_logo(entity, slot, slotEnvironment);
+        break;
+      case kFUN_0026d988_iceSpike66:
+        FUN_0026d988_ice_spike(entity, slot, slotEnvironment);
+        break;
+      case kFUN_0026e078_iceSpike67:
+        FUN_0026e078_hanging_ice_spike(entity, slot, slotEnvironment);
         break;
       case 0x002D9C88u:
         FUN_002d9c88_cast_marker(entity, slot, slotEnvironment);

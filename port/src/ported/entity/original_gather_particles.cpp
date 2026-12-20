@@ -367,7 +367,8 @@ namespace orphen::ported::entity
     quad.blendMode = kGatherBlendMode;
     quad.textureSlot = kGatherTextureSlot;
     quad.displayListBucket = kGatherDisplayListBucket;
-    quad.clutBank = streak.colour == 0 ? kGatherDefaultClutBank : -1;
+    // 0x0321 or 0x0021; the high byte is the CLUT bank, 0 included.
+    quad.clutBank = streak.colour == 0 ? kGatherDefaultClutBank : 0;
     return quad;
   }
 

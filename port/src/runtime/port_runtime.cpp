@@ -125,6 +125,7 @@ namespace orphen::port
     leadPlayer_.bindEntity(entityPool_.leadPlayer());
     leadPlayer_.bindEntityPool(entityPool_, 0);
     leadPlayer_.bindPushOutGate(&DAT_003555b4_frameCounter_, &DAT_003555d0_collisionGroupMoved_);
+    leadPlayer_.bindDeathLatch(&cGpffffb6d0_deathLatch_);
     leadPlayer_.setScriptedStateStep(
         [this](std::uint32_t frameTicks) { return stepScriptedPlayerState(frameTicks); });
     // The player reaches the sound engine through the same callback an actor
@@ -4882,6 +4883,7 @@ namespace orphen::port
     // FUN_00251CD0, the player controller's reset under FUN_0022A418: among
     // its dozen clears, the death latch that closes FUN_00224FF0.
     cGpffffb6d0_deathLatch_ = false;
+    leadPlayer_.FUN_00251cd0_reset_slide();
 
     // Models bind before the script runs, so the spawn path can report a
     // missing model at the moment it spawns the entity that wanted it.
@@ -6697,6 +6699,7 @@ namespace orphen::port
       }
       quad.blendMode = orphen::ported::entity::kRainBlendMode;
       quad.textureSlot = orphen::ported::entity::kRainTextureSlot;
+      quad.clutBank = 0; // packet halfword 0x0020 on a PSMT4 page
       quad.displayListBucket = orphen::ported::entity::kRainDisplayListBucket;
       quad.depthTest = true;
       quads.push_back(quad);
@@ -6737,6 +6740,7 @@ namespace orphen::port
       }
       quad.blendMode = orphen::ported::entity::kSnowBlendMode;
       quad.textureSlot = orphen::ported::entity::kSnowTextureSlot;
+      quad.clutBank = 0; // packet halfword 0x0020 on a PSMT4 page
       quad.displayListBucket = orphen::ported::entity::kSnowDisplayListBucket;
       quad.depthTest = true;
       quads.push_back(quad);
@@ -6855,7 +6859,7 @@ namespace orphen::port
       quad.textureSlot = orphen::ported::entity::kSprayTextureSlot;
       quad.displayListBucket = orphen::ported::entity::kSprayDisplayListBucket;
       quad.clutBank =
-          particle.colour == 0 ? orphen::ported::entity::kSprayDefaultClutBank : -1;
+          particle.colour == 0 ? orphen::ported::entity::kSprayDefaultClutBank : 0;
       quad.depthTest = true;
       quads.push_back(quad);
     }

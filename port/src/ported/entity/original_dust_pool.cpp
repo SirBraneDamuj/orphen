@@ -360,7 +360,7 @@ namespace orphen::ported::entity
     quad.displayListBucket = kDustDisplayListBucket;
     // The packet's texture halfword is 0x0221 for a colourless puff and 0x0021
     // for a coloured one; the high byte is the CLUT bank.
-    quad.clutBank = inputs.colour == 0 ? kDustDefaultClutBank : -1;
+    quad.clutBank = inputs.colour == 0 ? kDustDefaultClutBank : 0;
     return quad;
   }
 

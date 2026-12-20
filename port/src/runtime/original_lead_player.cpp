@@ -205,6 +205,8 @@ namespace orphen::port
       }
       return std::optional<orphen::ported::player::OriginalTerrainSample>{toOriginalTerrainSample(*groundHit)};
     };
+    // FUN_00251ED8's slide passes read the map records the lead stands on.
+    controller_.setMovingFloorMap(map);
     controller_.update(frameTicks, input, terrainSampler, interactionProbe);
     refreshViewState(*map);
   }

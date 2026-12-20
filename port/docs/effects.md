@@ -263,6 +263,16 @@ projectile detonates around frame 165, the pool reads `alive=100` from there
 through frame 250, and it is empty again by 340. Screenshots are a poor check
 here: the bolt homes on the enemy cluster and leaves frame before it ends.
 
+## A packet texture word of `0x0021` is bank 0, not "no bank"
+
+Slots `0x18` and up are 4-bit pages, and `FUN_00207DE8` writes the texture
+halfword's high byte **plus one** for them, so a zero there still names a
+palette. The spray, fountain, dust and gather pools drew their coloured
+particles, and the rain and snow everything, with `clutBank = -1`, which reads
+the sheet as an 8-bit page. It showed as yellow spray where hardware's is white
+when an s03_e006 ice spike breaks; the rain is pixel-identical either way. The
+hit sparks (banks `0xA`, `0xB` and 1, by `FUN_00220C00`) still set none.
+
 ## The screen smear
 
 `FUN_00201a38` draws the *previous* frame back over the current one,

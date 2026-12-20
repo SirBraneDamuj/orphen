@@ -325,6 +325,14 @@ namespace orphen::ported::player
       DAT_003555d0_collisionGroupMoved_ = collisionGroupMoved;
     }
 
+    // cGpffffb6d0, raised by the death and cleared at scene load. FUN_00251ED8
+    // stops running the ice drift once it is up.
+    void bindDeathLatch(const bool *latch) { cGpffffb6d0_deathLatch_ = latch; }
+
+    // The part of FUN_00251CD0, the scene-load reset, that drops the ice
+    // momentum.
+    void FUN_00251cd0_reset_slide();
+
     void setScriptedStateStep(OriginalScriptedStateStep step) { scriptedStateStep_ = std::move(step); }
 
     void setActionEffectHooks(OriginalActionEffectHooks hooks) { actionEffect_ = std::move(hooks); }
@@ -396,6 +404,12 @@ namespace orphen::ported::player
     std::size_t entityPoolSlot_ = 0;
     const std::uint32_t *DAT_003555b4_frameCounter_ = nullptr;
     const bool *DAT_003555d0_collisionGroupMoved_ = nullptr;
+    const bool *cGpffffb6d0_deathLatch_ = nullptr;
+    // DAT_0031E190 / DAT_0031E194: the lead's momentum on ice, units per frame.
+    float DAT_0031e190_driftX_ = 0.0f;
+    float DAT_0031e194_driftZ_ = 0.0f;
+    // DAT_00355004: frames a steep-face slide has made no progress.
+    std::uint8_t DAT_00355004_slideStuckFrames_ = 0;
     // FUN_002262c0's workspace +0x162: the embedded-corner mask the push-out
     // leaves behind, which every FUN_00227390 for the rest of the same solve
     // reads to skip those corners. Only non-zero inside one
@@ -481,6 +495,9 @@ namespace orphen::ported::player
     // The slot a +0x198/+0x19C word names, when it names one.
     orphen::ported::entity::OriginalEntity *poolSlot(std::int32_t slot);
     void FUN_00253468_finish_landing();
+    // Slipping, steep faces and ice. See original_player_slide.cpp.
+    void FUN_00252658_update_slope_slide();
+    void FUN_00253080_update_drift(std::uint32_t frameTicks, float stickMagnitude);
     void FUN_00253488_apply_airborne_control(std::uint32_t frameTicks, const OriginalPlayerFrameInput &input);
     void FUN_00256ab0_apply_movement_impulse(float movementStep,
                                              const orphen::ported::psm2::Vec3 &cameraRelativeMove);

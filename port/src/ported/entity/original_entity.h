@@ -381,9 +381,12 @@ namespace orphen::ported::entity
     float climbSavedStepDown1a8 = 0.0f;  // +0x1A8: +0x7C, parked while climbing over the lip
     float climbStartGround1ac = 0.0f;    // +0x1AC: +0x4C when the climb began
     std::int16_t climbFace1b4 = -1;      // +0x1B4: the primitive being climbed
-    // +0x1BA: FUN_00252658's steep-slope slide counter. That function is not
-    // ported, so this stays 0; FUN_00256BB8 and FUN_00252DE0 both read it.
+    // +0x1BA: FUN_00252658's steep-slope slide counter. FUN_00256BB8 and
+    // FUN_00252DE0 both refuse the pad on it.
     std::uint8_t slopeSlide1ba = 0;
+    // +0x1A0 on types 0x66/0x67, the ice spikes: how fast the shards rise.
+    float spikeRise1a0 = 0.0f;
+    float slopeSlideHeight1a0 = 0.0f;    // +0x1A0: +0x28 on the last slide frame
     std::uint16_t effectTimer19c = 0;        // +0x19C: type 0x3A one-shot effect timer.
     // +0x19C on the *lead player*: the entity holding the item a chest just
     // gave up, as a pool slot rather than the original's pointer. Zero means

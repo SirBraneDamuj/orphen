@@ -94,7 +94,8 @@ namespace orphen::ported::player
       // FUN_00237b38(0) closes the item window. Nothing to close here.
       context.fade->FUN_0025d1c0_arm(true, ScreenFade::kCutsceneSpeed, 0x000000);
       context.player->state60 = 0x0D;
-      // DAT_0031e190 / DAT_0031e194 are the item window's own two words.
+      // DAT_0031e190 / DAT_0031e194, the ice momentum, are the controller's; it
+      // drops them when it sees state 0x0C.
     }
 
     // ---------------------------------------------------------------------

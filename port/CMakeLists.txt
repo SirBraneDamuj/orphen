@@ -249,6 +249,7 @@ target_sources(orphen_port
     src/ported/entity/follower_navmesh.cpp
     src/ported/entity/original_climb_graph.cpp
     src/ported/player/original_player_climb.cpp
+    src/ported/player/original_player_slide.cpp
     src/ported/entity/original_battle_enemy.cpp
     src/ported/entity/original_tentacle_monster.cpp
     src/ported/entity/original_flock_enemies.cpp
@@ -276,6 +277,8 @@ target_sources(orphen_port
     src/ported/entity/original_battle_logo.h
     src/ported/entity/original_breakable_prop.cpp
     src/ported/entity/original_breakable_prop.h
+    src/ported/entity/original_ice_spikes.cpp
+    src/ported/entity/original_ice_spikes.h
     src/ported/entity/original_ship_fire.cpp
     src/ported/entity/original_ship_fire.h
     src/ported/entity/original_field_hp_gauge.cpp

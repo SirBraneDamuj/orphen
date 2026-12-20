@@ -406,6 +406,32 @@ The four entity-pool clamps are now on the lead's path as well as the actor
 loop's (`FUN_002262c0_clamp_step_against_entities`, run on every rung of the
 retry ladder). `FUN_00228cf0` is still not ported; see Known open below.
 
+## Ice and steep faces
+
+`original_player_slide.cpp`. Two passes around the lead's state dispatch in
+`FUN_00251ED8`. Both *assign* `+0x30` / `+0x34` where walking adds to them.
+
+**Ice, `FUN_00253080`, after the dispatch.** A surface is ice when the top nibble
+of its terrain word (`record78 +0x04`) is `0xD`. The state handler has just
+written an ordinary run step; this throws it away and writes the momentum in
+`DAT_0031E190` / `194` instead. Each frame:
+
+- the stick adds up to 0.004 along the facing,
+- a slope adds `(1 - normal.z) * 0.08` downhill,
+- 1.5% of the speed plus a flat 0.001 comes off.
+
+Being blocked last frame (`+0x0C & 0x262`) zeroes it. Attacks, the knockback and
+scripted states keep the slide but ignore the stick. Leaving the ice in the air
+keeps the momentum; landing anywhere else drops it.
+
+**Steep faces, `FUN_00252658`, before the dispatch.** A face steeper than `+0x80`
+pushes the lead down its normal and counts in `+0x1BA`, and `FUN_00256BB8` refuses
+the pad while that count is up. Five frames without losing height parks it on
+`0x1D`, the one value that lets the player walk out. The pad rumble it fires
+(`FUN_00257AF0`) is not ported. Not yet compared with hardware.
+
+The ice is checked against hardware: see [s03_e006](scenes/s03_e006-ice.md) for the numbers.
+
 ## The jump: a landing state, and the moon jump
 
 `FUN_002534D8` is the whole airborne state, and the port had two things wrong

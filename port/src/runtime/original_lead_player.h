@@ -33,6 +33,9 @@ namespace orphen::port
       controller_.setSoundPlayer(std::move(play));
     }
 
+    void bindDeathLatch(const bool *latch) { controller_.bindDeathLatch(latch); }
+    void FUN_00251cd0_reset_slide() { controller_.FUN_00251cd0_reset_slide(); }
+
     void setScriptedStateStep(orphen::ported::player::OriginalScriptedStateStep step)
     {
       controller_.setScriptedStateStep(std::move(step));
