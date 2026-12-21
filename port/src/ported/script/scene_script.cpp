@@ -449,6 +449,7 @@ namespace orphen::ported::script
   void SceneScript::FUN_0025ce30_run_event_scheduler(const ScriptEnvironment &environment,
                                                      ScriptTrace &trace)
   {
+    diagnosticTimerFramesLeft_.fill(0);
     for (std::size_t index = 0; index < SceneScriptState::kEventChannelCount; ++index)
     {
       auto &channel = state_.DAT_00571e40_eventChannels[index];
@@ -480,6 +481,7 @@ namespace orphen::ported::script
 
       if (((channel.timer >> 5) & 0xFFFFu) < delayUnits)
       {
+        diagnosticTimerFramesLeft_[index] = delayUnits - ((channel.timer >> 5) & 0xFFFFu);
         channel.timer += environment.frameTicks;
         continue;
       }

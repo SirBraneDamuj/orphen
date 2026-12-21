@@ -207,6 +207,9 @@ namespace orphen::port
     // battle-logo calls the US scripts kept and put the 85 deleted ones back.
     // A port option, not US behaviour, but on unless --no-battle-logo.
     bool battleLogo = true;
+    // --wait-markers: a top-left panel lit by whichever cutscene wait
+    // (0x1A voice, 0x0C hold, FUN_0025ce30 timer) is holding the scene.
+    bool waitMarkers = false;
     // --dump-map-textures <dir>: write the decoded map texture pages out as PAM
     // and stop caring about them. Empty means no dump.
     std::string dumpMapTexturesPath;
@@ -675,6 +678,7 @@ namespace orphen::port
     int poseReportSlot_ = -1;
     std::string scrDumpPath_;
     bool battleLogo_ = false;
+    bool waitMarkers_ = false;
 
     // DAT_00355038 and DAT_00355030: the follower navigation graph, and the
     // one-shot "no corner cut on this step" flag FUN_0025a500 raises around

@@ -391,6 +391,7 @@ namespace orphen::port
     poseReportSlot_ = config.poseReportSlot;
     scrDumpPath_ = config.scrDumpPath;
     battleLogo_ = config.battleLogo;
+    waitMarkers_ = config.waitMarkers;
     mapViewer_.setMapBlendDisabled(config.suppressMapBlend);
     mapViewer_.setScreenSmearDisabled(config.suppressScreenSmear);
     mapViewer_.setDepthBlurDisabled(config.suppressDepthBlur);
@@ -12449,6 +12450,20 @@ namespace orphen::port
     }
 
     mapViewer_.setOriginalDebugGlyphs(DAT_00572c38_debugText_.FUN_00268270_layoutAndDrain());
+
+    if (waitMarkers_)
+    {
+      orphen::harness::MapViewer::WaitMarkers markers;
+      markers.enabled = true;
+      if (dialogueStream_.FUN_00237c60_busy())
+      {
+        markers.voice = dialogueStream_.window().diagnosticWaitingOnVoice();
+        markers.holdTicks = dialogueStream_.window().diagnosticHoldTicks();
+      }
+      const auto &timers = sceneScript_.diagnosticTimerFramesLeft();
+      std::copy(timers.begin(), timers.end(), markers.timerFramesLeft.begin());
+      mapViewer_.setWaitMarkers(markers);
+    }
   }
 
   orphen::ported::camera::CameraGroundSampler PortRuntime::cameraGroundSampler()

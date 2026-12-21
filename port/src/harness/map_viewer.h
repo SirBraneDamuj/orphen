@@ -393,6 +393,17 @@ namespace orphen::harness
     // FUN_00268270's placed glyphs for this frame, drained from the ported
     // debug text buffer by PortRuntime on the simulation step.
     void setOriginalDebugGlyphs(std::vector<orphen::ported::debug::DebugGlyph> glyphs);
+
+    // PC-only, --wait-markers: which of the cutscene's waits are holding it this
+    // frame, drawn as a panel in the top-left corner.
+    struct WaitMarkers
+    {
+      bool enabled = false;
+      bool voice = false;                 // text code 0x1A on a clip still playing
+      std::int32_t holdTicks = 0;         // text code 0x0C's pause, in 0x20-a-frame ticks
+      std::array<std::uint32_t, 4> timerFramesLeft{}; // FUN_0025ce30, per channel
+    };
+    void setWaitMarkers(const WaitMarkers &markers) { waitMarkers_ = markers; }
     // Left click: report every entity triangle under this pixel, drawn or not.
     void probeAt(int pixelX, int pixelY) const;
 
@@ -660,6 +671,7 @@ namespace orphen::harness
     // detailed readout is always selected, where retail only shows it in a
     // debug build.
     bool originalDebugTextVisible_ = false;
+    WaitMarkers waitMarkers_;
     // B: the in-world debug drawing -- magenta collision boxes, entity labels,
     // the lead player's box and ground triangle, and the origin axes. Separate
     // from the overlay above, which is screen-space text. Off by default,

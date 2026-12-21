@@ -177,6 +177,16 @@ namespace orphen::ported::text
     // what is left of the clip's length here instead.
     void setVoiceBusy(bool busy) { voiceBusy_ = busy; }
 
+    // PC-only, for the --wait-markers overlay. Whether the walk is standing on
+    // a 0x1A that LAB_00239a70 is refusing to step past, and how many ticks of
+    // the 0x0C hold (iGpffffbcfc) are left. Neither feeds back into the walk.
+    bool diagnosticWaitingOnVoice() const
+    {
+      return open_ && !complete_ && voiceBusy_ && cursor_ < end_ && cursor_ < blob_.size() &&
+             blob_[cursor_] == 0x1A;
+    }
+    std::int32_t diagnosticHoldTicks() const { return open_ ? waitB_ : 0; }
+
     // One entry per 0x18/0x19 in the record, in walk order: true where the
     // channel it names holds a clip the record has not already started.
     // LAB_00239a30 runs FUN_00206d98 as the walk reaches the code, and that

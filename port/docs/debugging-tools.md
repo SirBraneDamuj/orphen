@@ -275,6 +275,25 @@ size, and labelled `?`.
 The current lead player is drawn in magenta, and its current ground triangle is highlighted in yellow. The console prints the primitive index, triangle index, height, leading word, and terrain flags when it enters a new ground triangle.
 
 
+## `--wait-markers`: which wait is holding a cutscene
+
+A top-left panel, one row per kind of cutscene wait, its square lit while that
+wait is what is holding the scene:
+
+- `VOICE 0x1A` -- the dialogue walk is standing on text code 0x1A and the clip
+  is still playing (`LAB_00239a70` refusing to step).
+- `HOLD 0x0C` -- the pause text code 0x0C set (`iGpffffbcfc`) is counting
+  down, with the frames left.
+- `TIMER 25CE30` -- a `FUN_0025ce30` channel has its gate open and is counting
+  down a record's delay, with the frames left per channel. A channel blocked on
+  its gate does not light it.
+
+These are the three waits the pnach cutscene-skip experiments in
+`possible_cheats.txt` patched out. There is no row for 0x17 (wait for the clip
+to load): the port loads clips instantly, so that wait never happens. The panel
+reads state the simulation already keeps and writes nothing back, so
+`--actor-report` / `--scr-report` are identical with and without it.
+
 ## `--script`: drive a run by state instead of by frame number
 
 `--press-confirm 2380` only works if you already know the opening cutscene lets

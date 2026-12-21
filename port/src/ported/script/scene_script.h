@@ -141,6 +141,16 @@ namespace orphen::ported::script
     // Public so it can be exercised on its own; the tick calls it.
     void FUN_0025ce30_run_event_scheduler(const ScriptEnvironment &environment, ScriptTrace &trace);
 
+    // PC-only, for the --wait-markers overlay: per channel, the frames left on
+    // a delay the last scheduler pass was counting down (gate open, timer short
+    // of its record's delay), or 0. Written by the scheduler, read by nothing
+    // the game sees.
+    const std::array<std::uint32_t, SceneScriptState::kEventChannelCount> &
+    diagnosticTimerFramesLeft() const
+    {
+      return diagnosticTimerFramesLeft_;
+    }
+
     // FUN_0025b918: slots 0x3E and 0x3F, which the frame function runs later,
     // after the entity updates rather than before them.
     bool FUN_0025b918_run_late_slots(const ScriptEnvironment &environment, ScriptTrace &trace);
@@ -204,6 +214,7 @@ namespace orphen::ported::script
     void FUN_0025b600_read_scene_defaults();
     void FUN_0025b288_read_dialogue_window();
     SceneScriptState state_;
+    std::array<std::uint32_t, SceneScriptState::kEventChannelCount> diagnosticTimerFramesLeft_{};
 
     // Shared by runEntry and the slot loops.
     bool runAtOffset(std::uint32_t offset,

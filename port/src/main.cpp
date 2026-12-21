@@ -63,6 +63,9 @@ namespace
                  "                  drawn is a renderer bug.\n"
                  "  --scr-dump <p>  write the decoded scene script blob out, exactly as\n"
                  "                  the interpreter sees it.\n"
+                 "  --wait-markers  top-left panel showing which cutscene wait is\n"
+                 "                  holding the scene: 0x1A voice, 0x0C hold, or a\n"
+                 "                  FUN_0025ce30 scheduler timer.\n"
                  "  --no-battle-logo\n"
                  "                  run the US battle scripts as shipped, without the\n"
                  "                  JP battle logo. By default the port brings it\n"
@@ -456,6 +459,11 @@ namespace
       if (argument == "--entity-bound-texture")
       {
         config.entityBoundTextureOnly = true;
+        continue;
+      }
+      if (argument == "--wait-markers")
+      {
+        config.waitMarkers = true;
         continue;
       }
       if (argument == "--battle-logo" || argument == "--no-battle-logo")

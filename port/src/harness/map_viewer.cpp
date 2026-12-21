@@ -6160,6 +6160,73 @@ void main()
             framebufferWidth, framebufferHeight, fit.offsetX, fit.offsetY, fit.scaleX, fit.scaleY,
             originalDebugGlyphs_, fontTexture, fontWidth, fontHeight);
       }
+      if (!flying && waitMarkers_.enabled)
+      {
+        // --wait-markers. PC-only: one row per kind of cutscene wait, its
+        // square lit while that wait is what is holding the scene.
+        using namespace panel;
+        struct Row
+        {
+          bool lit;
+          std::string text;
+          float red, green, blue;
+        };
+        std::string timerText = "TIMER 25CE30";
+        bool timerLit = false;
+        for (std::size_t channel = 0; channel < waitMarkers_.timerFramesLeft.size(); ++channel)
+        {
+          if (waitMarkers_.timerFramesLeft[channel] != 0)
+          {
+            timerLit = true;
+            timerText += " C" + std::to_string(channel) + ":" +
+                         std::to_string(waitMarkers_.timerFramesLeft[channel]);
+          }
+        }
+        std::string holdText = "HOLD  0x0C";
+        if (waitMarkers_.holdTicks > 0)
+        {
+          holdText += " " + std::to_string((waitMarkers_.holdTicks + 0x1F) / 0x20);
+        }
+        const Row rows[] = {
+            {waitMarkers_.voice, "VOICE 0x1A", 0.2f, 0.9f, 0.3f},
+            {waitMarkers_.holdTicks > 0, holdText, 1.0f, 0.75f, 0.1f},
+            {timerLit, timerText, 0.3f, 0.6f, 1.0f},
+        };
+
+        const float scale = scaleFor(framebufferHeight);
+        const int columns = 32;
+        const int square = kRowPitch - 6;
+        const float left = static_cast<float>(kMargin);
+        const float top = static_cast<float>(kMargin);
+        const float width = static_cast<float>(square + 6 + columns * kAdvance + 2 * kPadding);
+        const float height = static_cast<float>(3 * kRowPitch + 2 * kPadding);
+        {
+          OverlayState state(framebufferWidth, framebufferHeight);
+          fillPanel(scale, left, top, width, height);
+          for (int index = 0; index < 3; ++index)
+          {
+            const Row &row = rows[index];
+            const float rowTop = top + kPadding + index * kRowPitch + 3;
+            if (row.lit)
+            {
+              fillRect(scale, left + kPadding, rowTop, square, square, row.red, row.green, row.blue, 1.0f);
+            }
+            else
+            {
+              strokeRect(scale, left + kPadding, rowTop, square, square, 0.4f, 0.4f, 0.4f, 1.0f);
+            }
+          }
+        }
+        for (int index = 0; index < 3; ++index)
+        {
+          const Row &row = rows[index];
+          std::vector<orphen::ported::debug::DebugGlyph> glyphs;
+          appendText(glyphs, row.text, static_cast<int>(left) + kPadding + square + 6,
+                     static_cast<int>(top) + kPadding + index * kRowPitch, columns);
+          const float shade = row.lit ? 1.0f : 0.45f;
+          drawGlyphs(debugText_, font, framebufferWidth, framebufferHeight, scale, glyphs, shade, shade, shade);
+        }
+      }
       if (flying)
       {
         // The harness's own, in a panel like the tree's, bottom left.
