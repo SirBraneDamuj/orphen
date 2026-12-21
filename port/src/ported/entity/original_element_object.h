@@ -5,7 +5,9 @@
 // destroy like any enemy.
 //
 //   src/FUN_002f0608.c  the spawn hook: it *retypes* the entity
-//   src/FUN_002f08f8.c  the per-frame behaviour (not ported yet)
+//   src/FUN_002f0810.c  types 0x6E..0x72's handler (below)
+//   src/FUN_002f08f8.c  their state 0, the one that gets hit
+//   0x002F08B8          type 0x74's handler (below)
 //   src/FUN_0025e7c0.c  the caller, from the map's object placement table
 //   src/FUN_002484d0.c  type 0x6D, the Lamp (below)
 //
@@ -41,6 +43,7 @@
 // entity carries no copy of it -- two objects of the same type share one row.
 
 #include "ported/entity/actor_frame_update.h"
+#include "ported/entity/actor_trace.h"
 #include "ported/entity/original_entity.h"
 #include "ported/resource/character_stats.h"
 
@@ -76,6 +79,59 @@ namespace orphen::ported::entity
   bool FUN_002f0608_element_object(OriginalEntity &entity,
                                    const orphen::ported::resource::StatRecord &record,
                                    ElementDamageTable &damage);
+
+  // == Types 0x6E..0x72, the element objects ==
+  //
+  //   0x002F11E0..0x002F1200  the five types' primary-table entries, each a
+  //                           bare `j FUN_002F0810`
+  //   src/FUN_002f0810.c      +0x04 |= 1, PTR_FUN_00326EF8[state], +0xBE = 0
+  //   src/FUN_002f08f8.c      state 0: standing
+  //   0x002F0EB8              state 1: spent -- fade out, wait, then
+  //   0x002F0F50              state 2: fade back in, then state 0
+  //
+  // The first hit does not hurt it so much as use it: one hit point, animation
+  // 2, +0x02 trades bit 8 (a target for the party) for 0x1000 (a hazard to the
+  // enemy side), and +0x04 gains 0x10 so nothing hits it again while it works.
+  // Through animation 2 it sweeps a 1.5 box with its DAT_0058B970 row -- so a
+  // Fire Element burns whoever stands in it, and puts a type 0x122 burst on
+  // the first five. When the animation ends it fades out over 0x319C/20 ticks
+  // and stays hidden for +0x62 * 0x780 ticks, then fades back in and is a
+  // target again. The last hit point destroys it instead of fading.
+  //
+  // In an ordinary battle (no boss marker table) it also takes itself out of
+  // the target list while spent: FUN_0023EE20 / FUN_0023EE88.
+  //
+  // **Not ported:** a victim of type 0x9F is handed to the battle camera
+  // through DAT_00354E84 (the reaction shot FUN_0023C340 swings onto), with
+  // key-ons 0x1C4 and 0x1B7 -- both only while that slot is empty, and the
+  // port does not model the slot, so neither half is here. No type 0x9F
+  // fights beside an element in any battle reached so far.
+  inline constexpr std::uint32_t kFUN_002f0810_element = 0x002F0810;
+  void FUN_002f0810_element(OriginalEntity &entity,
+                            std::size_t slot,
+                            const ActorEnvironment &environment,
+                            ActorTrace &trace);
+
+  // == Type 0x74, the elemental field effects ==
+  //
+  //   0x002F1210              its primary-table entry, `j FUN_002F08B8`
+  //   0x002F08B8              +0x04 |= 0x11, PTR_LAB_00326F18[state]
+  //   0x002F1000  state 0     shown; when +0x198 has run out and the
+  //                           animation ends, start fading
+  //   0x002F1050  state 1     fade out and stay hidden until the summon id
+  //                           DAT_0031DA1E equals +0x12A
+  //   0x002F1120  state 2     animation 1, fade in, +0x198 = +0x62 * 0x780,
+  //                           state 0
+  //
+  // +0x12A is a summon id here, not hit points: s14_e032 places three groups
+  // of four with 1, 6 and 4 -- the ids FUN_002DF018, FUN_002E65D0 and
+  // FUN_002E01F8 arm DAT_0031DA1E with -- so a field of crystals rises only
+  // while the matching summon is out.
+  inline constexpr std::uint32_t kFUN_002f08b8_fieldEffect = 0x002F08B8;
+  void FUN_002f08b8_field_effect(OriginalEntity &entity,
+                                 std::size_t slot,
+                                 const ActorEnvironment &environment,
+                                 ActorTrace &trace);
 
   // == Type 0x6D, the Lamp ==
   //

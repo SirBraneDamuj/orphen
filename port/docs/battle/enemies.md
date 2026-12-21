@@ -511,3 +511,91 @@ Against `savestates/s14_e005_entry.p2s` and `s14_e005_battle.p2s`: twelve
 -0.2/-0.1; a dive at +0.44 with all three followers; the 0x7D grabbing Orphen
 at 0.86 up; the promotion chain. Not verified frame for frame -- the AI's
 choices are random and the party's opening spell is missing in the port.
+
+## s14_e032: the ice crosses (0x83), the grabber (0x8D) and the elements
+
+The battle at the end of s03_e006 (`scene_change(32)` in body 0x3B2D). Four
+types had no port: three type 0x83 ice crosses, one type 0x8D grabber, the
+type 0x6E Fire Element in the middle of the floe, and twelve type 0x74 field
+crystals. Code in `original_ice_cross.*`, `original_grabber.*` and
+`original_element_object.*`.
+
+### Type 0x83, the ice cross
+
+FUN_00283830, twelve states at 0x00325A18. It hangs at its spawn height and
+bobs: the wrapper sweeps +0x1BC every frame and adds `0.0003125 * sin` to
++0x38, about 0.57 top to bottom over 180 frames. Its orders:
+
+- **2, the dive.** Only from more than 3.0 away and from above the target.
+  It flies off at 160 degrees to the bearing, climbing (state 3), turns
+  until it faces the dive heading, then falls at the target with +0x48 as
+  the acceleration, sweeping a box of `scale * 0.6` with attack record 0
+  (state 4). Once the target is 90 degrees behind it, the fall becomes the
+  climb home (state 5). Otherwise the order falls through to the idle.
+- **3, the volley.** Unless the target's DAT_0031DA6C word has bit 0x400.
+  It spins up (+0x158) and fires a type 0xDC shard off bone 1..4 (frame
+  counter & 3) every 0xF00 ticks, then spins down (state 7).
+- **0x11, appear.** Starts invisible (+0x134 = 3) and fades in while the spin
+  winds down, then takes its target cursor.
+
+A hit knocks it straight away from its target (state 8) and arcs it home
+(state 9); the last hit point tips it over and drops it (state 10), with an
+ice fountain where it lands.
+
+The shard, FUN_00284ca0, flies along +0x5C at the +0x1BC pitch, sweeps with
+the cross's record 1, and bursts on a hit or a wall. Every 0x40 ticks it
+drops a copy of itself in state 1, which shrinks away -- that is the trail.
+
+The two attack records are DAT_00355D80/84, gp globals -- not the 0x0058B1xx
+bank the other enemies use, and only two of them.
+
+### Type 0x8D, the grabber
+
+FUN_0028d560, nine states at 0x00325BB0. Every move starts with an arc
+toward the victim (animations 3 then 2) and ends with FUN_0028f078's arc back
+to the record's spawn point:
+
+- **2** rolls a coin (forced to "bite" when the target's +0x96 has bit 8):
+  the bite (state 2, animation 6 sweeps record 0) or the carry (state 3).
+- **3** is the stomp (state 4).
+- **The carry** leaps over the victim's head (0x8C0 ticks), seizes them
+  within 0.8 (animation 0x0E hangs them off bone 10 at -1.1, tilted -90
+  degrees, parent found by FUN_00248F18 with its own +0x95), rises at
+  30/32000 a tick, and throws them from bone 0x0D with record 1.
+- **The stomp** lands on the victim within 0.8, throws sixteen type 0x115
+  sparks (bones 3, 5, 7, 9, 26, 28, 30, 32, two modes each) on every loop
+  of animation 0x0C, and hits with record 2 if still within 1.0.
+
+**One enemy per party member.** FUN_00249520 writes the attacker's slot into
+the halfword at 0x0031D39E + victim.+0x95 * 100 and refuses when it is
+already taken; every move ends with FUN_002495A0 clearing it. The port does
+the read-modify-write through `DAT_0031d3c8_battleTableWord`.
+
+Hits while carrying someone cost hit points but do not interrupt.
+
+### The element objects, 0x6E..0x72 and 0x74
+
+FUN_002F0810 and FUN_002F08B8; detail in `original_element_object.h`. A hit
+on the Fire Element spends one of its hit points and sets it burning for one
+play of animation 2 -- a 1.5 box with its DAT_0058B970 row, so whoever stands
+in it burns -- then it fades out for `+0x62 * 0x780` ticks (1200 frames here)
+and comes back. The 0x74 crystals are hidden until **DAT_0031DA1E equals
+their +0x12A**: the summon id Bite of Lightning (1), Pinnacle of the Sun (4)
+and Dance of Ice (6) arm. The port does not arm DAT_0031DA1E yet, so the
+crystals never rise. On hardware DAT_0031DA1C -- the mask that gates the
+arming -- read 0 in this battle, so they did not rise there either; why it
+is 0 when FUN_00242DF0 ORs in placement bytes 04 06 is not understood.
+
+### Verified
+
+Against `savestates/s03_e006_battle_start.p2s`: the opening states and flags
+of all four types (cross state 1 animation 5, +0x04 = 9; grabber state 1;
+Fire Element state 0 with +0x62 = 20; crystals state 1, hidden); the
+crosses' bob range (hardware 1.45..1.98, port 1.49..1.98 for slot 11);
+a cross diving and the grabber landing a stomp on a party member within the
+first 600 frames on both. In the port the grabber also carries Sephy, the
+crosses fire volleys, and Orphen's attacks spend the Fire Element and it
+returns. Not compared frame for frame -- the AI's choices are random.
+
+Not ported: the DAT_00354E84 camera offer for a type 0x9F victim of an
+element, and the DAT_0031DA1E arming in the summons.

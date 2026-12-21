@@ -32,6 +32,7 @@ namespace orphen::ported::battle
 
 namespace orphen::ported::entity
 {
+  struct ElementDamageTable; // original_element_object.h
 
   // Native counterpart of src/FUN_00239ce0.c (0x00239ce0), the per-frame actor
   // update loop, and the two helpers it depends on. See
@@ -415,6 +416,18 @@ namespace orphen::ported::entity
     // state 0 runs after the battle's opening countdown gets its cursor here,
     // since the countdown only covers the records bound at that moment.
     std::function<void(std::size_t slot)> FUN_002d8948_attach_cursor;
+
+    // FUN_0023ee20 (untargetable = true) and FUN_0023ee88 (false), keyed by
+    // the entity's +0x95: raise or drop bit 0x40 of the record FUN_0023eba0(id,
+    // 0) finds, and dim (FUN_002d73c0) or show its +0x0D target cursor. The
+    // element objects take themselves out of the target list while they are
+    // spent and put themselves back when they reappear.
+    std::function<void(std::uint8_t id, bool untargetable)> FUN_0023ee20_set_untargetable;
+
+    // DAT_0058B970, the per-type damage rows the element objects hit with
+    // (original_element_object.h). Null in a harness without one, which makes
+    // a burst hit with an empty row.
+    const ElementDamageTable *DAT_0058b970_elementDamage = nullptr;
 
     // DAT_003253C0, the boss-battle target marker table. Handed over whole
     // rather than through callbacks because FUN_0027DC38 -- the crab fight's

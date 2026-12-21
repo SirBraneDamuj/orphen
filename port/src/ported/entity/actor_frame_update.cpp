@@ -2,6 +2,8 @@
 
 #include "ported/entity/original_battle_enemy.h"
 #include "ported/entity/original_tentacle_monster.h"
+#include "ported/entity/original_ice_cross.h"
+#include "ported/entity/original_grabber.h"
 #include "ported/entity/original_crab_boss.h"
 #include "ported/entity/original_mast_boss.h"
 #include "ported/entity/original_swarm_crab.h"
@@ -5247,9 +5249,11 @@ namespace orphen::ported::entity
   //    spell names starts the creature fading, and one more ends it.
   //
   // Not ported, and named where they belong: the flat veil the stage sits
-  // behind (see original_summon_stage.h) and DAT_0031DA1E, the first-time
-  // spirit-name banner -- three of the four arm it, nothing in the executable
-  // draws it, and the one function that reads it only counts its timer down.
+  // behind (see original_summon_stage.h) and DAT_0031DA1E, the summon id
+  // three of the summons arm (Bite 1, Pinnacle 4, Dance 6) when their
+  // DAT_0031DA1C bit is up. It was taken for a spirit-name banner; what reads
+  // it is type 0x74, the elemental field crystals, which rise while it
+  // matches their +0x12A (original_element_object.h).
 
   struct SummonSpell
   {
@@ -5598,11 +5602,12 @@ namespace orphen::ported::entity
         static_cast<std::int16_t>(pool.slot(static_cast<std::size_t>(casterIndex)).byte95));
   }
 
-  // DAT_0031DA1E and DAT_0031DA20: the first-time spirit-name banner, armed for
-  // sixty frames when DAT_0031DA1C's bit for this spirit is up. **Not ported**:
-  // nothing in the executable draws it -- the only reader is FUN_0023FD30's
-  // timer countdown -- so there is no display to feed. Left as a named gap
-  // rather than an approximation.
+  // DAT_0031DA1E and DAT_0031DA20: the summon id, armed for sixty frames when
+  // DAT_0031DA1C's bit for this spirit is up; FUN_0023FD30 counts the timer
+  // down and clears it. **Not ported.** It is not a banner: the reader is type
+  // 0x74 (FUN_002F08B8 state 1), whose crystals rise while it equals their
+  // +0x12A. In s14_e032 DAT_0031DA1C reads 0 on hardware, so nothing arms it
+  // there either.
   void summon_banner(const SummonSpell &) {}
 
   // FUN_002E2D38 and its three siblings again, with the summon branch closed:
@@ -5774,7 +5779,7 @@ namespace orphen::ported::entity
   // brightening, back to 0 and gone. 3 is tested and never written.
   //
   // Not ported, as with the other summons: FUN_002D7038's veil quad
-  // (colour 0xF0014), the spirit-name banner (DAT_0031DA1E/20, armed at the
+  // (colour 0xF0014), the summon id (DAT_0031DA1E/20 = 6, armed at the
   // blast when DAT_0031DA1C bit 0x40 is up), the pad rumble, and DAT_00355E18,
   // which is armed to 600 frames on entry and read by nothing.
   struct DanceSummonGlobals
@@ -6873,8 +6878,8 @@ namespace orphen::ported::entity
     }
     if ((entity.flagsAa & 0xF00u) == 0x200 && (entity.flags06 & 4u) != 0)
     {
-      // DAT_0031DA1E = 1: the spirit-name banner. Not ported -- nothing draws
-      // it; see the four above.
+      // DAT_0031DA1E = 1 when DAT_0031DA1C bit 2 is up: the summon id type
+      // 0x74 waits for. Not ported; see summon_banner.
     }
     if (summon_marker(entity, 0x300))
     {
@@ -8847,6 +8852,16 @@ namespace orphen::ported::entity
     case 0x00239FB8u: // LAB_00239fb8, type 0x49, the battle logo
     case kFUN_0026d988_iceSpike66: // type 0x66, an ice spike
     case kFUN_0026e078_iceSpike67: // type 0x67, a hanging one
+    case kFUN_00283830_enemy83:    // type 0x83, the s14_e032 ice cross
+    case kFUN_00284ca0_iceShard:   // type 0xDC, the shard it fires
+    case kFUN_0028d560_enemy8d:    // type 0x8D, the s14_e032 grabber
+    case kFUN_002ed120_stompSpark: // type 0x115, the sparks its stomp throws
+    case 0x002F11E0u:              // types 0x6E..0x72, `j FUN_002f0810`
+    case 0x002F11E8u:
+    case 0x002F11F0u:
+    case 0x002F11F8u:
+    case 0x002F1200u:
+    case 0x002F1210u:              // type 0x74, `j FUN_002f08b8`
       return true;
     default:
       return false;
@@ -9051,6 +9066,22 @@ namespace orphen::ported::entity
       return "FUN_0026d988 (ice spike 0x66)";
     case kFUN_0026e078_iceSpike67:
       return "FUN_0026e078 (hanging ice spike 0x67)";
+    case kFUN_00283830_enemy83:
+      return "FUN_00283830 (ice cross 0x83)";
+    case kFUN_00284ca0_iceShard:
+      return "FUN_00284ca0 (ice shard 0xdc)";
+    case kFUN_0028d560_enemy8d:
+      return "FUN_0028d560 (grabber 0x8d)";
+    case kFUN_002ed120_stompSpark:
+      return "FUN_002ed120 (stomp spark 0x115)";
+    case 0x002F11E0u:
+    case 0x002F11E8u:
+    case 0x002F11F0u:
+    case 0x002F11F8u:
+    case 0x002F1200u:
+      return "FUN_002f0810 (element object 0x6e-0x72)";
+    case 0x002F1210u:
+      return "FUN_002f08b8 (field effect 0x74)";
     default:
       return nullptr;
     }
@@ -9434,6 +9465,28 @@ namespace orphen::ported::entity
         break;
       case 0x00296030u:
         FUN_00296030_tentacle93(entity, slot, slotEnvironment, trace);
+        break;
+      case kFUN_00283830_enemy83:
+        FUN_00283830_ice_cross83(entity, slot, slotEnvironment, trace);
+        break;
+      case kFUN_00284ca0_iceShard:
+        FUN_00284ca0_ice_shard(entity, slot, slotEnvironment);
+        break;
+      case kFUN_0028d560_enemy8d:
+        FUN_0028d560_grabber8d(entity, slot, slotEnvironment, trace);
+        break;
+      case kFUN_002ed120_stompSpark:
+        FUN_002ed120_stomp_spark(entity, slot, slotEnvironment);
+        break;
+      case 0x002F11E0u:
+      case 0x002F11E8u:
+      case 0x002F11F0u:
+      case 0x002F11F8u:
+      case 0x002F1200u:
+        FUN_002f0810_element(entity, slot, slotEnvironment, trace);
+        break;
+      case 0x002F1210u:
+        FUN_002f08b8_field_effect(entity, slot, slotEnvironment, trace);
         break;
       case 0x00249610u:
         if (slotEnvironment.FUN_00249610_battle_update)

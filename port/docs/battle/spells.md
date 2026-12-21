@@ -463,8 +463,10 @@ Not ported, and named at the call sites:
   that submits a raw packet that early, and the two halves that carry the
   effect, the map fade cap and the per-entity `+0x134`, are both in. Its alpha
   is still tracked so the frame-smear handoff stays faithful.
-- `DAT_0031DA1E`, the first-time spirit-name banner. Four of the five arm it;
-  nothing in the executable draws it, and its only reader counts its timer down.
+- `DAT_0031DA1E`, the summon id, armed for sixty frames when the spirit's
+  `DAT_0031DA1C` bit is up. Once read as a spirit-name banner; its real reader
+  is type 0x74, the elemental field crystals, which rise while it equals their
+  +0x12A (see enemies.md, s14_e032).
 
 ## The barrier was attached to the caster's hand
 

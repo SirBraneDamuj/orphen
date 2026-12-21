@@ -672,6 +672,38 @@ namespace orphen::ported::entity
     std::uint32_t tentaclePath1bc = 0;      // +0x1BC: its encounter path record, 0 = none.
     std::uint32_t tentaclePathTicks1c0 = 0; // +0x1C0: how far round the lap, in ticks.
 
+    // Type 0x83's block, the s14_e032 ice cross (original_ice_cross.h). The
+    // same overlay again; +0x19C is a pointer in the original, a slot here.
+    std::int32_t crossTarget19c = -1;              // +0x19C: who it is aimed at.
+    std::array<float, 3> crossHome1a4{};           // +0x1A4/8/AC: spawn x, z, height.
+    float crossHeading1b0 = 0.0f;                  // +0x1B0: travel heading.
+    float crossAim1b4 = 0.0f;                      // +0x1B4: the heading it turns toward.
+    float crossSpeed1b8 = 0.0f;                    // +0x1B8: speed, or spin rate.
+    float crossPhase1bc = 0.0f;                    // +0x1BC: bob phase; state 9's pitch.
+    std::uint16_t crossTimer1c0 = 0;               // +0x1C0: shot / fade-in timer.
+    // Type 0xDC, the shard it fires (FUN_00284ca0).
+    float shardSpeed1b8 = 0.0f;                    // +0x1B8: distance per tick.
+    float shardPitch1bc = 0.0f;                    // +0x1BC: climb angle.
+
+    // Type 0x8D's block, the s14_e032 grabber (original_grabber.h). +0x1A4 and
+    // +0x1A8 are pointers in the original, slots here.
+    float grabberAim19c = 0.0f;                    // +0x19C: the facing it turns to.
+    float grabberReach1a0 = 0.0f;                  // +0x1A0: 60, 30 or 50, a speed.
+    std::int32_t grabberTarget1a4 = -1;            // +0x1A4: its victim.
+    std::int32_t grabberHeld1a8 = -1;              // +0x1A8: the victim it is holding.
+    std::array<float, 3> grabberArcX1ac{};         // +0x1AC: Bezier, x
+    std::array<float, 3> grabberArcZ1b8{};         // +0x1B8: Bezier, z
+    std::array<float, 3> grabberArcY1c4{};         // +0x1C4: Bezier, height
+    std::int16_t grabberTotal1d0 = 0;              // +0x1D0: the arc's length in ticks.
+    // Type 0x115, the sparks its slam throws (FUN_002ed120).
+    std::int16_t sparkBlink198 = 0;                // +0x198: blink period, 0 = none.
+    std::int16_t sparkBlinkTimer19a = 0;           // +0x19A
+    std::int16_t sparkLife19c = 0;                 // +0x19C: the life +0x62 started at.
+
+    // The element objects, types 0x6E..0x72 and 0x74 (original_element_object.h).
+    std::int32_t elementTimer198 = 0;              // +0x198: ticks until it fades back.
+    std::int16_t elementFade19c = 0;               // +0x19C: fade ramp, 0x319C down.
+
     // Type 0x1E6, the streak a pass sheds -- the same overlay again, on a
     // different entity. FUN_0029E4F8 stamps the three; FUN_0029E668 is the only
     // thing that ever moves one, because 0x1E6's own dispatch entry is the

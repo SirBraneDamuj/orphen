@@ -1073,6 +1073,34 @@ namespace orphen::port
     { return battleEncounter_.FUN_00266ce8_sample_path(record, t); };
     environment.FUN_002d8948_attach_cursor = [this](std::size_t slot)
     { battleParty_.FUN_002d8948_attach_cursor(battleEnvironment(), battleEncounter_, slot); };
+    environment.FUN_0023ee20_set_untargetable = [this](std::uint8_t id, bool untargetable)
+    {
+      // FUN_0023EE20 / FUN_0023EE88: record +0x38 bit 0x40, and the +0x0D
+      // cursor dimmed (FUN_002D73C0) -- or shown and undimmed.
+      const std::uint32_t record = battleEncounter_.FUN_0023eba0_find(id, false);
+      if (record == 0)
+      {
+        return;
+      }
+      const auto flags = battleEncounter_.read<std::uint32_t>(record + 0x38);
+      battleEncounter_.write<std::uint32_t>(record + 0x38, untargetable ? (flags | 0x40u) : (flags & ~0x40u));
+      const auto cursor = battleEncounter_.read<std::uint8_t>(record + 0x0D);
+      if (cursor == 0 || cursor >= entityPool_.slotCount())
+      {
+        return;
+      }
+      auto &marker = entityPool_.slot(cursor);
+      if (untargetable)
+      {
+        marker.cursorFlags198 = static_cast<std::uint8_t>(marker.cursorFlags198 | 0x20u);
+      }
+      else
+      {
+        marker.halfword08 = static_cast<std::uint16_t>(marker.halfword08 & 0xFFFEu);
+        marker.cursorFlags198 = static_cast<std::uint8_t>(marker.cursorFlags198 & 0xDFu);
+      }
+    };
+    environment.DAT_0058b970_elementDamage = &DAT_0058b970_elementDamage_;
     // FUN_002f1380: place, size and un-hide the one shared hit effect. The
     // entity it moves is the battle module's DAT_0031DAD0; the word it raises
     // is the runtime's DAT_00355588. FUN_002deae8 calls it every frame Bite of

@@ -354,3 +354,277 @@ namespace orphen::ported::entity
   }
 
 } // namespace orphen::ported::entity
+
+namespace orphen::ported::entity
+{
+  namespace
+  {
+    // The fade both families share: 0x319C down by 20 a tick, shown as
+    // +0x134 = ramp / 100, and finished below 300.
+    inline constexpr std::int16_t kFadeStart = 0x319C;
+    inline constexpr std::int16_t kFadeEnd = 300;
+    inline constexpr std::int32_t kRespawnUnit = 0x780;
+    inline constexpr float kElementReach = 1.5f;
+    inline constexpr float kElementBurstScale = 0.5f;
+
+    std::int16_t stepFade(OriginalEntity &entity, std::uint32_t frameTicks)
+    {
+      entity.elementFade19c = static_cast<std::int16_t>(
+          static_cast<std::uint16_t>(entity.elementFade19c) - static_cast<std::uint16_t>(frameTicks * 20u));
+      return entity.elementFade19c;
+    }
+
+    // 0x002F0EB8 (types 0x6E..0x72, state 1) and the first half of 0x002F1050
+    // (type 0x74, state 1): count +0x198 down to state 2, fading out meanwhile.
+    // Returns true when the timer moved it to state 2.
+    bool LAB_002f0eb8_spent(OriginalEntity &entity, std::uint32_t frameTicks)
+    {
+      if (entity.elementTimer198 != 0)
+      {
+        entity.elementTimer198 -= static_cast<std::int32_t>(frameTicks);
+        if (entity.elementTimer198 < 1)
+        {
+          entity.elementFade19c = kFadeStart;
+          entity.state60 = 2;
+          entity.elementTimer198 = 0;
+          return true;
+        }
+      }
+      if (entity.elementFade19c != 0)
+      {
+        entity.fadeLevel134 = static_cast<std::uint8_t>(entity.elementFade19c / 100);
+        if (stepFade(entity, frameTicks) < kFadeEnd)
+        {
+          entity.elementFade19c = 0;
+          entity.halfword08 = static_cast<std::uint16_t>(entity.halfword08 | 1u);
+        }
+      }
+      return false;
+    }
+
+    // The fade in, shared by 0x002F0F50 and 0x002F1120. True when it finished.
+    bool fadeIn(OriginalEntity &entity, std::uint32_t frameTicks)
+    {
+      entity.halfword08 = static_cast<std::uint16_t>(entity.halfword08 & 0xFFFEu);
+      if (entity.elementFade19c == 0)
+      {
+        return false;
+      }
+      entity.fadeLevel134 = static_cast<std::uint8_t>(0x87 - entity.elementFade19c / 100);
+      if (stepFade(entity, frameTicks) >= kFadeEnd)
+      {
+        return false;
+      }
+      entity.fadeLevel134 = 0;
+      entity.elementFade19c = 0;
+      entity.state60 = 0;
+      return true;
+    }
+
+    // FUN_002F08F8, state 0.
+    void FUN_002f08f8_standing(OriginalEntity &entity, std::size_t slot, const ActorEnvironment &environment)
+    {
+      if (entity.pendingDamageBe != 0)
+      {
+        entity.pendingDamageBe = 0;
+        if ((entity.halfword04 & 0x10u) == 0)
+        {
+          FUN_00225bc8_set_animation(entity, 2);
+          const auto hitPoints = static_cast<std::int16_t>(entity.staggerTimer12a);
+          entity.descriptorFlags02 =
+              static_cast<std::uint16_t>((entity.descriptorFlags02 & 0xFFF7u) | 0x1000u);
+          entity.halfword04 = static_cast<std::uint16_t>(entity.halfword04 | 0x10u);
+          entity.staggerTimer12a = static_cast<std::uint16_t>(hitPoints - 1);
+          if (environment.DAT_00354ec0_markerTable == 0 && hitPoints != 1 &&
+              environment.FUN_0023ee20_set_untargetable)
+          {
+            environment.FUN_0023ee20_set_untargetable(entity.byte95, true);
+          }
+          FUN_00215e48_clear_hit_set(entity);
+          return;
+        }
+      }
+      if (entity.animationA0 != 2)
+      {
+        return;
+      }
+      if (environment.hitTest != nullptr)
+      {
+        orphen::ported::resource::HitParameters parameters{};
+        if (environment.DAT_0058b970_elementDamage != nullptr &&
+            entity.typeId00 < ElementDamageTable::kRowCount)
+        {
+          const auto &row = environment.DAT_0058b970_elementDamage->rows[entity.typeId00];
+          parameters = orphen::ported::resource::HitParameters::unpack(
+              static_cast<std::uint32_t>(row.elementMask) |
+              (static_cast<std::uint32_t>(row.power) << 16) |
+              (static_cast<std::uint32_t>(row.byte03) << 24));
+        }
+        const std::array<float, 6> box{entity.positionX20 - kElementReach, entity.positionX20 + kElementReach,
+                                       entity.positionZ24 - kElementReach, entity.positionZ24 + kElementReach,
+                                       entity.positionY28 - kElementReach, entity.positionY28 + kElementReach};
+        const std::int8_t contacts =
+            FUN_00215ac8_box_hit_test(entity, slot, box, parameters, *environment.hitTest);
+        if (contacts != 0 && environment.hitTest->DAT_003151c8_hitList != nullptr &&
+            environment.entityPool != nullptr)
+        {
+          // The original walks all 256 entries of DAT_003151C8 and takes the
+          // positive ones -- slot 0 never gets a burst. The 0x9F camera offer
+          // is not ported (see the header).
+          int bursts = 0;
+          const auto &hitList = *environment.hitTest->DAT_003151c8_hitList;
+          for (std::size_t index = 0; index < hitList.size() && index < 0x100; ++index)
+          {
+            const auto victimSlot = static_cast<std::int16_t>(hitList[index]);
+            if (victimSlot <= 0 || bursts >= 5)
+            {
+              continue;
+            }
+            const OriginalEntity &victim = environment.entityPool->slot(static_cast<std::size_t>(victimSlot));
+            FUN_002d6ce0_spawn_burst(kElementBurstScale, kElementBurstScale, 1, victim.positionX20,
+                                     victim.positionZ24, victim.positionY28 + victim.height58 * 0.5f,
+                                     environment);
+            ++bursts;
+          }
+        }
+      }
+      if ((entity.flags06 & 1u) != 0)
+      {
+        FUN_00225bc8_set_animation(entity, 0);
+        entity.state60 = 1;
+        entity.elementFade19c = kFadeStart;
+        entity.elementTimer198 =
+            static_cast<std::int32_t>(static_cast<std::int16_t>(entity.fadeRamp62)) * kRespawnUnit;
+        if (static_cast<std::int16_t>(entity.staggerTimer12a) < 1)
+        {
+          FUN_00265ec0_destroy_entity(slot, environment);
+        }
+      }
+    }
+
+    // 0x002F0F50, state 2.
+    void LAB_002f0f50_return(OriginalEntity &entity, const ActorEnvironment &environment)
+    {
+      if (!fadeIn(entity, environment.frameTicks))
+      {
+        return;
+      }
+      entity.descriptorFlags02 =
+          static_cast<std::uint16_t>((entity.descriptorFlags02 | 8u) & 0xEFFFu);
+      entity.halfword04 = static_cast<std::uint16_t>(entity.halfword04 & 0xFFEFu);
+      if (environment.DAT_00354ec0_markerTable == 0 && entity.staggerTimer12a != 0 &&
+          environment.FUN_0023ee20_set_untargetable)
+      {
+        environment.FUN_0023ee20_set_untargetable(entity.byte95, false);
+      }
+    }
+
+    // DAT_0031DA1E, the summon id a summon arms (a signed byte).
+    std::int8_t DAT_0031da1e_summonId(const ActorEnvironment &environment)
+    {
+      if (!environment.DAT_0031d3c8_battleTableWord)
+      {
+        return 0;
+      }
+      return static_cast<std::int8_t>((environment.DAT_0031d3c8_battleTableWord(0x0031DA1C) >> 16) & 0xFFu);
+    }
+  } // namespace
+
+  void FUN_002f0810_element(OriginalEntity &entity,
+                            std::size_t slot,
+                            const ActorEnvironment &environment,
+                            ActorTrace &trace)
+  {
+    if (environment.dispatchTable == nullptr)
+    {
+      return;
+    }
+    const std::uint16_t state = entity.state60;
+    const std::uint32_t handlerAddress =
+        environment.dispatchTable->stateHandler(kPTR_FUN_00326ef8_elementStates, kElementStateCount, state);
+    entity.halfword04 = static_cast<std::uint16_t>(entity.halfword04 | 1u);
+    bool implemented = true;
+    switch (state)
+    {
+    case 0:
+      FUN_002f08f8_standing(entity, slot, environment);
+      break;
+    case 1:
+      LAB_002f0eb8_spent(entity, environment.frameTicks);
+      break;
+    case 2:
+      LAB_002f0f50_return(entity, environment);
+      break;
+    default:
+      implemented = false;
+      break;
+    }
+    trace.recordStateDispatch(entity.typeId00, state, handlerAddress, implemented);
+    entity.pendingDamageBe = 0;
+  }
+
+  void FUN_002f08b8_field_effect(OriginalEntity &entity,
+                                 std::size_t slot,
+                                 const ActorEnvironment &environment,
+                                 ActorTrace &trace)
+  {
+    (void)slot;
+    if (environment.dispatchTable == nullptr)
+    {
+      return;
+    }
+    const std::uint16_t state = entity.state60;
+    const std::uint32_t handlerAddress = environment.dispatchTable->stateHandler(
+        kPTR_LAB_00326f18_fieldEffectStates, kElementStateCount, state);
+    entity.halfword04 = static_cast<std::uint16_t>(entity.halfword04 | 0x11u);
+    bool implemented = true;
+    switch (state)
+    {
+    case 0:
+      // 0x002F1000.
+      entity.halfword08 = static_cast<std::uint16_t>(entity.halfword08 & 0xFFFEu);
+      if (entity.elementTimer198 != 0)
+      {
+        entity.elementTimer198 -= static_cast<std::int32_t>(environment.frameTicks);
+        if (entity.elementTimer198 < 1)
+        {
+          entity.elementTimer198 = 0;
+        }
+      }
+      else if ((entity.flags06 & 1u) != 0)
+      {
+        entity.elementFade19c = kFadeStart;
+        entity.state60 = 1;
+      }
+      break;
+    case 1:
+      // 0x002F1050.
+      if (LAB_002f0eb8_spent(entity, environment.frameTicks))
+      {
+        break;
+      }
+      if (DAT_0031da1e_summonId(environment) == static_cast<std::int16_t>(entity.staggerTimer12a) &&
+          entity.elementFade19c == 0)
+      {
+        entity.elementFade19c = kFadeStart;
+        entity.state60 = 2;
+        entity.halfword08 = static_cast<std::uint16_t>(entity.halfword08 & 0xFFFEu);
+      }
+      break;
+    case 2:
+      // 0x002F1120.
+      entity.animationA0 = 1;
+      if (fadeIn(entity, environment.frameTicks))
+      {
+        entity.elementTimer198 =
+            static_cast<std::int32_t>(static_cast<std::int16_t>(entity.fadeRamp62)) * kRespawnUnit;
+      }
+      break;
+    default:
+      implemented = false;
+      break;
+    }
+    trace.recordStateDispatch(entity.typeId00, state, handlerAddress, implemented);
+  }
+
+} // namespace orphen::ported::entity

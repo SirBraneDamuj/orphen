@@ -97,6 +97,18 @@ namespace orphen::ported::entity
   constexpr std::size_t kEnemy7cStateCount = 10;
   constexpr std::uint32_t kPTR_FUN_00325840_enemy7dStates = 0x00325840;
   constexpr std::size_t kEnemy7dStateCount = 9;
+  // Types 0x83 and 0x8D, s14_e032's ice cross and grabber. Twelve and nine
+  // handlers: 0x00325A48 is already a float (-0.004) and 0x00325BD4 is null.
+  constexpr std::uint32_t kPTR_FUN_00325a18_enemy83States = 0x00325A18;
+  constexpr std::size_t kEnemy83StateCount = 12;
+  constexpr std::uint32_t kPTR_FUN_00325bb0_enemy8dStates = 0x00325BB0;
+  constexpr std::size_t kEnemy8dStateCount = 9;
+  // The element objects: PTR_FUN_00326EF8 for types 0x6E..0x72 (FUN_002F0810)
+  // and PTR_LAB_00326F18 for type 0x74 (FUN_002F08B8). Three handlers each;
+  // the fourth word of both is null.
+  constexpr std::uint32_t kPTR_FUN_00326ef8_elementStates = 0x00326EF8;
+  constexpr std::uint32_t kPTR_LAB_00326f18_fieldEffectStates = 0x00326F18;
+  constexpr std::size_t kElementStateCount = 3;
 
   // 0x0025ABB8: `jr ra; nop`, verified in the executable.
   constexpr std::uint32_t kLAB_0025abb8_noOp = 0x0025ABB8;
