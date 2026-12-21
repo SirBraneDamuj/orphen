@@ -63,10 +63,13 @@ namespace
                  "                  drawn is a renderer bug.\n"
                  "  --scr-dump <p>  write the decoded scene script blob out, exactly as\n"
                  "                  the interpreter sees it.\n"
-                 "  --battle-logo   bring back the JP battle logo: 98 calls in 52\n"
-                 "                  battles, 13 switched back on and 85 put back in\n"
-                 "                  from the JP scripts. Not original US behaviour;\n"
-                 "                  off by default.\n"
+                 "  --no-battle-logo\n"
+                 "                  run the US battle scripts as shipped, without the\n"
+                 "                  JP battle logo. By default the port brings it\n"
+                 "                  back: 98 calls in 52 battles, 13 switched back on\n"
+                 "                  and 85 put back in from the JP scripts. Not\n"
+                 "                  original US behaviour. --battle-logo is still\n"
+                 "                  accepted and changes nothing.\n"
                  "  --no-scr-tick   stop running the scene script's per-frame entry\n"
                  "                  and its object-script slots. On by default.\n"
                  "  --actor-report  print which actor behavior each spawned entity\n"
@@ -455,9 +458,9 @@ namespace
         config.entityBoundTextureOnly = true;
         continue;
       }
-      if (argument == "--battle-logo")
+      if (argument == "--battle-logo" || argument == "--no-battle-logo")
       {
-        config.battleLogo = true;
+        config.battleLogo = argument == "--battle-logo";
         continue;
       }
       if (argument == "--scr-dump")

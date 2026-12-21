@@ -436,7 +436,7 @@ reached whose handler is missing.
 not at first, and a capture "during a guard" was quietly of a character standing
 still. Both loops now apply the same synthetic hold.
 
-## The battle logo, and `--battle-logo`
+## The battle logo, and `--no-battle-logo`
 
 The JP release puts up a "Sorcerous Stabber ORPHEN" cut-in at the start of a
 battle; the US release does not. Opcode `0xDF` (`FUN_00264FA0` ->
@@ -453,8 +453,12 @@ The US scripts never reach `0xDF`. Diffing `scr_jp/` against the US disc with
 `tools/scrdis` (2026-10-25): JP calls it 120 times in 52 battle scenes, the US
 scripts keep 13 of those -- s14_e001..e004 and e024..e030 -- each inside
 `if (0 == 1)`, and deleted the other 85, along with the setup lines and the
-90-frame wait around them. `--battle-logo` puts all 98 back at script load,
-after checking each site byte for byte. It is a port option, off by default.
+90-frame wait around them. The port puts all 98 back at script load, after
+checking each site byte for byte. That is a port option, not US behaviour, and
+it is **on by default** (since 2026-12-20; it was `--battle-logo`, off).
+`--no-battle-logo` runs the US scripts as shipped, which is the run to use when
+comparing a battle against the US disc in PCSX2; `--battle-logo` is still
+accepted and does nothing.
 `python -m tools.scrdis.battle_logo` finds both kinds of site from the US disc
 and prints the port's two tables.
 

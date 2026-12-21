@@ -203,9 +203,10 @@ namespace orphen::port
     // --scr-dump <path>: write the scene script blob out exactly as the
     // interpreter sees it, so its bytecode can be read outside the runtime.
     std::string scrDumpPath;
-    // --battle-logo: flip the `if (0 == 1)` around the 13 battle-logo calls
-    // the US scripts kept. A port option, not US behaviour.
-    bool battleLogo = false;
+    // Bring back the JP battle logo: flip the `if (0 == 1)` around the 13
+    // battle-logo calls the US scripts kept and put the 85 deleted ones back.
+    // A port option, not US behaviour, but on unless --no-battle-logo.
+    bool battleLogo = true;
     // --dump-map-textures <dir>: write the decoded map texture pages out as PAM
     // and stop caring about them. Empty means no dump.
     std::string dumpMapTexturesPath;
