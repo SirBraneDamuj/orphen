@@ -355,6 +355,60 @@ degrees, yaw 0 along +x, positive pitch looking up). Pass that back with
 `--screenshot` to photograph the same view; `--fly-camera game` starts on the
 game camera.
 
+#### Object gallery
+
+GALLERY > OBJECT GALLERY swaps the scene for a shelf holding one of every
+entity type the scene has spawned, on an empty floor under a neutral light,
+posed by their own animations (`src/runtime/object_gallery.*`,
+`src/harness/map_viewer_gallery.cpp`). It has no counterpart in the original.
+
+- **What is on it.** Every type `FUN_00229c40` has initialised since the scene
+  loaded (the pool keeps that list, `typesInitializedSinceReset`), so something
+  spawned and released earlier is still there. On top of that comes whatever is
+  in the pool now under a type it was given later, plus the lead. The roles
+  `0x37` and `0x38` are left out: they are stamped over a real type, and that
+  real type is what goes on the shelf. Sorted by type id. Sprite strips (`+0x02`
+  bit `0x200`) are left off and listed as such, because `FUN_0020f3e0` draws them
+  as billboards in the game camera's view space. A scene shows more the further
+  it has run, so open it after a cutscene to see the cutscene's props.
+- **It leaves the scene alone.** The gallery has its own `EntityPool`, its own
+  `EntityModelStore` and its own pose filters. Its texture cache starts as a copy
+  of the scene's and binds its types into the copy, so a model that reaches past
+  its own sheet, to a map page in slots 0..9 or a boot bind from 32 up, finds
+  what it finds in the scene. The scene's cache is never written. While the
+  gallery is open `PortRuntime::update` steps only the shelf: no frame counter,
+  script or actors. Going back picks the scene up on the frame it left off.
+- **What runs is animation, not behaviour.** `FUN_00225bc8` picks the animation,
+  `FUN_00225c90` walks its timeline at the simulation rate, and `FUN_0020d618`
+  with `FUN_0020d188`'s filter poses it. The draw is `drawObjectModel`, the same
+  path the scene uses. No behaviour handler runs, so nothing moves, spawns
+  children or fades, and a character's separate head entity (type `0x27`) stands
+  on the shelf beside the body rather than on it.
+- **The cache is the game's size**, 14 slots in the default bank and 16 in the
+  alt. A scene's own types fit, because they fit on hardware. A type that does not
+  fit draws untextured and says so in the panel.
+- **Layout.** Each type is posed once at the origin and its posed bounds
+  measured. The shelf is then filled in rows, front to back, left to right in
+  list order, and every row is centred. Everything faces `-y`, toward the camera's
+  starting heading.
+
+The panel steps the selection (`<` `>`, or a row of the list) and the camera
+glides to it. SHOW ALL pulls back over the whole shelf, fitting its width to the
+view. Below that are the selected type's mesh, texture and slot, and ANIM `<` `>`,
+PAUSE, STEP and RESTART for its animation. `A`/`D` step the selection and
+`W`/`S` the animation. Right-drag orbits and the wheel zooms. BACK TO SCENE, the
+panel's `X`, the menu item and `F1` all go back.
+
+`--gallery` opens it once the scene has run a step. `--gallery-at <frame>`
+opens it after that many steps instead, and `--gallery-type <hex>` starts on a
+type. Opening prints the shelf: each type's mesh, texture, slot, animation
+count and size, and what was left off and why. For example, the crab boss:
+
+```sh
+port/build/msvc-Release/orphen_port.exe --disc-root disc --scene s14_e001 --no-audio \
+  --gallery-at 300 --gallery-type 7f --screenshot crab.ppm:400
+```
+
 ### Fast forward
 
 Holding `P`, or the pad's right trigger, runs the simulation as fast as the

@@ -7,6 +7,7 @@
 #include "harness/entity_tree.h"
 #include "harness/harness_menu.h"
 #include "harness/fly_camera.h"
+#include "harness/object_gallery_view.h"
 #include "runtime/input_state.h"
 #include "ported/camera/original_camera_state.h"
 #include "ported/entity/original_climb_graph.h"
@@ -275,6 +276,19 @@ namespace orphen::harness
     // The inspector window's picture, into whatever window is current.
     void renderEntityInspector(int framebufferWidth, int framebufferHeight) const;
     void render(int framebufferWidth, int framebufferHeight) const;
+
+    // The object gallery (runtime/object_gallery.h). The runtime builds the
+    // shelf and opens it here; while it is open render() draws the shelf
+    // instead of the scene, on an empty floor through an orbit camera the
+    // viewer owns. It rides the fly view's menus, so opening it turns the fly
+    // camera on, and turning that off closes it.
+    void setGalleryActive(bool active);
+    bool galleryActive() const { return galleryActive_; }
+    // Every step while open: the shelf's description, its posed models, and the
+    // texture cache those models were bound into.
+    void setGalleryFrame(GalleryView view,
+                         orphen::port::SceneObjectViewList objects,
+                         const orphen::ported::resource::TextureSlotCache *textures);
     // FUN_0025d0e0's output: the full-screen fade quad's colour and coverage.
     // Drawn over the scene and under both debug overlays, which is where the
     // original's own overlay sits relative to the debug text.
@@ -519,6 +533,43 @@ namespace orphen::harness
     bool &toolPanelVisible(ToolPanelKind kind);
     bool toolPanelVisible(ToolPanelKind kind) const;
     void drawMenusAndPanels(int framebufferWidth, int framebufferHeight) const;
+
+    // The object gallery's half. See setGalleryActive.
+    struct GalleryOrbit
+    {
+      orphen::ported::psm2::Vec3 target{};
+      float distance = 4.0f;
+    };
+    bool galleryActive_ = false;
+    GalleryView galleryView_;
+    orphen::port::SceneObjectViewList galleryObjects_;
+    const orphen::ported::resource::TextureSlotCache *galleryTextures_ = nullptr;
+    FlyCamera galleryCamera_;
+    GalleryOrbit galleryOrbit_;
+    GalleryOrbit galleryOrbitGoal_;
+    float galleryYaw_ = 1.5707964f;
+    float galleryPitch_ = -0.2f;
+    bool galleryShowingAll_ = false;
+    // The shelf index the goal was last aimed at; -1 snaps on the next frame.
+    int galleryFramedIndex_ = -1;
+    bool gallerySnapPending_ = true;
+    // A/D and W/S are read as presses, from the fly camera's held axes.
+    float galleryPreviousMoveRight_ = 0.0f;
+    float galleryPreviousMoveForward_ = 0.0f;
+    mutable std::vector<unsigned int> gallerySlotTextureIds_;
+    mutable std::map<unsigned int, unsigned int> galleryClutBankTextureIds_;
+    mutable std::uint64_t galleryUploadedGeneration_ = 0;
+    mutable bool galleryTexturesDirty_ = true;
+    void updateGallery(float deltaSeconds, const orphen::port::InputSnapshot &input);
+    void aimGalleryCamera(bool snap);
+    void placeGalleryCamera();
+    void renderGalleryPass(int framebufferWidth, int framebufferHeight) const;
+    void ensureGalleryTexturesUploaded() const;
+    void releaseGalleryTextures() const;
+    unsigned int galleryClutBankTexture(int slot, int bank) const;
+    // How much of the window's left the gallery panel takes, in pixels; the
+    // shelf is drawn in the rest.
+    int galleryPanelWidthPixels() const;
     std::vector<HarnessRequest> harnessRequests_;
     // The pointer as of the last update, for hover highlights in render().
     bool pointerInWindow_ = false;

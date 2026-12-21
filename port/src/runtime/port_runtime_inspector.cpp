@@ -217,9 +217,130 @@ namespace orphen::port
       case Request::Kind::SelectMap:
         FUN_00268e20_select_map(request.mapSection, request.mapPosition);
         break;
+      case Request::Kind::ToggleGallery:
+        setGalleryOpen(!galleryOpen());
+        break;
+      case Request::Kind::GallerySelect:
+      case Request::Kind::GalleryAnimation:
+      case Request::Kind::GalleryPlay:
+      case Request::Kind::GalleryStep:
+      case Request::Kind::GalleryRestart:
+        if (!galleryOpen())
+        {
+          break;
+        }
+        if (request.kind == Request::Kind::GallerySelect)
+        {
+          if (request.delta != 0)
+          {
+            gallery_->selectRelative(request.delta);
+          }
+          else
+          {
+            gallery_->select(request.slot);
+          }
+        }
+        else if (request.kind == Request::Kind::GalleryAnimation)
+        {
+          gallery_->cycleAnimation(request.delta);
+        }
+        else if (request.kind == Request::Kind::GalleryPlay)
+        {
+          gallery_->togglePlaying();
+        }
+        else if (request.kind == Request::Kind::GalleryStep)
+        {
+          gallery_->stepOnce();
+        }
+        else
+        {
+          gallery_->restartAnimation();
+        }
+        publishGallery();
+        break;
       }
     }
     return !requests.empty();
+  }
+
+  // ------------------------------------------------------- the object gallery
+
+  void PortRuntime::setGalleryOpen(bool open)
+  {
+    if (!open)
+    {
+      if (mapViewer_.galleryActive())
+      {
+        std::cout << "[gallery] back to the scene at frame " << frameCount_ << '\n';
+      }
+      mapViewer_.setGalleryActive(false);
+      gallery_.reset();
+      return;
+    }
+    if (galleryOpen())
+    {
+      return;
+    }
+
+    // Everything FUN_00229c40 has initialised since the scene loaded, so a type
+    // that has been and gone is still on the shelf, plus whatever is in the pool
+    // under a type it was stamped with later (0x37 followers, 0x38 roles) and
+    // the lead, which is built outside the allocator.
+    std::vector<std::int32_t> types = entityPool_.typesInitializedSinceReset();
+    const auto add = [&types](std::int32_t typeId) {
+      if (typeId > 0 && std::find(types.begin(), types.end(), typeId) == types.end())
+      {
+        types.push_back(typeId);
+      }
+    };
+    add(entityPool_.leadPlayer().effectiveTypeId());
+    entityPool_.forEachActive([&](std::size_t, const entity::OriginalEntity &actor) { add(actor.effectiveTypeId()); });
+    // 0x38 and 0x37 are roles stamped over a real type, not types of their
+    // own; their effectiveTypeId above is the one with the model.
+    types.erase(std::remove_if(types.begin(), types.end(),
+                               [](std::int32_t typeId) { return typeId == 0x37 || typeId == 0x38; }),
+                types.end());
+    std::sort(types.begin(), types.end());
+
+    ObjectGallery::Sources sources;
+    sources.sceneResources = mapViewer_.loadedSceneResources();
+    sources.discRoot = discRoot_;
+    sources.descriptors = &descriptorTable_;
+    sources.mapProps = &mapPropTable_;
+    sources.stageBank = DAT_00355208_mapPropBank_;
+    sources.sceneTextures = &modelStore_.textureSlots();
+    sources.nameForType = [this](std::int32_t typeId) {
+      const auto handler = actorDispatchTable_.FUN_00239ce0_resolve(static_cast<std::int16_t>(typeId));
+      std::string name = shortHandlerName(entity::actorHandlerName(handler.address));
+      return name.empty() ? std::string(handlerSourceName(handler.source)) : name;
+    };
+    const auto loaded = mapViewer_.loadedDiscScene();
+    sources.sceneName = loaded.has_value() ? orphen::harness::sceneName(*loaded) : std::string("<no scene>");
+
+    gallery_ = std::make_unique<ObjectGallery>();
+    gallery_->build(sources, types);
+    std::cout << "[gallery] scene paused at frame " << frameCount_ << '\n';
+    mapViewer_.setGalleryActive(true);
+    publishGallery();
+  }
+
+  bool PortRuntime::selectGalleryType(std::int32_t typeId)
+  {
+    if (!galleryOpen() || !gallery_->selectType(typeId))
+    {
+      return false;
+    }
+    publishGallery();
+    return true;
+  }
+
+  void PortRuntime::publishGallery()
+  {
+    if (gallery_ == nullptr)
+    {
+      return;
+    }
+    mapViewer_.setGalleryFrame(gallery_->view(), gallery_->objectViews(), &gallery_->textureSlots());
   }
 
   orphen::harness::VoiceCheckView PortRuntime::voiceCheckView(int voiceId)

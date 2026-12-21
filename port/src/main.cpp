@@ -135,6 +135,14 @@ namespace
                  "                  entity tree as a click would: frame it and open\n"
                  "                  the inspector. A --screenshot then also writes\n"
                  "                  the inspector beside it, as <path>-inspector.ppm.\n"
+                 "  --gallery       open the object gallery once the scene has run a\n"
+                 "                  step: every type it has spawned, on a shelf of\n"
+                 "                  its own, posed by its animations (GALLERY menu).\n"
+                 "  --gallery-at <frame>\n"
+                 "                  with --gallery, open it after this many steps\n"
+                 "                  instead, so a cutscene's spawns are on it too.\n"
+                 "  --gallery-type <hex>\n"
+                 "                  with --gallery, start on this type id.\n"
                  "  --pick-pixel <x>,<y>\n"
                  "                  with --fly-camera, left-click that window pixel\n"
                  "                  once the fly view has been drawn, as a real click\n"
@@ -862,6 +870,29 @@ namespace
         }
         continue;
       }
+      if (argument == "--gallery")
+      {
+        config.gallery = true;
+        continue;
+      }
+      if (argument == "--gallery-at" || argument == "--gallery-type")
+      {
+        if (argumentIndex + 1 >= argc)
+        {
+          throw std::runtime_error(std::string(argument) + " needs a value");
+        }
+        config.gallery = true;
+        const std::string value = argv[++argumentIndex];
+        if (argument == "--gallery-at")
+        {
+          config.galleryAt = static_cast<std::uint32_t>(std::stoul(value));
+        }
+        else
+        {
+          config.galleryType = static_cast<std::int32_t>(std::stoul(value, nullptr, 16));
+        }
+        continue;
+      }
       if (argument == "--select-entity")
       {
         if (argumentIndex + 1 >= argc)
@@ -1499,6 +1530,8 @@ int main(int argc, char **argv)
     bool flyCameraPlaced = false;
     std::string inspectorTitle;
     bool entitySelected = false;
+    bool galleryOpened = false;
+    bool galleryTypeSelected = false;
     std::optional<std::uint32_t> flyFirstFrame;
     std::size_t pixelClicks = 0;
 
@@ -1723,6 +1756,20 @@ int main(int argc, char **argv)
         if (runtime.flyCameraActive() && !flyFirstFrame.has_value())
         {
           flyFirstFrame = renderedFrames;
+        }
+        if (config.gallery && !galleryOpened && runtime.frameCount() >= config.galleryAt)
+        {
+          galleryOpened = true;
+          runtime.setGalleryOpen(true);
+        }
+        if (galleryOpened && config.galleryType.has_value() && !galleryTypeSelected)
+        {
+          galleryTypeSelected = true;
+          if (!runtime.selectGalleryType(*config.galleryType))
+          {
+            std::cout << "[gallery] type 0x" << std::hex << *config.galleryType << std::dec
+                      << " is not on the shelf\n";
+          }
         }
         runtime.updateFlyCamera(std::min(delta.count(), 0.1f), flyInput);
         if (config.flyCameraPose.has_value() && !flyCameraPlaced)

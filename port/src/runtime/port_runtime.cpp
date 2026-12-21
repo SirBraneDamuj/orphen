@@ -10121,6 +10121,14 @@ namespace orphen::port
 
   bool PortRuntime::update(const InputSnapshot &input, std::uint32_t frameTicks)
   {
+    // The object gallery holds the scene where it is: no frame counter, no
+    // script, no actors. Only the shelf's animations step, at the same rate.
+    if (galleryOpen())
+    {
+      gallery_->step(frameTicks);
+      publishGallery();
+      return !movieQuitRequested_;
+    }
     // --scenario: last frame has fully run, so its expectations read now.
     checkScenarioExpectations();
     ++frameCount_;

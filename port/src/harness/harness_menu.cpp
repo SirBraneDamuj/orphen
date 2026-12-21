@@ -606,6 +606,149 @@ namespace orphen::harness
     return panel;
   }
 
+
+  namespace
+  {
+    constexpr int kGalleryColumns = 36;
+    // Shelf rows listed at once; the window follows the selection.
+    constexpr int kGalleryListRows = 14;
+
+    std::string galleryHex(std::int32_t value)
+    {
+      char text[8];
+      std::snprintf(text, sizeof(text), "%04X", static_cast<unsigned>(value) & 0xFFFFu);
+      return text;
+    }
+
+    std::string galleryUpper(std::string text)
+    {
+      for (char &c : text)
+      {
+        c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+      }
+      return text;
+    }
+
+    std::string galleryFit(std::string text, std::size_t width)
+    {
+      if (text.size() > width)
+      {
+        text.resize(width);
+      }
+      return text;
+    }
+  } // namespace
+
+  ToolPanel buildGalleryPanel(float scale, float left, float top, const GalleryView &view, bool showingAll)
+  {
+    ToolPanel panel("OBJECT GALLERY", kGalleryColumns, scale, left, top);
+    const std::string scene = galleryUpper(view.scene);
+    panel.text(kGalleryColumns - static_cast<int>(scene.size()), scene, ToolPanel::Tone::Dim);
+    panel.nextRow(static_cast<float>(panel::kRowPitch));
+
+    if (view.items.empty())
+    {
+      panel.text(0, "THIS SCENE HAS SPAWNED NOTHING", ToolPanel::Tone::Dim);
+      panel.nextRow(static_cast<float>(panel::kRowPitch));
+      panel.text(0, "WITH A MODEL YET", ToolPanel::Tone::Dim);
+      panel.nextRow();
+    }
+    else
+    {
+      const int count = static_cast<int>(view.items.size());
+      const int selected = std::clamp(view.selected, 0, count - 1);
+      const auto &item = view.items[static_cast<std::size_t>(selected)];
+
+      char position[24];
+      std::snprintf(position, sizeof(position), "%d/%d", selected + 1, count);
+      panel.button(0, "<", kGalleryPreviousButton);
+      panel.text(3, position, ToolPanel::Tone::Heading);
+      panel.button(10, ">", kGalleryNextButton);
+      panel.button(14, showingAll ? "BACK TO ONE" : "SHOW ALL", kGalleryShowAllButton);
+      panel.outlineLastButton(showingAll);
+      panel.nextRow();
+
+      panel.text(0, galleryFit("TYPE " + galleryHex(item.typeId) + "  " + galleryUpper(item.name), kGalleryColumns),
+                 ToolPanel::Tone::Heading);
+      panel.nextRow(static_cast<float>(panel::kRowPitch));
+      char ids[48];
+      if (item.textureSlot >= 0)
+      {
+        std::snprintf(ids, sizeof(ids), "GRP_%s TEX_%s SLOT %d", galleryHex(item.meshId).c_str(),
+                      galleryHex(item.textureId).c_str(), item.textureSlot);
+      }
+      else
+      {
+        std::snprintf(ids, sizeof(ids), "GRP_%s TEX_%s NO SLOT", galleryHex(item.meshId).c_str(),
+                      galleryHex(item.textureId).c_str());
+      }
+      panel.text(0, ids, ToolPanel::Tone::Dim);
+      panel.nextRow(static_cast<float>(panel::kRowPitch));
+
+      char animation[32];
+      if (item.animationCount > 0)
+      {
+        std::snprintf(animation, sizeof(animation), "%d/%d", item.animation, item.animationCount - 1);
+      }
+      else
+      {
+        std::snprintf(animation, sizeof(animation), "NONE");
+      }
+      panel.text(0, "ANIM");
+      panel.button(5, "<", kGalleryAnimationPreviousButton, item.animationCount > 1);
+      panel.text(8, animation, ToolPanel::Tone::Heading);
+      panel.button(15, ">", kGalleryAnimationNextButton, item.animationCount > 1);
+      panel.nextRow();
+      panel.button(0, item.playing ? "PAUSE" : "PLAY", kGalleryPlayButton, item.animationCount > 0);
+      panel.button(7, "STEP", kGalleryStepButton, item.animationCount > 0);
+      panel.button(13, "RESTART", kGalleryRestartButton, item.animationCount > 0);
+      panel.nextRow();
+      if (!item.note.empty())
+      {
+        panel.text(0, galleryFit(galleryUpper(item.note), kGalleryColumns), ToolPanel::Tone::Dim);
+        panel.nextRow(static_cast<float>(panel::kRowPitch));
+      }
+
+      panel.heading("SHELF");
+      const int first = std::clamp(selected - kGalleryListRows / 2, 0, std::max(0, count - kGalleryListRows));
+      const int last = std::min(count, first + kGalleryListRows);
+      for (int index = first; index < last; ++index)
+      {
+        const auto &entry = view.items[static_cast<std::size_t>(index)];
+        panel.button(0, galleryFit(galleryHex(entry.typeId) + " " + galleryUpper(entry.name), kGalleryColumns - 2),
+                     kGalleryItemButtonBase + index);
+        panel.outlineLastButton(index == selected);
+        panel.nextRow();
+      }
+      if (first > 0 || last < count)
+      {
+        char more[40];
+        std::snprintf(more, sizeof(more), "%d ABOVE, %d BELOW", first, count - last);
+        panel.text(0, more, ToolPanel::Tone::Dim);
+        panel.nextRow(static_cast<float>(panel::kRowPitch));
+      }
+    }
+
+    if (!view.skipped.empty())
+    {
+      panel.heading("LEFT OFF");
+      for (const auto &line : view.skipped)
+      {
+        panel.text(0, galleryFit(galleryUpper(line), kGalleryColumns), ToolPanel::Tone::Dim);
+        panel.nextRow(static_cast<float>(panel::kRowPitch));
+      }
+    }
+
+    panel.nextRow(4.0f);
+    panel.button(0, "BACK TO SCENE", kGalleryCloseButton);
+    panel.nextRow();
+    panel.text(0, "A/D OBJECT  W/S ANIM", ToolPanel::Tone::Dim);
+    panel.nextRow(static_cast<float>(panel::kRowPitch));
+    panel.text(0, "RIGHT DRAG ORBIT  WHEEL ZOOM", ToolPanel::Tone::Dim);
+    panel.nextRow(static_cast<float>(panel::kRowPitch));
+    return panel;
+  }
+
   int voiceCheckStep(int buttonId)
   {
     if (buttonId < 0 || buttonId >= static_cast<int>(kVoiceStepButtons.size()))
@@ -658,6 +801,42 @@ namespace orphen::harness
       request.item = buttonId / 2;
       request.delta = (buttonId & 1) != 0 ? 1 : -1;
       return request;
+    case ToolPanelKind::Gallery:
+      if (buttonId >= kGalleryItemButtonBase)
+      {
+        request.kind = HarnessRequest::Kind::GallerySelect;
+        request.slot = buttonId - kGalleryItemButtonBase;
+        request.delta = 0;
+        return request;
+      }
+      switch (buttonId)
+      {
+      case kGalleryPreviousButton:
+      case kGalleryNextButton:
+        request.kind = HarnessRequest::Kind::GallerySelect;
+        request.delta = buttonId == kGalleryNextButton ? 1 : -1;
+        return request;
+      case kGalleryAnimationPreviousButton:
+      case kGalleryAnimationNextButton:
+        request.kind = HarnessRequest::Kind::GalleryAnimation;
+        request.delta = buttonId == kGalleryAnimationNextButton ? 1 : -1;
+        return request;
+      case kGalleryPlayButton:
+        request.kind = HarnessRequest::Kind::GalleryPlay;
+        return request;
+      case kGalleryStepButton:
+        request.kind = HarnessRequest::Kind::GalleryStep;
+        return request;
+      case kGalleryRestartButton:
+        request.kind = HarnessRequest::Kind::GalleryRestart;
+        return request;
+      case kGalleryCloseButton:
+        request.kind = HarnessRequest::Kind::ToggleGallery;
+        return request;
+      default:
+        break;
+      }
+      break;
     case ToolPanelKind::Settings:
     case ToolPanelKind::VoiceCheck:
     case ToolPanelKind::MapSelect:

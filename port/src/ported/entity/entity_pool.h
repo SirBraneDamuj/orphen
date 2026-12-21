@@ -6,6 +6,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 #include <functional>
 
 namespace orphen::ported::model
@@ -211,6 +212,12 @@ namespace orphen::ported::entity
 
     std::size_t scriptSpawnedCount() const;
 
+    // Harness bookkeeping, not part of the original: every positive type id
+    // FUN_00229c40 has initialised since the last reset, in first-seen order.
+    // The object gallery builds its lineup from it, so a type the scene spawned
+    // and released again still shows up.
+    const std::vector<std::int32_t> &typesInitializedSinceReset() const { return typesInitialized_; }
+
     // Mirrors FUN_00267e78(entity, 0x1d8) over the half of the slot the port
     // stores outside OriginalEntity. No-op until the table is installed, which
     // keeps the pool usable in harnesses that have no skeleton at all. Public
@@ -225,6 +232,7 @@ namespace orphen::ported::entity
     orphen::ported::model::EntityBoneOverrides *boneOverrides_ = nullptr;
     std::size_t boneOverrideCount_ = 0;
     TeardownHook teardownHook_;
+    std::vector<std::int32_t> typesInitialized_;
   };
 
 } // namespace orphen::ported::entity

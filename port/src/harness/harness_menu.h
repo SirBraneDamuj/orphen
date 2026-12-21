@@ -7,6 +7,7 @@
 
 #include "harness/debug_text.h"
 #include "harness/harness_panel.h"
+#include "harness/object_gallery_view.h"
 #include "harness/tool_panel.h"
 #include "ported/debug/original_player_param_menu.h"
 
@@ -30,6 +31,7 @@ namespace orphen::harness
     ToggleSettings,
     ToggleVoiceCheck,
     ToggleMapSelect,
+    ToggleGallery,
     Heal,               // 0
     HitScratch,         // 1
     HitHit,             // 2
@@ -94,6 +96,7 @@ namespace orphen::harness
     Settings,
     VoiceCheck,
     MapSelect,
+    Gallery,
   };
 
   // The Player Params panel: FUN_0026bc50's three rows, with a button for each
@@ -240,6 +243,20 @@ namespace orphen::harness
   inline constexpr int kMapSelectNextButton = 1;
   inline constexpr int kMapSelectEntryButtonBase = 100; // + position
 
+  // The object gallery's panel (runtime/object_gallery.h). `showingAll` is
+  // the viewer's: whether the camera has pulled back over the whole shelf.
+  ToolPanel buildGalleryPanel(float scale, float left, float top, const GalleryView &view, bool showingAll);
+  inline constexpr int kGalleryPreviousButton = 0;
+  inline constexpr int kGalleryNextButton = 1;
+  inline constexpr int kGalleryShowAllButton = 2;
+  inline constexpr int kGalleryAnimationPreviousButton = 3;
+  inline constexpr int kGalleryAnimationNextButton = 4;
+  inline constexpr int kGalleryPlayButton = 5;
+  inline constexpr int kGalleryStepButton = 6;
+  inline constexpr int kGalleryRestartButton = 7;
+  inline constexpr int kGalleryCloseButton = 8;
+  inline constexpr int kGalleryItemButtonBase = 100; // + shelf index
+
   // What a menu asks the runtime to do to the simulation. Applied between
   // steps, outside PortRuntime::update, so a --frames run never sees one.
   struct HarnessRequest
@@ -255,6 +272,12 @@ namespace orphen::harness
       PlayVoice,       // voiceId, clip: audio only, see applyHarnessRequests
       StopVoice,
       SelectMap,       // mapSection, mapPosition: FUN_00268E20's pick
+      ToggleGallery,   // open the object gallery on this scene, or go back to it
+      GallerySelect,   // delta, or slot when delta is 0: the shelf index
+      GalleryAnimation, // delta
+      GalleryPlay,     // play / pause the selected item
+      GalleryStep,     // pause it and advance one frame
+      GalleryRestart,  // its animation from the first frame
     };
     Kind kind = Kind::Heal;
     orphen::ported::debug::PlayerParam param = orphen::ported::debug::PlayerParam::HitPoints;

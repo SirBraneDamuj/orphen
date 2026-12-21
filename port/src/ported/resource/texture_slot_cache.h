@@ -77,6 +77,17 @@ namespace orphen::ported::resource
     void setLoader(TextureLoader loader) { loader_ = std::move(loader); }
     void reset();
 
+    // Harness only: take another cache's slots wholesale, keeping this one's
+    // loader. The object gallery starts from the scene's cache this way, so
+    // the map pages and boot binds models reach for are where they expect, and
+    // then binds its own types into the copy without touching the scene's.
+    void copySlotsFrom(const TextureSlotCache &other)
+    {
+      slots_ = other.slots_;
+      missingTextures_ = other.missingTextures_;
+      ++generation_;
+    }
+
     // FUN_00210280(slot, 3, textureId). Loads unconditionally; the callers do
     // the "is it already there" test themselves.
     bool FUN_00210280_load_into_slot(int slot, std::uint16_t textureId);

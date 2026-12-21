@@ -1,5 +1,7 @@
 #include "ported/entity/entity_pool.h"
 
+#include <algorithm>
+
 #include "ported/model/psc3_skeleton.h"
 
 #include <cstring>
@@ -40,6 +42,7 @@ namespace orphen::ported::entity
       status_[index] = SlotStatus::Free;
       clearBoneOverrides(index);
     }
+    typesInitialized_.clear();
   }
 
   void EntityPool::FUN_00244b40_park(std::size_t index, std::int32_t mode)
@@ -128,6 +131,11 @@ namespace orphen::ported::entity
     // includes +0x168.
     clearBoneOverrides(index);
     entity.typeId00 = static_cast<std::int16_t>(typeId);
+    if (typeId > 0 &&
+        std::find(typesInitialized_.begin(), typesInitialized_.end(), typeId) == typesInitialized_.end())
+    {
+      typesInitialized_.push_back(typeId);
+    }
 
     // The status byte follows the sign of the type id, not the allocation.
     if (typeId > 0)

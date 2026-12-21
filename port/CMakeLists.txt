@@ -130,6 +130,8 @@ target_sources(orphen_port
     src/harness/map_pick.h
     src/harness/map_viewer.cpp
     src/harness/map_viewer.h
+    src/harness/map_viewer_gallery.cpp
+    src/harness/object_gallery_view.h
     src/harness/disc_resource_loader.cpp
     src/harness/disc_resource_loader.h
     src/harness/scene_resource_provider.cpp
@@ -327,6 +329,8 @@ target_sources(orphen_port
     src/ported/resource/texture_slot_cache.cpp
     src/ported/resource/texture_slot_cache.h
     src/runtime/entity_model_store.cpp
+    src/runtime/object_gallery.cpp
+    src/runtime/object_gallery.h
     src/runtime/entity_model_store.h
     src/ported/render/original_view_projection.cpp
     src/ported/render/original_view_projection.h

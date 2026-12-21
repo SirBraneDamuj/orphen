@@ -4394,7 +4394,8 @@ void main()
     }
 
     // Uses last frame's matrices, which is what the click was aimed at anyway.
-    if (input.probeRequested)
+    // Not under the gallery: its matrices are the shelf's, not the scene's.
+    if (input.probeRequested && !galleryActive_)
     {
       probeAt(input.probeX, input.probeY);
     }
@@ -4452,6 +4453,17 @@ void main()
     }
     if (!flyCameraActive_)
     {
+      // F1 off leaves the gallery too; the runtime sees the request and
+      // puts the scene back.
+      if (galleryActive_)
+      {
+        runMenuCommand(MenuCommand::ToggleGallery);
+      }
+      return;
+    }
+    if (galleryActive_)
+    {
+      updateGallery(deltaSeconds, input);
       return;
     }
     if (input.flyCameraSnapRequested)
@@ -4506,6 +4518,7 @@ void main()
               item("HIT: HIT", "2", MenuCommand::HitHit), item("HIT: KNOCKBACK", "3", MenuCommand::HitKnockback),
               item("HIT: FLATTEN", "4", MenuCommand::HitFlatten), item("HIT: LETHAL", "5", MenuCommand::HitLethal)}},
         Menu{"SCENE", {check("MAP SELECT", "", MenuCommand::ToggleMapSelect, mapSelectVisible_)}},
+        Menu{"GALLERY", {check("OBJECT GALLERY", "", MenuCommand::ToggleGallery, galleryActive_)}},
         Menu{"SOUND", {check("VOICE CHECK", "", MenuCommand::ToggleVoiceCheck, voiceCheckVisible_)}},
         Menu{"SETTINGS", {check("SETTINGS", "", MenuCommand::ToggleSettings, settingsVisible_)}},
     };
@@ -4560,6 +4573,14 @@ void main()
             scene.has_value() && scene->section < kMapSelectSectionCount ? static_cast<int>(scene->section) : 0;
       }
       break;
+    case MenuCommand::ToggleGallery:
+    {
+      // The runtime owns the shelf, so it does the opening and closing.
+      HarnessRequest request;
+      request.kind = HarnessRequest::Kind::ToggleGallery;
+      harnessRequests_.push_back(request);
+      break;
+    }
     case MenuCommand::Heal:
     {
       HarnessRequest request;
@@ -4634,7 +4655,17 @@ void main()
       }
       else if (panel != panels.rend())
       {
-        if (panel->panel.closeAt(x, y))
+        if (panel->kind == ToolPanelKind::Gallery && panel->panel.closeAt(x, y))
+        {
+          runMenuCommand(MenuCommand::ToggleGallery);
+        }
+        else if (panel->kind == ToolPanelKind::Gallery &&
+                 panel->panel.buttonAt(x, y) == kGalleryShowAllButton)
+        {
+          galleryShowingAll_ = !galleryShowingAll_;
+          aimGalleryCamera(false);
+        }
+        else if (panel->panel.closeAt(x, y))
         {
           toolPanelVisible(panel->kind) = false;
           if (panel->kind == ToolPanelKind::VoiceCheck)
@@ -4726,6 +4757,8 @@ void main()
       return voiceCheckVisible_;
     case ToolPanelKind::MapSelect:
       return mapSelectVisible_;
+    case ToolPanelKind::Gallery:
+      return galleryActive_;
     case ToolPanelKind::Items:
       break;
     }
@@ -4746,6 +4779,8 @@ void main()
       return voiceCheckVisible_;
     case ToolPanelKind::MapSelect:
       return mapSelectVisible_;
+    case ToolPanelKind::Gallery:
+      return galleryActive_;
     case ToolPanelKind::Items:
       break;
     }
@@ -4872,11 +4907,20 @@ void main()
         }
         return buildMapSelectPanel(scale, left, at, mapSelect_, hovered);
       }
+      case ToolPanelKind::Gallery:
+        return buildGalleryPanel(scale, left, at, galleryView_, galleryShowingAll_);
       case ToolPanelKind::Items:
         break;
       }
       return buildItemsPanel(scale, left, at, inventory_);
     };
+    // The gallery's panel stands on its own at the left, where the entity tree
+    // would be, so the shelf in the middle of the window stays clear.
+    if (galleryActive_)
+    {
+      panels.push_back(OpenToolPanel{ToolPanelKind::Gallery,
+                                     build(ToolPanelKind::Gallery, static_cast<float>(panel::kMargin), firstTop)});
+    }
     for (const ToolPanelKind kind :
          {ToolPanelKind::PlayerParams, ToolPanelKind::Inventory, ToolPanelKind::Items, ToolPanelKind::MapSelect,
           ToolPanelKind::VoiceCheck, ToolPanelKind::Settings})
@@ -5115,7 +5159,7 @@ void main()
 
   bool MapViewer::entityTreeCovers(int pixelX, int pixelY) const
   {
-    return flyCameraActive_ && entityTreeVisible_ && !entityTree_.empty() &&
+    return flyCameraActive_ && !galleryActive_ && entityTreeVisible_ && !entityTree_.empty() &&
            entityTreeLayout(lastFramebufferWidth_, lastFramebufferHeight_).covers(pixelX, pixelY);
   }
 
@@ -5411,6 +5455,12 @@ void main()
 
   void MapViewer::render(int framebufferWidth, int framebufferHeight) const
   {
+    if (galleryActive_)
+    {
+      renderGalleryPass(framebufferWidth, framebufferHeight);
+      drawMenusAndPanels(framebufferWidth, framebufferHeight);
+      return;
+    }
     if (!flyCameraActive_)
     {
       renderPass(framebufferWidth, framebufferHeight, false);
@@ -6141,6 +6191,304 @@ void main()
     g_renderStats = nullptr;
     g_entityDrawProbes = nullptr;
     g_currentDrawProbe = nullptr;
+  }
+
+  // ------------------------------------------------------- the object gallery
+  //
+  // PC-only: the shelf runtime/object_gallery.* builds, on an empty floor. The
+  // models go through drawObjectModel exactly as the scene's do -- the same
+  // per-pass texture choice, blend modes, cutout discard and lighting model --
+  // so what is on the shelf is what the game would draw. What the gallery
+  // supplies is everything around them: the camera, the floor, and a light.
+
+  namespace
+  {
+    // One directional light from over the camera's left shoulder and a flat
+    // ambient, in the microprogram's byte units. A face square to the light
+    // comes out at (ambient + light) / 256 = 1.0 of its vertex colour, the
+    // brightest an ordinary field scene gets; the far side keeps about a third.
+    // Not any scene's values: the gallery's own, so a model reads the same
+    // whichever scene it was opened from.
+    const orphen::ported::render::SceneLighting &galleryLighting()
+    {
+      static const orphen::ported::render::SceneLighting lighting = [] {
+        orphen::ported::render::SceneLighting block;
+        block.active = true;
+        const float x = -0.45f;
+        const float y = -0.6f;
+        const float z = 0.66f;
+        const float length = std::sqrt(x * x + y * y + z * z);
+        block.lightDirection[0] = {x / length, y / length, z / length};
+        for (int channel = 0; channel < 3; ++channel)
+        {
+          block.lightColour[0][channel] = 168.0f;
+          block.ambient[channel] = 88.0f;
+        }
+        return block;
+      }();
+      return lighting;
+    }
+
+    unsigned int uploadGalleryRgba(int width, int height, const std::uint8_t *pixels)
+    {
+      GLuint textureId = 0;
+      glGenTextures(1, &textureId);
+      glBindTexture(GL_TEXTURE_2D, textureId);
+      glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+      // The same sampler ensureSlotTexturesUploaded gives the scene's slots:
+      // bilinear, no mipmaps, wrapping.
+      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+      glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+      return textureId;
+    }
+  } // namespace
+
+  void MapViewer::releaseGalleryTextures() const
+  {
+    if (!gallerySlotTextureIds_.empty())
+    {
+      glDeleteTextures(static_cast<GLsizei>(gallerySlotTextureIds_.size()), gallerySlotTextureIds_.data());
+      gallerySlotTextureIds_.clear();
+    }
+    for (const auto &entry : galleryClutBankTextureIds_)
+    {
+      const GLuint id = entry.second;
+      glDeleteTextures(1, &id);
+    }
+    galleryClutBankTextureIds_.clear();
+  }
+
+  // The gallery's cache is a different object from the scene's, with its own
+  // generation count, so it gets its own set of GL textures rather than
+  // sharing slotTextureIds_ -- going back to the scene must not re-upload it.
+  void MapViewer::ensureGalleryTexturesUploaded() const
+  {
+    const std::uint64_t generation = galleryTextures_ != nullptr ? galleryTextures_->generation() : 0;
+    if (!galleryTexturesDirty_ && generation == galleryUploadedGeneration_)
+    {
+      return;
+    }
+    galleryTexturesDirty_ = false;
+    galleryUploadedGeneration_ = generation;
+    releaseGalleryTextures();
+    if (galleryTextures_ == nullptr)
+    {
+      return;
+    }
+    gallerySlotTextureIds_.assign(orphen::ported::resource::kTextureSlotCount, 0);
+    glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
+    for (std::size_t slot = 0; slot < orphen::ported::resource::kTextureSlotCount; ++slot)
+    {
+      const auto &texture = galleryTextures_->slot(slot).texture;
+      if (texture.rgbaPixels.empty())
+      {
+        continue;
+      }
+      gallerySlotTextureIds_[slot] = uploadGalleryRgba(texture.width, texture.height, texture.rgbaPixels.data());
+    }
+    glBindTexture(GL_TEXTURE_2D, 0);
+  }
+
+  // clutBankTexture, against the gallery's cache.
+  unsigned int MapViewer::galleryClutBankTexture(int slot, int bank) const
+  {
+    if (galleryTextures_ == nullptr || slot < 0 || bank < 0 || bank >= orphen::ported::resource::kClutBankCount ||
+        static_cast<std::size_t>(slot) >= orphen::ported::resource::kTextureSlotCount)
+    {
+      return 0;
+    }
+    const unsigned int key = (static_cast<unsigned int>(slot) << 8) | static_cast<unsigned int>(bank);
+    const auto existing = galleryClutBankTextureIds_.find(key);
+    if (existing != galleryClutBankTextureIds_.end())
+    {
+      return existing->second;
+    }
+    const auto &texture = galleryTextures_->slot(static_cast<std::size_t>(slot)).texture;
+    const std::vector<std::uint8_t> pixels = texture.clutBankPixels(bank);
+    const unsigned int id = pixels.empty() ? 0u : uploadGalleryRgba(texture.width, texture.height, pixels.data());
+    galleryClutBankTextureIds_.emplace(key, id);
+    return id;
+  }
+
+  int MapViewer::galleryPanelWidthPixels() const
+  {
+    int width = 0;
+    for (const auto &open : toolPanels(lastFramebufferWidth_, lastFramebufferHeight_))
+    {
+      if (open.kind == ToolPanelKind::Gallery)
+      {
+        const auto box = open.panel.box();
+        width = static_cast<int>((box.left + box.width + panel::kMargin) * open.panel.scale());
+      }
+    }
+    return std::clamp(width, 0, lastFramebufferWidth_ / 2);
+  }
+
+  void MapViewer::renderGalleryPass(int framebufferWidth, int framebufferHeight) const
+  {
+    ensureSlotTexturesUploaded(); // the debug font lives in the scene's slot 0x30
+    ensureGalleryTexturesUploaded();
+    lastFramebufferWidth_ = framebufferWidth;
+    lastFramebufferHeight_ = framebufferHeight;
+
+    glViewport(0, 0, framebufferWidth, framebufferHeight);
+    glClearColor(0.20f, 0.21f, 0.23f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+    // The shelf gets the window right of the panel, so what is framed sits in
+    // the middle of what can be seen rather than half under the panel.
+    const int viewLeft = galleryPanelWidthPixels();
+    const int viewWidth = framebufferWidth - viewLeft;
+    glViewport(viewLeft, 0, viewWidth, framebufferHeight);
+
+    const auto camera = galleryCamera_.glCamera(viewWidth, framebufferHeight, 0.05f, 1000.0f);
+    glMatrixMode(GL_PROJECTION);
+    glLoadMatrixf(camera.projection.data());
+    glMatrixMode(GL_MODELVIEW);
+    glLoadMatrixf(camera.modelView.data());
+    probeModelView_ = camera.modelView;
+    probeProjection_ = camera.projection;
+    probeMatricesValid_ = true;
+
+    // The render globals renderPass sets, set for a world with no map, no fog,
+    // no framebuffer capture and no dynamic lights.
+    g_sceneLighting = &galleryLighting();
+    g_vertexFog.active = false;
+    glDisable(GL_FOG);
+    g_framebufferSlot = FramebufferSlotSource{};
+    g_shine = ShinePass{};
+    g_gleamProbes = nullptr;
+    g_renderStats = nullptr;
+    g_entityDrawProbes = nullptr;
+    g_currentDrawProbe = nullptr;
+    g_mapBlendDisabled = false;
+    g_mapBaseSlotOnly = false;
+    g_entityBoundTextureOnly = entityBoundTextureOnly_;
+    g_clutBankTexture = [this](int slot, int bank) { return galleryClutBankTexture(slot, bank); };
+
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LEQUAL);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDisable(GL_TEXTURE_2D);
+
+    // The floor: a grid under the shelf, a metre to a line, brighter on the
+    // world axes.
+    float minX = -2.0f, maxX = 2.0f, minY = -2.0f, maxY = 2.0f;
+    for (const auto &item : galleryView_.items)
+    {
+      minX = std::min(minX, item.centre.x - item.radius - 2.0f);
+      maxX = std::max(maxX, item.centre.x + item.radius + 2.0f);
+      minY = std::min(minY, item.centre.y - item.radius - 2.0f);
+      maxY = std::max(maxY, item.centre.y + item.radius + 2.0f);
+    }
+    minX = std::floor(minX);
+    maxX = std::ceil(maxX);
+    minY = std::floor(minY);
+    maxY = std::ceil(maxY);
+    glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+    glDepthMask(GL_FALSE);
+    glLineWidth(1.0f);
+    glBegin(GL_LINES);
+    const auto floorLine = [](const orphen::ported::psm2::Vec3 &from, const orphen::ported::psm2::Vec3 &to,
+                              bool axis) {
+      glColor4f(0.42f, 0.44f, 0.48f, axis ? 0.9f : 0.4f);
+      const auto a = toViewerSpace(from);
+      const auto b = toViewerSpace(to);
+      glVertex3f(a.x, a.y, a.z);
+      glVertex3f(b.x, b.y, b.z);
+    };
+    for (float x = minX; x <= maxX + 0.001f; x += 1.0f)
+    {
+      floorLine({x, minY, 0.0f}, {x, maxY, 0.0f}, std::fabs(x) < 0.001f);
+    }
+    for (float y = minY; y <= maxY + 0.001f; y += 1.0f)
+    {
+      floorLine({minX, y, 0.0f}, {maxX, y, 0.0f}, std::fabs(y) < 0.001f);
+    }
+    glEnd();
+    glDepthMask(GL_TRUE);
+
+    // Back to front from the camera, so one item's blended passes land over
+    // the item behind it; within an item drawObjectModel keeps the model's own
+    // pass order, as the game does.
+    std::vector<std::size_t> order(galleryObjects_.size());
+    for (std::size_t index = 0; index < order.size(); ++index)
+    {
+      order[index] = index;
+    }
+    const auto eye = galleryCamera_.eye();
+    const auto distanceSquared = [&](std::size_t index) {
+      const auto &origin = galleryObjects_[index].worldOrigin;
+      const float dx = origin.x - eye.x;
+      const float dy = origin.y - eye.y;
+      const float dz = origin.z - eye.z;
+      return dx * dx + dy * dy + dz * dz;
+    };
+    std::stable_sort(order.begin(), order.end(),
+                     [&](std::size_t a, std::size_t b) { return distanceSquared(a) > distanceSquared(b); });
+
+    glPolygonMode(GL_FRONT_AND_BACK, wireframe_ ? GL_LINE : GL_FILL);
+    if (!wireframe_)
+    {
+      glEnable(GL_CULL_FACE);
+      glCullFace(GL_BACK);
+      glFrontFace(GL_CCW);
+    }
+    for (const std::size_t index : order)
+    {
+      const auto &object = galleryObjects_[index];
+      if (object.model != nullptr)
+      {
+        drawObjectModel(object, gallerySlotTextureIds_);
+      }
+    }
+    glDisable(GL_CULL_FACE);
+    glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+
+    // Labels over everything, the selected one in the fly view's yellow. Up
+    // close only that one: the shelf's big props sit behind whatever is framed,
+    // and their labels are sized for them, not for it.
+    glDisable(GL_TEXTURE_2D);
+    glDisable(GL_DEPTH_TEST);
+    glLineWidth(1.5f);
+    for (std::size_t index = 0; index < galleryView_.items.size(); ++index)
+    {
+      const auto &item = galleryView_.items[index];
+      const bool selected = static_cast<int>(index) == galleryView_.selected;
+      if (!selected && !galleryShowingAll_)
+      {
+        continue;
+      }
+      char label[64];
+      std::snprintf(label, sizeof(label), "%04X %s", static_cast<unsigned>(item.typeId) & 0xFFFFu,
+                    item.name.c_str());
+      std::string text = label;
+      for (char &c : text)
+      {
+        c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+      }
+      if (selected)
+      {
+        glColor3f(1.0f, 0.86f, 0.25f);
+      }
+      else
+      {
+        glColor3f(0.78f, 0.8f, 0.84f);
+      }
+      const float glyph = std::clamp(item.radius * 0.05f, 0.035f, 0.4f);
+      drawBillboardLabel(text, toViewerSpace(item.labelAt), glyph);
+    }
+    glLineWidth(1.0f);
+    glEnable(GL_DEPTH_TEST);
+
+    g_sceneLighting = nullptr;
+    g_clutBankTexture = nullptr;
+    // The menus and panels draw over the whole window.
+    glViewport(0, 0, framebufferWidth, framebufferHeight);
   }
 
   orphen::ported::psm2::Psm2RuntimeState *MapViewer::loadedMap()

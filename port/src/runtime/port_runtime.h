@@ -58,6 +58,7 @@
 #include "ported/entity/original_particles.h"
 #include "ported/entity/player_bandana.h"
 #include "runtime/entity_model_store.h"
+#include "runtime/object_gallery.h"
 #include "ported/resource/elf_data_reader.h"
 #include "ported/script/scene_script.h"
 #include "runtime/ps2_memory.h"
@@ -302,6 +303,12 @@ namespace orphen::port
     // --select-entity: select this pool slot in the fly view's entity tree once
     // it is up, framing it and opening the inspector, as a click would.
     std::optional<std::size_t> selectEntity;
+    // --gallery: open the object gallery once the scene has run `galleryAt`
+    // simulation steps (--gallery-at, default 1, so the bootstrap's spawns are
+    // on the shelf), with --gallery-type's type selected when it is there.
+    bool gallery = false;
+    std::uint32_t galleryAt = 1;
+    std::optional<std::int32_t> galleryType;
     // --pick-pixel, repeatable: left clicks at these window pixels, one a
     // frame, once the fly view is up.
     std::vector<std::array<int, 2>> pickPixels;
@@ -421,6 +428,15 @@ namespace orphen::port
     bool harnessUiCovers(int pixelX, int pixelY) const { return mapViewer_.harnessUiCovers(pixelX, pixelY); }
     // --select-entity's click. False until the slot is in the tree.
     bool selectEntity(std::size_t slot);
+    // The object gallery (runtime/object_gallery.h): every type this scene has
+    // spawned, on a shelf of its own. Opening it pauses the scene -- update()
+    // steps the shelf's animations instead -- and closing it picks the scene up
+    // on the frame it left off. The GALLERY menu and --gallery both come here.
+    void setGalleryOpen(bool open);
+    bool galleryOpen() const { return gallery_ != nullptr && mapViewer_.galleryActive(); }
+    // --gallery-type: put the selection on this type. False when it is not on
+    // the shelf.
+    bool selectGalleryType(std::int32_t typeId);
     // Empty when the inspector window should be closed. Names the selected
     // entity or map primitive, whichever the selection holds.
     std::string entityInspectorTitle() const;
@@ -618,6 +634,9 @@ namespace orphen::port
     std::optional<orphen::ported::resource::ElfDataReader> executable_;
     orphen::ported::entity::EntityDescriptorTable descriptorTable_;
     orphen::ported::entity::ActorDispatchTable actorDispatchTable_;
+    // Built on each open, so it picks up whatever the scene has spawned since.
+    std::unique_ptr<ObjectGallery> gallery_;
+    void publishGallery();
     orphen::ported::entity::ActorTrace actorTrace_;
     EntityModelStore modelStore_;
     // FUN_0020c5a8 lines 74-75: 0x003FFE00 + slot * 0xA80, one block per pool
