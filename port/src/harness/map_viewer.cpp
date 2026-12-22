@@ -56,6 +56,9 @@ namespace orphen::harness
     // from one side.
     constexpr std::uint32_t kRecord80TwoSidedBit = 0x1;
 
+    // FUN_00211230:239. Corners take their own vertex normals, not the face's.
+    constexpr std::uint32_t kRecord80PerVertexNormalBit = 0x4;
+
     // FUN_00211230:201 hands bit 13 to the VU1 program as draw header byte 15,
     // and VU1 0x01ba branches past the entire lighting block when it is set.
     constexpr std::uint32_t kRecord80UnlitBit = 0x2000;
@@ -2123,6 +2126,25 @@ namespace orphen::harness
       return slot->type;
     }
 
+    // FUN_00211230:239-247. Primitive flag 0x4 gives each corner the section B
+    // normal its own vertex names; without it all corners share the face's.
+    // Adjoining 0x4 faces share vertices, so they shade as one surface.
+    orphen::ported::psm2::Vec3 mapCornerNormal(const orphen::ported::psm2::Psm2RuntimeState &map,
+                                               const orphen::ported::psm2::DRecord80 &record80,
+                                               std::uint16_t vertex)
+    {
+      if ((record80.primitiveFlags & kRecord80PerVertexNormalBit) != 0 &&
+          vertex < map.DAT_0035569c_sectionCRecords.size())
+      {
+        const std::uint16_t normalIndex = map.DAT_0035569c_sectionCRecords[vertex].sectionBIndex;
+        if (normalIndex < map.DAT_003556a4_sectionBRecords.size())
+        {
+          return map.DAT_003556a4_sectionBRecords[normalIndex].normal;
+        }
+      }
+      return record80.normal;
+    }
+
     std::pair<float, float> textureCoordinateForCorner(const orphen::ported::psm2::Psm2RuntimeState &map,
                                                        const orphen::ported::psm2::TriangleRecord &triangle,
                                                        std::size_t triangleCornerIndex,
@@ -2142,16 +2164,8 @@ namespace orphen::harness
       {
         const auto &record80 = map.DAT_003556ac_dRecords80[triangle.primitiveIndex];
         const std::uint16_t vertex = triangle.vertexIndices[triangleCornerIndex];
-        const bool perVertexNormal = (record80.primitiveFlags & 0x4u) != 0;
-        orphen::ported::psm2::Vec3 normal = record80.normal;
-        if (perVertexNormal && vertex < map.DAT_0035569c_sectionCRecords.size())
-        {
-          const std::uint16_t normalIndex = map.DAT_0035569c_sectionCRecords[vertex].sectionBIndex;
-          if (normalIndex < map.DAT_003556a4_sectionBRecords.size())
-          {
-            normal = map.DAT_003556a4_sectionBRecords[normalIndex].normal;
-          }
-        }
+        const bool perVertexNormal = (record80.primitiveFlags & kRecord80PerVertexNormalBit) != 0;
+        const orphen::ported::psm2::Vec3 normal = mapCornerNormal(map, record80, vertex);
         const orphen::ported::psm2::Vec3 packed{std::trunc(normal.x * 126.0f), std::trunc(normal.y * 126.0f),
                                                 std::trunc(normal.z * 126.0f)};
         const orphen::ported::psm2::Vec3 position =
@@ -2211,7 +2225,7 @@ namespace orphen::harness
 
       // VU1 0x01b2..0x01e0. The map path is unskinned -- the microprogram's
       // per-vertex bone rotation is gated on header byte 10, which
-      // FUN_00211230:191 writes as a constant zero -- so the face normal goes
+      // FUN_00211230:191 writes as a constant zero -- so the packet normal goes
       // straight into the dot products. Byte 14 is the complement of +0x2D and
       // becomes the MAXz floor.
       //
@@ -2240,7 +2254,7 @@ namespace orphen::harness
 
         float light[3];
         g_sceneLighting->modulator(
-            record80.normal,
+            mapCornerNormal(map, record80, triangle.vertexIndices[triangleCornerIndex]),
             g_sceneLighting->applyLightFloor
                 ? orphen::ported::render::SceneLighting::floorFromSourceByte(
                       record80.staticAlpha)

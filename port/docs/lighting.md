@@ -208,3 +208,15 @@ wrong when it happens to sit over geometry, so this class of bug hides until the
 camera finds the one instance that does. (Slot 35 was the other half of
 [Physics](physics.md)'s placement-grounding note.)
 
+## Map faces with flag `0x4` are lit per vertex
+
+`FUN_00211230:239-247` picks the normal each corner sends to VU1. With primitive
+flag `0x4` it is the section B normal named by that corner's vertex; without it,
+every corner gets the face normal. The port lit every map face with the face
+normal, so `s03_e006`'s snow banks showed as separate flat facets where hardware
+shows one rounded surface. `mapCornerNormal` in `map_viewer.cpp` is the rule, and
+the lighting and the shine pass now share it.
+
+Checked by eye against PCSX2 at the walkway end (-24.0, 3.6, 2.5), not by vertex
+colours from a GS dump. `s01_e024` changes too, by at most 12 levels of
+brightness at frame 600.
