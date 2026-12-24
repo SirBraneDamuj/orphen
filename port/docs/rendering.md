@@ -51,6 +51,18 @@ decides which of them to call and in what order (`FUN_00209140`).
 Both checked in a GS dump from `savestates/s03_e006_on_ice.p2s`, matching draws
 to primitives by projected position: 191 of 191 quads, 210 of 210 pairs.
 
+**What keeps a glow in front of the surfaces behind it is its depth bias**,
+`+0x133`. An additive model writes no depth, so whatever sorts after it paints
+over it, and map faces whose base slot blends sort 2 units nearer than they are
+(`+0x78` = -2). s14_e032's script answers that by writing -12 (0.96 units) to its
+fire elemental through object register `0x37`. The port used to drop that write,
+and the floor's far edge (faces 881 and 907) cut the fire in two. At the
+pre-battle shot hardware has the fire in bucket 274 and those faces at 240; the
+port had the fire at 223. `--scr-report` flags dropped writes as `UNMODELLED`.
+
+The fly camera re-sorts the game's list for its own eye (`resortDrawListFor`).
+Using the game camera's order cut glows apart from the side.
+
 ### Why walls go see-through
 
 Two things together, and the port has both now. **Backface culling** makes a

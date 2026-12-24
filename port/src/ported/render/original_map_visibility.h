@@ -131,4 +131,11 @@ namespace orphen::ported::render
                                                       const MapVisibilityInput &input,
                                                       MapVisibilityReport *report = nullptr);
 
+  // Not in the original: the same items in the order the original would draw
+  // them from another camera. The harness's fly camera draws the game's list,
+  // and blended surfaces only come out right in their own eye's order.
+  std::vector<MapDrawItem> resortDrawListFor(const orphen::ported::psm2::Psm2RuntimeState &map,
+                                             std::vector<MapDrawItem> drawList,
+                                             const ViewProjection &viewProjection);
+
 } // namespace orphen::ported::render

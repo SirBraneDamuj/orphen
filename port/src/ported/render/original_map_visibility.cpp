@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
 #include <utility>
 
 namespace orphen::ported::render
@@ -100,6 +101,24 @@ namespace orphen::ported::render
         }
       }
       return true;
+    }
+
+    // FUN_00209140:351-377. The bucket key is the projected screen depth,
+    // shifted down by four and clamped into the 4096-entry table.
+    int bucketForSortDepth(const ViewProjection &viewProjection, float sortDepth)
+    {
+      int bucket = 0;
+      if (sortDepth < visibility::kMinimumSortDepth)
+      {
+        bucket = 0x7fffffff;
+      }
+      else
+      {
+        const float key = viewProjection.screenDepth(sortDepth);
+        bucket = key > 0.0f ? static_cast<int>(key) : 0;
+      }
+      bucket >>= 4;
+      return std::clamp(bucket, 1, visibility::kDepthBucketCount - 1);
     }
 
   } // namespace
@@ -305,24 +324,10 @@ namespace orphen::ported::render
         globalFadeCapped = true;
       }
 
-      // FUN_00209140:351-377. The bucket key is the projected screen depth,
-      // shifted down by four and clamped into the 4096-entry table.
       const float sortDepth = input.globalFadeCap != 0
                                   ? maximum.z - 1.0f
                                   : maximum.z + record80.blendTerm;
-
-      int bucket = 0;
-      if (sortDepth < visibility::kMinimumSortDepth)
-      {
-        bucket = 0x7fffffff;
-      }
-      else
-      {
-        const float key = viewProjection.screenDepth(sortDepth);
-        bucket = key > 0.0f ? static_cast<int>(key) : 0;
-      }
-      bucket >>= 4;
-      bucket = std::clamp(bucket, 1, visibility::kDepthBucketCount - 1);
+      const int bucket = bucketForSortDepth(viewProjection, sortDepth);
 
       // Rotate the plane normal into view space -- rows 0..2 only, since a
       // normal ignores the translation row. Front-facing means it points back
@@ -360,6 +365,34 @@ namespace orphen::ported::render
     }
 
     stats.drawn = drawList.size();
+    return drawList;
+  }
+
+  std::vector<MapDrawItem> resortDrawListFor(const Psm2RuntimeState &map,
+                                             std::vector<MapDrawItem> drawList,
+                                             const ViewProjection &viewProjection)
+  {
+    for (MapDrawItem &item : drawList)
+    {
+      const DRecord80 &record80 = map.DAT_003556ac_dRecords80[item.primitiveIndex];
+      const std::size_t count = (record80.primitiveFlags & visibility::kTriangleBit) != 0 ? 3 : 4;
+      float farthest = std::numeric_limits<float>::lowest();
+      for (std::size_t corner = 0; corner < count; ++corner)
+      {
+        const std::size_t vertex = record80.vertexIndices[corner];
+        if (vertex < map.DAT_0035569c_sectionCRecords.size())
+        {
+          farthest = std::max(
+              farthest, viewProjection.toViewSpace(map.DAT_0035569c_sectionCRecords[vertex].position).z);
+        }
+      }
+      item.depthBucket = bucketForSortDepth(
+          viewProjection, farthest + (item.globalFadeCapped ? -1.0f : record80.blendTerm));
+    }
+    std::sort(drawList.begin(), drawList.end(), [](const MapDrawItem &left, const MapDrawItem &right) {
+      return left.depthBucket != right.depthBucket ? left.depthBucket < right.depthBucket
+                                                   : left.primitiveIndex > right.primitiveIndex;
+    });
     return drawList;
   }
 

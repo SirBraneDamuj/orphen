@@ -5839,12 +5839,19 @@ void main()
     // Sorted here rather than on the simulation step, because unlike the map's
     // fade byte nothing about it is per-frame state -- it is a pure function of
     // the camera and the entity positions, and it must not run headless.
+    // The fly camera sorts from its own eye: the game camera's order puts far
+    // surfaces over near blended ones as soon as the two part.
     std::vector<orphen::ported::render::EntityDrawItem> entityDrawList;
-    if (renderCamera_.has_value() && !sceneObjectViews_.empty())
+    std::optional<orphen::ported::render::ViewProjection> sortCamera = renderCamera_;
+    if (flying && sortCamera.has_value())
+    {
+      sortCamera->view = flyCamera_.view();
+    }
+    if (sortCamera.has_value() && !sceneObjectViews_.empty())
     {
       PhaseTimer timer(g_renderStats != nullptr ? &g_renderStats->entityListMicros : nullptr);
       entityDrawList = orphen::ported::render::FUN_0020eec0_buildEntityDrawList(sceneObjectViews_,
-                                                                                *renderCamera_);
+                                                                                *sortCamera);
     }
 
     // FUN_002020A8's passes cut the world into depth ranges, and the sprites
@@ -5902,7 +5909,12 @@ void main()
         // From the fly camera the game's list still decides what is drawn by
         // default, so walking out of the frustum shows what the visibility
         // pass threw away. F3 swaps in the whole map.
-        drawMap(*map_, mapSlotTextureIds(), flying ? flyViewMapDrawList() : mapDrawList_,
+        std::vector<orphen::ported::render::MapDrawItem> flyDrawList;
+        if (flying)
+        {
+          flyDrawList = orphen::ported::render::resortDrawListFor(*map_, flyViewMapDrawList(), *sortCamera);
+        }
+        drawMap(*map_, mapSlotTextureIds(), flying ? flyDrawList : mapDrawList_,
                 useOriginalCamera && !wireframe_, sceneObjectViews_, entityDrawList, slotTextureIds_,
                 depthBlurPasses, drawDepthBlur);
 
