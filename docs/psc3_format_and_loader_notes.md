@@ -100,7 +100,7 @@ port's parser is `port/src/ported/model/psc3_model.{h,cpp}`.
       otherwise a quad (`FUN_00212058` line 108).
     - +0x08: u16 flags — 0x20 skip, 0x8 per-vertex normal *and* colour, 0x100
       suppresses the +0x0C byte, 0x200 selects the untextured colour path,
-      0x400 clears the blend bit, 0x800 affects the texture mode.
+      0x400 clears FGE (no fog), 0x800 affects the texture mode.
     - +0x0A: u16 base index into the colour table; corner *i* reads entry
       `+0x0A + i`.
     - +0x0C: u8 fog/detail byte, only applied on the last active pass.

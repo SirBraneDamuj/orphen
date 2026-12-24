@@ -983,8 +983,12 @@ it and the rest keep the authored 63. Block 0 draws keep 128 over any F.
 The specular pass is PRIM 0x4D, with FGE clear: F is in its alpha and its colour
 is never fogged.
 
-Not ported: the flags that clear FGE on one primitive, PSC3 `+0x08` bit 0x400
-(`FUN_00212058:150`) and map flag 0x8000 (`FUN_00211230:132`).
+A primitive can opt out of the first half: PSC3 `+0x08` bit 0x400
+(`FUN_00212058:150`) and map flag 0x8000 (`FUN_00211230:132`) clear FGE. The
+alpha ceiling still applies, so it fades with distance but keeps its own colour.
+All 123 primitives of s14_e032's fire elemental (type 0x6E, `grp_01a0`) set it;
+s03_e006's warming fire does not, which is why that one is white. No map checked
+so far sets 0x8000.
 
 ## The depth blur
 

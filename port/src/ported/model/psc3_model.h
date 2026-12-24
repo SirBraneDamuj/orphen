@@ -78,7 +78,8 @@ namespace orphen::ported::model
   // what makes the lid read as a lit highlight without being lit.
   inline constexpr std::uint16_t kPrimitiveUnlit = 0x0100;
   inline constexpr std::uint16_t kPrimitiveUntexturedColour = 0x0200;
-  inline constexpr std::uint16_t kPrimitiveNoAlphaBlend = 0x0400;
+  // FUN_00212058:150 clears PRIM bit 5, FGE: the GS does not fog this primitive.
+  inline constexpr std::uint16_t kPrimitiveNoFog = 0x0400;
 
   struct Psc3Vertex
   {

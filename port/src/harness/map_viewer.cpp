@@ -55,6 +55,8 @@ namespace orphen::harness
     // Nothing else in the map sets it. Culling those is what made them vanish
     // from one side.
     constexpr std::uint32_t kRecord80TwoSidedBit = 0x1;
+    // Map flag 0x8000: the GS does not fog this face.
+    constexpr std::uint32_t kRecord80NoFogBit = 0x8000;
 
     // FUN_00211230:239. Corners take their own vertex normals, not the face's.
     constexpr std::uint32_t kRecord80PerVertexNormalBit = 0x4;
@@ -1602,7 +1604,10 @@ namespace orphen::harness
           {
             colour[3] = fogCeilingAlpha(colour[3], fogAmount);
           }
-          batchPush(points[corner], currentU, currentV, colour, fogAmount);
+          // FGE only gates the GS's blend toward the fog colour. The ceiling
+          // above is VU1's and does not look at it.
+          const bool fogged = (primitive.flags & orphen::ported::model::kPrimitiveNoFog) == 0;
+          batchPush(points[corner], currentU, currentV, colour, fogged ? fogAmount : 0.0f);
         };
 
         for (std::size_t pass = 0; pass < 4; ++pass)
@@ -2288,7 +2293,10 @@ namespace orphen::harness
                                      takesFogCeiling ? fogCeilingAlpha(alpha, fogAmount) : alpha};
 
       const auto [u, v] = textureCoordinateForCorner(map, triangle, triangleCornerIndex, slotIndex);
-      batchPush(position, u, v, vertexColour, fogAmount);
+      // FUN_00211230:132: PRIM 0x0D instead of 0x2D, so FGE is clear. The
+      // ceiling above is VU1's and stays.
+      const bool fogged = (record80.primitiveFlags & kRecord80NoFogBit) == 0;
+      batchPush(position, u, v, vertexColour, fogged ? fogAmount : 0.0f);
     }
 
     // What the accumulated map vertices were built under. A run of primitives
