@@ -110,6 +110,11 @@ namespace orphen::ported::entity
   constexpr std::uint32_t kPTR_LAB_00326f18_fieldEffectStates = 0x00326F18;
   constexpr std::size_t kElementStateCount = 3;
 
+  // Type 0x63, the field monster at 0x002D5A50. Nine handlers: the tenth word
+  // is null and 0x00326A70 starts the next type's table.
+  constexpr std::uint32_t kPTR_FUN_00326a48_walker63States = 0x00326A48;
+  constexpr std::size_t kWalker63StateCount = 9;
+
   // 0x0025ABB8: `jr ra; nop`, verified in the executable.
   constexpr std::uint32_t kLAB_0025abb8_noOp = 0x0025ABB8;
 

@@ -1211,6 +1211,7 @@ namespace orphen::port
       tables.write<std::uint32_t>(address, value);
     };
     environment.DAT_003555b4_frameCounter = DAT_003555b4_frameCounter_;
+    environment.cGpffffb6d0_deathLatch = cGpffffb6d0_deathLatch_;
     environment.DAT_003555e8_stickMagnitude = DAT_003555e8_stickMagnitude_;
     environment.DAT_00343692_partySlots = sceneScript_.state().DAT_00343692_partySlots;
     environment.DAT_00355704_leadTrail = DAT_00355704_leadTrail_;

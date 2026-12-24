@@ -636,6 +636,9 @@ namespace orphen::ported::entity
     // the frame number rather than to anything the entity tracks.
     std::uint32_t DAT_003555b4_frameCounter = 0;
 
+    // cGpffffb6d0 (DAT_00355640): the lead is dead.
+    bool cGpffffb6d0_deathLatch = false;
+
     // DAT_00343692, the seven party slots, each holding the pool index of the
     // entity bound to it. Type 0x37 reads it three times -- to pick its side of
     // the lead, to avoid walking through another follower, and to notice it is

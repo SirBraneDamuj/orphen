@@ -13,6 +13,7 @@
 #include "ported/entity/original_enemy_attack.h"
 #include "ported/entity/original_battle_logo.h"
 #include "ported/entity/original_breakable_prop.h"
+#include "ported/entity/original_field_walker.h"
 #include "ported/entity/original_ice_spikes.h"
 #include "ported/entity/original_element_object.h"
 #include "ported/entity/original_ship_fire.h"
@@ -8850,6 +8851,7 @@ namespace orphen::ported::entity
     case 0x002D04E0u: // FUN_002d04e0, type 0x45, what a broken prop leaves
     case 0x002D05C0u: // 0x002d05c0,   type 0x47, one piece of a broken prop
     case 0x00239FB8u: // LAB_00239fb8, type 0x49, the battle logo
+    case kLAB_002d5a50_walker63:   // type 0x63, the s03_e003 field monster
     case kFUN_0026d988_iceSpike66: // type 0x66, an ice spike
     case kFUN_0026e078_iceSpike67: // type 0x67, a hanging one
     case kFUN_00283830_enemy83:    // type 0x83, the s14_e032 ice cross
@@ -9042,6 +9044,8 @@ namespace orphen::ported::entity
       return "FUN_002f1558 (guard marker 0x11e)";
     case 0x00296030u:
       return "FUN_00296030 (tentacle monster 0x93)";
+    case kLAB_002d5a50_walker63:
+      return "LAB_002d5a50 (field monster 0x63)";
     case 0x00249610u:
       return "FUN_00249610 (battle companion 0x5c)";
     case kFUN_00273980_flock7c:
@@ -9465,6 +9469,9 @@ namespace orphen::ported::entity
         break;
       case 0x00296030u:
         FUN_00296030_tentacle93(entity, slot, slotEnvironment, trace);
+        break;
+      case kLAB_002d5a50_walker63:
+        LAB_002d5a50_walker63(entity, slot, slotEnvironment, trace);
         break;
       case kFUN_00283830_enemy83:
         FUN_00283830_ice_cross83(entity, slot, slotEnvironment, trace);

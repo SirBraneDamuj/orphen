@@ -685,6 +685,13 @@ namespace orphen::ported::entity
     float shardSpeed1b8 = 0.0f;                    // +0x1B8: distance per tick.
     float shardPitch1bc = 0.0f;                    // +0x1BC: climb angle.
 
+    // Type 0x63's block, the s03_e003 field monster (original_field_walker.h).
+    float walkerSpeed19c = 0.0f;                   // +0x19C: distance per tick.
+    float walkerHeading1a0 = 0.0f;                 // +0x1A0: the heading it turns to.
+    std::int16_t walkerLure1a4 = 0;                // +0x1A4: FUN_002CDC58's answer.
+    std::int16_t walkerCooldown1a6 = 0;            // +0x1A6: ticks until it may attack.
+    std::uint8_t walkerTurning1a8 = 0;             // +0x1A8: turning on the spot.
+
     // Type 0x8D's block, the s14_e032 grabber (original_grabber.h). +0x1A4 and
     // +0x1A8 are pointers in the original, slots here.
     float grabberAim19c = 0.0f;                    // +0x19C: the facing it turns to.
