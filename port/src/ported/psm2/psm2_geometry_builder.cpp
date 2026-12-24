@@ -67,7 +67,7 @@ namespace orphen::ported::psm2
       return kHalfPi - std::atan2(unitNormal.z, horizontal);
     }
 
-    void appendTriangle(Psm2RuntimeState &state,
+    void appendTriangle(std::vector<TriangleRecord> &triangles,
                         std::size_t primitiveIndex,
                         std::uint16_t firstIndex,
                         std::uint16_t secondIndex,
@@ -76,7 +76,7 @@ namespace orphen::ported::psm2
                         std::uint8_t secondCorner,
                         std::uint8_t thirdCorner)
     {
-      state.derivedTriangles.push_back({primitiveIndex, {firstIndex, secondIndex, thirdIndex}, {firstCorner, secondCorner, thirdCorner}});
+      triangles.push_back({primitiveIndex, {firstIndex, secondIndex, thirdIndex}, {firstCorner, secondCorner, thirdCorner}});
     }
 
   } // namespace
@@ -198,6 +198,7 @@ namespace orphen::ported::psm2
   void buildPsm2DerivedGeometry(Psm2RuntimeState &state)
   {
     state.derivedTriangles.clear();
+    state.drawTriangles.clear();
     state.bounds = {};
     state.stats.skippedPrimitiveCount = 0;
 
@@ -225,12 +226,19 @@ namespace orphen::ported::psm2
       record80.firstTriangle = state.derivedTriangles.size();
       if (isTriangle)
       {
-        appendTriangle(state, primitiveIndex, indices[0], indices[1], indices[2], 0, 1, 2);
+        appendTriangle(state.derivedTriangles, primitiveIndex, indices[0], indices[1], indices[2], 0, 1, 2);
+        appendTriangle(state.drawTriangles, primitiveIndex, indices[0], indices[1], indices[2], 0, 1, 2);
       }
       else
       {
-        appendTriangle(state, primitiveIndex, indices[3], indices[0], indices[1], 3, 0, 1);
-        appendTriangle(state, primitiveIndex, indices[1], indices[2], indices[3], 1, 2, 3);
+        appendTriangle(state.derivedTriangles, primitiveIndex, indices[3], indices[0], indices[1], 3, 0, 1);
+        appendTriangle(state.derivedTriangles, primitiveIndex, indices[1], indices[2], indices[3], 1, 2, 3);
+        // FUN_00211230's GIF tag is PRIM 0x3D, a triangle fan, and
+        // FUN_00209ca0 clips the same halves: (0, 1, 2) and (2, 3, 0). It
+        // shows on a bent quad: s03_e006's drift 1007 has its (1, 2, 3) half
+        // in the plane of the floor under it.
+        appendTriangle(state.drawTriangles, primitiveIndex, indices[0], indices[1], indices[2], 0, 1, 2);
+        appendTriangle(state.drawTriangles, primitiveIndex, indices[0], indices[2], indices[3], 0, 2, 3);
       }
       record80.triangleCount = state.derivedTriangles.size() - record80.firstTriangle;
     }

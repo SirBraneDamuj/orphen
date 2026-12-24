@@ -24,7 +24,7 @@ namespace orphen::harness
 
     bool trianglesValid(const Psm2RuntimeState &map, const orphen::ported::psm2::DRecord80 &record80)
     {
-      return record80.firstTriangle + record80.triangleCount <= map.derivedTriangles.size();
+      return record80.firstTriangle + record80.triangleCount <= map.drawTriangles.size();
     }
 
     bool vertexValid(const Psm2RuntimeState &map, std::uint16_t index)
@@ -37,7 +37,7 @@ namespace orphen::harness
       glBegin(GL_TRIANGLES);
       for (std::size_t offset = 0; offset < record80.triangleCount; ++offset)
       {
-        const auto &triangle = map.derivedTriangles[record80.firstTriangle + offset];
+        const auto &triangle = map.drawTriangles[record80.firstTriangle + offset];
         if (!std::all_of(triangle.vertexIndices.begin(), triangle.vertexIndices.end(),
                          [&](std::uint16_t index) { return vertexValid(map, index); }))
         {
@@ -111,7 +111,7 @@ namespace orphen::harness
       }
       for (std::size_t offset = 0; offset < record80.triangleCount; ++offset)
       {
-        const auto &triangle = map.derivedTriangles[record80.firstTriangle + offset];
+        const auto &triangle = map.drawTriangles[record80.firstTriangle + offset];
         if (!std::all_of(triangle.vertexIndices.begin(), triangle.vertexIndices.end(),
                          [&](std::uint16_t index) { return vertexValid(map, index); }))
         {

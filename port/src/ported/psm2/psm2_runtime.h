@@ -160,7 +160,7 @@ namespace orphen::ported::psm2
     float blendTerm = 0.0f;       // +0x78
 
     // Not in the original: where this primitive's entries land in
-    // derivedTriangles. The original never needs it because each primitive
+    // derivedTriangles and, at the same indices, drawTriangles. The original never needs it because each primitive
     // owns a prebuilt GS packet; the port draws from a shared triangle list
     // and would otherwise have to search it.
     std::size_t firstTriangle = 0;
@@ -374,7 +374,12 @@ namespace orphen::ported::psm2
     std::vector<SectionERecord> DAT_003556b4_sectionERecords;
     std::vector<PaletteColour> DAT_00355bdc_palette;
     std::vector<ObjectPlacementRecord> DAT_003556e8_objectPlacements;
+    // The collision split: a quad is (3, 0, 1) and (1, 2, 3), FUN_0022c6e8.
     std::vector<TriangleRecord> derivedTriangles;
+    // What the GS draws: a triangle fan over corners 0..3, so a quad is
+    // (0, 1, 2) and (0, 2, 3) -- the other diagonal. Indexed like
+    // derivedTriangles, by DRecord80::firstTriangle.
+    std::vector<TriangleRecord> drawTriangles;
 
     // DAT_00343a18 and DAT_003556f0 / DAT_003556ec.
     std::vector<std::int16_t> DAT_00343a18_collisionGrid;

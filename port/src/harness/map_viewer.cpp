@@ -2557,7 +2557,7 @@ namespace orphen::harness
 
       for (std::size_t offset = 0; offset < record80.triangleCount; ++offset)
       {
-        const auto &triangle = map.derivedTriangles[record80.firstTriangle + offset];
+        const auto &triangle = map.drawTriangles[record80.firstTriangle + offset];
         emitTexturedVertex(map, triangle, 0, slotIndex, alpha, modulate, takesFogCeiling);
         emitTexturedVertex(map, triangle, 1, slotIndex, alpha, modulate, takesFogCeiling);
         emitTexturedVertex(map, triangle, 2, slotIndex, alpha, modulate, takesFogCeiling);

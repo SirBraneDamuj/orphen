@@ -349,11 +349,14 @@ namespace orphen::ported::render
 
     // Buckets are walked low to high, which is far to near: the sort key grows
     // as the primitive gets closer. That is the original's painter order.
+    // Within a bucket each packet is linked in at the head (FUN_00209140 and
+    // FUN_0020a2c0 both chain the old head after the new packet), so the last
+    // primitive queued is the first drawn and the lowest index ends up on top.
     std::vector<MapDrawItem> drawList;
     drawList.reserve(drawCount);
     for (const auto &bucket : buckets)
     {
-      drawList.insert(drawList.end(), bucket.begin(), bucket.end());
+      drawList.insert(drawList.end(), bucket.rbegin(), bucket.rend());
     }
 
     stats.drawn = drawList.size();

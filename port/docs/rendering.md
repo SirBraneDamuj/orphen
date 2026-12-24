@@ -37,6 +37,20 @@ decides which of them to call and in what order (`FUN_00209140`).
   depth sort. It runs on the fixed simulation step, not in `render()`, because
   the fade byte is per-frame state.
 
+### Quad split and order inside a bucket
+
+- **A map quad is drawn split on corners 0--2, but collides split on 1--3.**
+  The draw is a GS triangle fan (PRIM `0x3D`) over corners 0..3, and
+  `FUN_00209ca0` clips the same halves. Collision is `FUN_0022c6e8`'s (3,0,1) /
+  (1,2,3). Hence two lists, `drawTriangles` and `derivedTriangles`. It only
+  shows on bent quads: drawn with the collision split, s03_e006's snowdrift 1007
+  had half of itself in the plane of floor 966 and z-fought with it.
+- **Inside a bucket the highest primitive index draws first**, because each
+  packet is linked in at the bucket's head. The lowest index ends up on top.
+
+Both checked in a GS dump from `savestates/s03_e006_on_ice.p2s`, matching draws
+to primitives by projected position: 191 of 191 quads, 210 of 210 pairs.
+
 ### Why walls go see-through
 
 Two things together, and the port has both now. **Backface culling** makes a
