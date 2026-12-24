@@ -731,6 +731,7 @@ namespace orphen::port
     auto &lead = entityPool_.leadPlayer();
     // :51-55. DAT_0058C0EA is slot 1's +0x62.
     entityPool_.slot(entity::kCameraSlot).fadeRamp62 = 0;
+    fieldCamera_.DAT_0058c0ea_clearSettleFrames();
     if (fieldCamera_.freeLookActive())
     {
       lead.halfword08 = static_cast<std::uint16_t>(lead.halfword08 | 1u);
@@ -745,10 +746,11 @@ namespace orphen::port
   void PortRuntime::FUN_00233eb8_restore_field()
   {
     auto &state = sceneScript_.state();
-    // :13-19. The camera, whole: FUN_00217E18(0) drops the screen's manual
-    // camera and the saved eye, angles, look-at and sub-mode go back.
-    fieldCamera_ = equipSaved_.camera;
-    fieldCamera_.FUN_00217e18_release_manual_camera(false);
+    // :11-19. FUN_00217E18(0) drops the *screen's* manual camera, and only then
+    // do the saved eye, angles, look-at and sub-mode go back. The other way
+    // round it drops the field's own sub-mode, which lost opcode 0x143's rigid
+    // camera in s03_e003.
+    fieldCamera_.FUN_00233eb8_restore(equipSaved_.camera.FUN_00233b28_snapshot());
     state.uGpffffb6fc_globalRgb = equipSaved_.uGpffffb6fc_globalRgb;
     state.uGpffffb700_vectorRgb = equipSaved_.uGpffffb700_vectorRgb;
     for (int axis = 0; axis < 3; ++axis)

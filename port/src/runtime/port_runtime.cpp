@@ -2289,6 +2289,11 @@ namespace orphen::port
 
     environment.FUN_00267288_set_camera_submode = [this](std::uint8_t subMode)
     { fieldCamera_.cGpffffb6e1_setSubMode(subMode); };
+    environment.FUN_002186e0_set_rigid_camera = [this](float distance, float yaw, float pitch)
+    { fieldCamera_.FUN_002186e0_setRigidCamera(distance, yaw, pitch); };
+    // The remap table is the identity, so the raw pressed word stands in for
+    // the mapped one.
+    environment.uGpffffb68a_pressedActions = uGpffffb686_pressedPad_;
 
     environment.FUN_00217d40_set_eye = [this](const orphen::ported::psm2::Vec3 &eye)
     { fieldCamera_.FUN_00217d40_set_eye(eye); };

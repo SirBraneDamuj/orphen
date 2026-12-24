@@ -116,6 +116,10 @@ namespace orphen::ported::camera
     // restoring release it asks for no snap and starts the settle counter.
     void FUN_00233eb8_restore(const Snapshot &snapshot);
 
+    // FUN_0022FF20:51, the Equip screen's exit: no settle drift after the
+    // restore.
+    void DAT_0058c0ea_clearSettleFrames() { DAT_0058c0ea_settleFrames_ = 0; }
+
     bool manualCameraActive() const { return cGpffffad2f_manualCamera_ != 0; }
 
     // FUN_00255820:38-44, the game over's half of the camera. `cGpffffb6e2 |= 4`
@@ -148,6 +152,22 @@ namespace orphen::ported::camera
     // camera, so the view holds while the body sinks -- and FUN_00255E40 puts
     // the saved value back.
     void cGpffffb6e1_setSubMode(std::uint8_t mode) { cGpffffb6e1_subMode_ = mode; }
+
+    // FUN_002186E0, opcode 0x143: submode 0x1B with its distance, yaw and
+    // pitch. A distance of zero or less drops the submode and leaves the three
+    // values as they were.
+    void FUN_002186e0_setRigidCamera(float distance, float yaw, float pitch)
+    {
+      if (!(0.0f < distance))
+      {
+        cGpffffb6e1_subMode_ = 0;
+        return;
+      }
+      DAT_00354c88_manualDistance_ = distance;
+      DAT_00354c8c_manualYaw_ = yaw;
+      DAT_00354c90_manualPitch_ = pitch;
+      cGpffffb6e1_subMode_ = 0x1B;
+    }
 
     // FUN_00216A18(facing, entity): drop the eye straight behind a target at
     // the follow distance, raised by the vertical follow offset, and request a

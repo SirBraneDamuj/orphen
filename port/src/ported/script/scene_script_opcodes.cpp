@@ -5747,6 +5747,13 @@ namespace orphen::ported::script
       noteOpcode(opcode, OpcodeSupport::OperandsOnly);
       return consumeOnly(opcode, 2);
 
+    // 0xD4 (0x00264998, no Ghidra function): no operands, `uGpffffb68a & 0x40`
+    // -- was Cross pressed this frame. s03_e003 uses it to let the player start
+    // Sephy's climb from the foot of the vines.
+    case 0xD4:
+      noteOpcode(opcode, OpcodeSupport::Modelled);
+      return environment_.uGpffffb68a_pressedActions & 0x40u;
+
     // 0xD5 (FUN_00264d40): one expression, its low byte into uGpffffb084. Not
     // a renderer mode as this note used to say: its only reader is type 0x6B's
     // FUN_002D58E8, which folds it into the animation it shows. See
@@ -6919,6 +6926,30 @@ namespace orphen::ported::script
       if (environment_.FUN_00265378_request_movie)
       {
         environment_.FUN_00265378_request_movie(static_cast<std::int32_t>(movieId));
+      }
+      return 0;
+    }
+
+    // 0x143 (FUN_00265478): distance, yaw and pitch over DAT_00352CD8
+    // (100000.0), into FUN_002186E0. s03_e003 runs it on the statement before
+    // it hands the pad back after the pillars rise.
+    case 0x143:
+    {
+      note(OpcodeSupport::Modelled);
+      constexpr float kDAT_00352cd8_scale = 100000.0f;
+      const auto distance = static_cast<std::int32_t>(FUN_0025c258_evaluate());
+      const auto yaw = static_cast<std::int32_t>(FUN_0025c258_evaluate());
+      const auto pitch = static_cast<std::int32_t>(FUN_0025c258_evaluate());
+      if (halted_)
+      {
+        return 0;
+      }
+      if (environment_.FUN_002186e0_set_rigid_camera)
+      {
+        environment_.FUN_002186e0_set_rigid_camera(
+            static_cast<float>(distance) / kDAT_00352cd8_scale,
+            static_cast<float>(yaw) / kDAT_00352cd8_scale,
+            static_cast<float>(pitch) / kDAT_00352cd8_scale);
       }
       return 0;
     }

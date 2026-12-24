@@ -177,7 +177,7 @@ Naming note: Until we confirm behavior, our "best-guess" name defaults to the cu
 0xD1 bind_entity_to_extra_resource_once  # orig FUN_002647d0 — see [analyzed/ops/0xD1_bind_entity_to_extra_resource_once.c](../analyzed/ops/0xD1_bind_entity_to_extra_resource_once.c)
 0xD2 read_inline_uint_le  # orig FUN_00264858 — see [analyzed/ops/0xD2_read_inline_uint_le.c](../analyzed/ops/0xD2_read_inline_uint_le.c)
 0xD3 write_inline_uint_le  # orig FUN_002648f8 — see [analyzed/ops/0xD3_write_inline_uint_le.c](../analyzed/ops/0xD3_write_inline_uint_le.c)
-0xD4 query_status_bit_0x40  # orig LAB_00264998 — returns (DAT_003555fa & 0x40)
+0xD4 query_status_bit_0x40  # orig LAB_00264998 — returns (DAT_003555fa & 0x40): Cross pressed this frame
 0xD5 set_hud_variant_byte  # orig FUN_00264d40 — writes uGpffffb084; only reader is type 0x6B (FUN_002d58e8), which adds it into its animation id. Not a renderer byte. See [analyzed/ops/0xD5_set_renderer_byte_a.c](../analyzed/ops/0xD5_set_renderer_byte_a.c)
 0xD6 set_renderer_byte_b  # orig FUN_00264d68 — see [analyzed/ops/0xD6_set_renderer_byte_b.c](../analyzed/ops/0xD6_set_renderer_byte_b.c)
 0xD7 set_palette_slot_byte  # orig FUN_00264d90 — see [analyzed/ops/0xD7_set_palette_slot_byte.c](../analyzed/ops/0xD7_set_palette_slot_byte.c)
@@ -285,7 +285,7 @@ Extended opcode = 0x100 + index byte following 0xFF.
 0x140 entity_spawn_chain  # orig FUN_00260578 — shared with 0x141; see [analyzed/ops/0x140_0x141_entity_spawn_chain.c](../analyzed/ops/0x140_0x141_entity_spawn_chain.c)
 0x141 entity_spawn_chain  # orig FUN_00260578 — shared with 0x140; see [analyzed/ops/0x140_0x141_entity_spawn_chain.c](../analyzed/ops/0x140_0x141_entity_spawn_chain.c)
 0x142 entity_remove_actions  # orig FUN_002606d0 — see [analyzed/ops/0x142_entity_remove_actions.c](../analyzed/ops/0x142_entity_remove_actions.c)
-0x143 submit_three_coords_scaled  # orig FUN_00265478 — scale DAT_00352cd8 → FUN_002186e0; see [analyzed/ops/0x143_submit_three_coords_scaled.c](../analyzed/ops/0x143_submit_three_coords_scaled.c)
+0x143 submit_three_coords_scaled  # orig FUN_00265478 — distance, yaw, pitch / DAT_00352cd8 → FUN_002186e0, the rigid camera (submode 0x1B); see [analyzed/ops/0x143_submit_three_coords_scaled.c](../analyzed/ops/0x143_submit_three_coords_scaled.c)
 0x144 load_path_buffer_from_script  # orig FUN_002654f8 — fills 0x01849A00 → floats 0x01889A00; diag if n>0x10; see [analyzed/ops/0x144_load_path_buffer_from_script.c](../analyzed/ops/0x144_load_path_buffer_from_script.c)
 0x145 sample_path_position_to_workmem  # orig FUN_00265620 — → FUN_00266ce8 + FUN_0030bd20; see [analyzed/ops/0x145_sample_path_position_to_workmem.c](../analyzed/ops/0x145_sample_path_position_to_workmem.c)
 0x146 submit_single_word_b  # orig FUN_00265738 — → FUN_00213640; see [analyzed/ops/0x146_submit_single_word_b.c](../analyzed/ops/0x146_submit_single_word_b.c)

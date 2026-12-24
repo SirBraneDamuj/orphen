@@ -904,6 +904,15 @@ namespace orphen::ported::script
     // 0xBE(1, 0).
     std::function<void(std::uint8_t subMode)> FUN_00267288_set_camera_submode;
 
+    // FUN_002186E0, opcode 0x143: the rigid camera at a distance, yaw and
+    // pitch the script names (submode 0x1B). A distance of zero or less puts
+    // the follow camera back instead.
+    std::function<void(float distance, float yaw, float pitch)> FUN_002186e0_set_rigid_camera;
+
+    // uGpffffb68a (DAT_003555FA), the mapped buttons newly pressed this frame.
+    // Opcode 0xD4 answers its Cross bit.
+    std::uint16_t uGpffffb68a_pressedActions = 0;
+
     // fGpffffad28 / uGpffffad24 (DAT_00354c98 / DAT_00354c94): the follow
     // camera's distance and pitch setting, which opcode 0x4A builds its
     // behind-the-lead cut from.
