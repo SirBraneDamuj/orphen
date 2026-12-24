@@ -599,6 +599,8 @@ namespace orphen::port
     // Optional because "nothing has ever staged a spawn" is a real state on a
     // scene whose script has no defaults block.
     std::optional<orphen::ported::psm2::Vec3> DAT_00325340_requestedSpawn_;
+    // DAT_00355210, opcode 0x8A's arrival floor mask.
+    std::uint32_t DAT_00355210_arriveFloorMask_ = 0;
     // Port-side bookkeeping only: which of the two writers last filled it, so
     // the `[player] spawn=` line can name the real source.
     bool requestedSpawnFromSceneDefaults_ = false;
@@ -905,6 +907,8 @@ namespace orphen::port
                      orphen::ported::entity::OriginalEntity &entity,
                      std::uint32_t frameTicks);
     void applySceneMarkerSpawn();
+    static std::optional<orphen::ported::psm2::Vec3> FUN_0022b140_floor_centre(
+        const orphen::ported::psm2::Psm2RuntimeState &map, std::uint32_t mask);
     void standLeadAt(const orphen::ported::psm2::Psm2RuntimeState &map,
                      const orphen::ported::psm2::Vec3 &position);
     void printScriptReport() const;

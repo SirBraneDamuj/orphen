@@ -1,3 +1,9 @@
+// CORRECTION: this is a map change, not audio. The operands are departure floor
+// mask, section, entry, flags and arrival floor mask; DAT_0058bf1c is the lead's
+// terrain word, DAT_0058bebc bit 0 is "grounded", iGpffffb27c is the pending
+// scene request DAT_003551ec, and FUN_0022b298 stores that request. See
+// port/docs/scenes/s03_e003.md. The names below are the old, wrong reading.
+//
 // Opcode 0x8A — trigger_audio_with_mask_and_params
 // Original: FUN_00260d30
 //

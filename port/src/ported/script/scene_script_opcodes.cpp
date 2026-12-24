@@ -644,6 +644,44 @@ namespace orphen::ported::script
     return passed ? 1u : 0u;
   }
 
+  bool SceneCommandInterpreter::warpPending() const
+  {
+    return environment_.iGpffffb27c_changePending && environment_.iGpffffb27c_changePending();
+  }
+
+  // FUN_00260D30:22-26 and FUN_00260E30:25-29. DAT_0058BF1C is the lead's
+  // +0x6C, the terrain word under it; flag 0x10000 waives "on the ground".
+  bool SceneCommandInterpreter::leadStandsOnWarpFloor(std::uint32_t mask,
+                                                      std::uint32_t flags) const
+  {
+    if (environment_.entityPool == nullptr)
+    {
+      return false;
+    }
+    const auto &lead = environment_.entityPool->leadPlayer();
+    return (lead.flagWord6c & mask) != 0 &&
+           ((flags & 0x10000u) != 0 || (lead.collisionFlags0c & 1u) != 0);
+  }
+
+  // Flag 2: the fade-out is armed and the lead goes to state 10, which takes
+  // the pad away while the screen darkens. Flag 0x200000 calls FUN_0025D610,
+  // which is an empty function.
+  void SceneCommandInterpreter::beginWarpFade(std::uint32_t flags)
+  {
+    if ((flags & 2u) == 0)
+    {
+      return;
+    }
+    if (environment_.DAT_00571dc0_screenFade != nullptr)
+    {
+      environment_.DAT_00571dc0_screenFade->FUN_0025d1c0_arm(true, 0xC, 0x000000);
+    }
+    if (environment_.entityPool != nullptr)
+    {
+      environment_.entityPool->leadPlayer().state60 = 10;
+    }
+  }
+
   // 0x62 (FUN_0025f548): find an occupied pool slot by its `+0x95` tag.
   //
   //   FUN_0025c258(acStack_20);
@@ -4753,13 +4791,10 @@ namespace orphen::ported::script
     // 0x8C (FUN_00260F78): six expressions -- section, entry, flags, then the
     // spawn x/y/z scaled by fGpffff8cb8, which is the same 100000 every other
     // coordinate uses. Two of the flag bits act before the request is made:
-    // 0x200000 runs FUN_0025D610 and 0x02 arms the fade-out and sets the lead's
-    // +0x58BF10 to 10. The port arms the fade -- the scene-change service
-    // already waits on bit 2 -- and does neither of the other two.
-    //
-    // The original gates the whole thing on iGpffffb27c, a "a mode transition
-    // is already running" latch that only the game-over path raises; the port
-    // has no such path, so the gate is always open.
+    // 0x200000 and 0x02; see beginWarpFade. The whole thing is gated on
+    // iGpffffb27c, which is DAT_003551EC: nothing happens while an earlier
+    // request is waiting to be spent, so a script that repeats the opcode every
+    // frame does not keep restarting the fade.
     case 0x8C:
     {
       noteOpcode(opcode, OpcodeSupport::Modelled);
@@ -4773,10 +4808,11 @@ namespace orphen::ported::script
       {
         return 0;
       }
-      if ((flags & 2u) != 0 && environment_.DAT_00571dc0_screenFade != nullptr)
+      if (warpPending())
       {
-        environment_.DAT_00571dc0_screenFade->FUN_0025d1c0_arm(true, 0xC, 0x000000);
+        return 0;
       }
+      beginWarpFade(flags);
       trace_.recordSceneChange(entry);
       if (environment_.FUN_0022b2c0_request_map_change)
       {
@@ -4784,6 +4820,59 @@ namespace orphen::ported::script
             section, entry, flags, orphen::ported::psm2::Vec3{spawnX, spawnY, spawnZ});
       }
       return 0;
+    }
+
+    // 0x8A (FUN_00260D30): five expressions -- departure floor mask, section,
+    // entry, flags, arrival floor mask. While the lead stands on floor with a
+    // departure bit it asks for the map change and answers 1. Bit 0x10 is
+    // forced into the flags, which is what makes the load resolve the arrival
+    // mask into a position. s03_e003's new pathway leaves for s08_e015 by it.
+    case 0x8A:
+    {
+      noteOpcode(opcode, OpcodeSupport::Modelled);
+      const std::uint32_t departMask = FUN_0025c258_evaluate();
+      const auto section = static_cast<std::int32_t>(FUN_0025c258_evaluate());
+      const auto entry = static_cast<std::int32_t>(FUN_0025c258_evaluate());
+      const std::uint32_t flags = FUN_0025c258_evaluate();
+      const std::uint32_t arriveMask = FUN_0025c258_evaluate();
+      if (halted_ || warpPending() || !leadStandsOnWarpFloor(departMask, flags))
+      {
+        return 0;
+      }
+      beginWarpFade(flags);
+      trace_.recordSceneChange(entry);
+      if (environment_.FUN_0022b298_request_map_change_to_floor)
+      {
+        environment_.FUN_0022b298_request_map_change_to_floor(section, entry, flags | 0x10u,
+                                                              departMask, arriveMask);
+      }
+      return 1;
+    }
+
+    // 0x8B (FUN_00260E30): 0x8A's gate in front of 0x8C's request -- floor
+    // mask, section, entry, flags, then the spawn x/y/z over 100000.
+    case 0x8B:
+    {
+      noteOpcode(opcode, OpcodeSupport::Modelled);
+      const std::uint32_t departMask = FUN_0025c258_evaluate();
+      const auto section = static_cast<std::int32_t>(FUN_0025c258_evaluate());
+      const auto entry = static_cast<std::int32_t>(FUN_0025c258_evaluate());
+      const std::uint32_t flags = FUN_0025c258_evaluate();
+      const float spawnX = scaledOperand();
+      const float spawnY = scaledOperand();
+      const float spawnZ = scaledOperand();
+      if (halted_ || warpPending() || !leadStandsOnWarpFloor(departMask, flags))
+      {
+        return 0;
+      }
+      beginWarpFade(flags);
+      trace_.recordSceneChange(entry);
+      if (environment_.FUN_0022b2c0_request_map_change)
+      {
+        environment_.FUN_0022b2c0_request_map_change(
+            section, entry, flags, orphen::ported::psm2::Vec3{spawnX, spawnY, spawnZ});
+      }
+      return 1;
     }
 
 

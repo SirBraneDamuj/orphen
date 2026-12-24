@@ -834,6 +834,17 @@ namespace orphen::ported::script
                        const orphen::ported::psm2::Vec3 &spawn)>
         FUN_0022b2c0_request_map_change;
 
+    // FUN_0022B298, opcode 0x8A: the map change that names a floor marking
+    // instead of coordinates. The load stands the lead on the middle of the
+    // destination's floor whose terrain word has a bit of `arriveMask`.
+    std::function<void(std::int32_t section, std::int32_t entry, std::uint32_t flags,
+                       std::uint32_t departMask, std::uint32_t arriveMask)>
+        FUN_0022b298_request_map_change_to_floor;
+
+    // iGpffffb27c, which is DAT_003551EC: a scene change is already pending.
+    // 0x8A, 0x8B and 0x8C all do nothing while it is.
+    std::function<bool()> iGpffffb27c_changePending;
+
     // FUN_002582d0, behind opcode 0xAB: flood the follower navigation graph
     // out from the floor under (x, y, z). `reset` is the FUN_00257fc0 wipe the
     // opcode's mode 0 runs first. It moves nothing.
@@ -1354,6 +1365,10 @@ namespace orphen::ported::script
     void FUN_00263148_rebuild_follower_graph();  // 0xAB
     std::uint32_t FUN_0025f120_get_slot_index(); // 0x59
     std::uint32_t FUN_0025f4b8_test_lead_flag_word(); // 0x61
+    // The gates and the flag-2 fade 0x8A, 0x8B and 0x8C share.
+    bool warpPending() const;
+    bool leadStandsOnWarpFloor(std::uint32_t mask, std::uint32_t flags) const;
+    void beginWarpFade(std::uint32_t flags);
     std::uint32_t FUN_0025f548_find_entity_by_tag();  // 0x62
     std::uint32_t FUN_0025dff0_set_manual_camera();   // 0x46
     std::uint32_t FUN_00265290_get_or_set_gate_mask(); // 0xE7 / 0xE8

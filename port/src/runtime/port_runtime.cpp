@@ -2260,6 +2260,23 @@ namespace orphen::port
       DAT_003551ec_sceneRequest_ = flags | 1u;
     };
 
+    // FUN_0022B298, opcode 0x8A. The departure mask lands in DAT_0035520C and
+    // FUN_0022A418:55 averages the *departing* map's floor with it into
+    // DAT_00325340, but :208 overwrites that before anything reads it, so the
+    // port keeps only the arrival mask.
+    environment.FUN_0022b298_request_map_change_to_floor =
+        [this](std::int32_t section, std::int32_t entry, std::uint32_t flags,
+               std::uint32_t /*departMask*/, std::uint32_t arriveMask)
+    {
+      DAT_00354d80_backupSection_ = DAT_003551f4_sceneSection_;
+      DAT_00354d84_backupEntry_ = DAT_003551f0_sceneEntry_;
+      DAT_003551f4_sceneSection_ = section;
+      DAT_003551f0_sceneEntry_ = entry;
+      DAT_003551ec_sceneRequest_ = flags;
+      DAT_00355210_arriveFloorMask_ = arriveMask;
+    };
+    environment.iGpffffb27c_changePending = [this]() { return DAT_003551ec_sceneRequest_ != 0; };
+
     // FUN_00265378, opcode 0x13A. One assignment, exactly as in the original --
     // the byte sits until FUN_0022a418 spends it.
     environment.FUN_00265378_request_movie = [this](std::int32_t movieId)
@@ -5665,6 +5682,24 @@ namespace orphen::port
       return;
     }
 
+    // FUN_0022A418:207-210. Bits 0x10 and 8 ask for the middle of this map's
+    // floor marked with DAT_00355210, and turn into an ordinary staged spawn.
+    if ((DAT_003551ec_sceneRequest_ & 0x18u) != 0)
+    {
+      if (const auto centre = FUN_0022b140_floor_centre(*loadedMap, DAT_00355210_arriveFloorMask_))
+      {
+        DAT_00325340_requestedSpawn_ = *centre;
+        requestedSpawnFromSceneDefaults_ = false;
+        DAT_003551ec_sceneRequest_ |= 1u;
+      }
+      else
+      {
+        // The original asserts (FUN_0026BFC0(0x34C0D8)).
+        std::cerr << "[scene] no floor in this map carries terrain mask 0x" << std::hex
+                  << DAT_00355210_arriveFloorMask_ << std::dec << '\n';
+      }
+    }
+
     // FUN_0022a418:212-214. Bit 0x2000 says "nothing staged a spawn for me",
     // and the answer is the incoming scene's own defaults block -- DAT_003253B4,
     // which FUN_0025b600 filled a few lines earlier. Only FUN_002000c0's boot
@@ -5706,6 +5741,40 @@ namespace orphen::port
       spawnSourceLabel_ = "group 2 placement record (a guess; see --spawn)";
       return;
     }
+  }
+
+  // FUN_0022B140: the mean of every corner of every collision primitive whose
+  // terrain word shares a bit with `mask`. Four corners each, always -- a
+  // triangle's repeated corner counts twice.
+  std::optional<orphen::ported::psm2::Vec3> PortRuntime::FUN_0022b140_floor_centre(
+      const orphen::ported::psm2::Psm2RuntimeState &map, std::uint32_t mask)
+  {
+    orphen::ported::psm2::Vec3 sum{};
+    int corners = 0;
+    for (const auto &record : map.DAT_003556b0_dRecords78)
+    {
+      if ((record.terrainFlags & mask) == 0)
+      {
+        continue;
+      }
+      for (const std::uint16_t index : record.vertexIndices)
+      {
+        ++corners;
+        if (index < map.DAT_0035569c_sectionCRecords.size())
+        {
+          const auto &corner = map.DAT_0035569c_sectionCRecords[index].position;
+          sum.x += corner.x;
+          sum.y += corner.y;
+          sum.z += corner.z;
+        }
+      }
+    }
+    if (corners == 0)
+    {
+      return std::nullopt;
+    }
+    const float count = static_cast<float>(corners);
+    return orphen::ported::psm2::Vec3{sum.x / count, sum.y / count, sum.z / count};
   }
 
   // The placement half of FUN_0022a418:215-224, shared by both arms above.
