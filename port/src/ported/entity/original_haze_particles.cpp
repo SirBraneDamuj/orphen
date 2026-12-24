@@ -357,13 +357,11 @@ namespace orphen::ported::entity
     quad.clutBank = kHazeClutBank;
     quad.displayListBucket =
         inputs.front ? kHazeFrontDisplayListBucket : kHazeDisplayListBucket;
-    // **The 0x1005 bucket does not mean "no depth test" here.** FUN_0020F510
-    // pairs that bucket with a GS z of 0xFFFF, which is what puts a sprite in
-    // front of the world; FUN_0021C288 writes the record's own projected z into
-    // the packet either way (+0x0C bit 0x10000000 passes it through raw), so
-    // the bucket only decides submission order and the quad still tests against
-    // the depth buffer.
-    quad.depthTest = true;
+    // The packet carries the record's own projected z either way, but nothing
+    // in bucket 0x1005 is compared against it: FUN_00200CE0 links TEST_1 =
+    // 0x3000d (ZTST ALWAYS) at the head of bucket 0x1004 and restores 0x5000d
+    // at 0x100A. So a front field hazes over everything, however near.
+    quad.depthTest = !inputs.front;
     return quad;
   }
 

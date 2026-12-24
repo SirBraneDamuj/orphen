@@ -33,8 +33,8 @@
 //   magnitude  the spawn radius, and with no entity also how far in front of
 //              the camera the field sits. **Its sign is the draw order**:
 //              negative sets every record's +0x15, which sends the quad to
-//              display list 0x1005 instead of 0x1000 -- later in the frame,
-//              but still depth-tested. See the packet note below.
+//              display list 0x1005 instead of 0x1000 -- later in the frame
+//              and with no depth test. See the packet note below.
 //   entity     a pool index, or negative for "none"
 //
 // ---- the count only ever gets halfway there ------------------------------
@@ -103,9 +103,10 @@
 // Packet +0x0C is 0x10004080: bit 0x4000 is the first rung of FUN_00207DE8's
 // `& 0x1C000` ladder, so blend mode 1, and bit 0x10000000 puts the vertices
 // through as raw integers -- which is also why the GS gets the record's own
-// projected depth. The 0x1005 display list therefore only reorders the quad;
-// it does not put it in front of the world the way FUN_0020F510's matching
-// bucket does, because that one writes a z of 0xFFFF as well.
+// projected depth. In display list 0x1005 that depth is ignored:
+// FUN_00200CE0 turns the depth test to ALWAYS for buckets 0x1004..0x1009. A
+// GS dump of s03_e003 has all seven haze quads at TEST = 0x3000d, drawn after
+// the world and before the field HP gauge that shares the bucket.
 //
 // ---- the one thing here that is not reproduced ---------------------------
 //

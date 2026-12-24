@@ -74,6 +74,23 @@ a frame against the dump's 411. `FUN_00218EE0`'s near test **is** modelled.
 Splash counts line up where it can be checked: parked at the dump's own player
 position, `--actor-report` prints `splashes=7` against the dump's 9.
 
+## The front haze ignores depth (opcode 0x109)
+
+A haze field armed with a negative magnitude goes into display list `0x1005`,
+and the port was depth-testing it, so anything near the camera cut a hole in it.
+`FUN_00200CE0` links `TEST_1 = 0x3000d` (depth test ALWAYS) at the head of
+bucket `0x1004` and puts `0x5000d` back at `0x100A`: **nothing in buckets
+`0x1004..0x1009` is depth-tested**, whatever z its packet carries. A GS dump of
+`s03_e003` shows all seven of its haze quads at `0x3000d`.
+
+The field HP gauge shares the bucket and draws after the haze. A bucket plays
+back newest first and `FUN_002239C8` submits models, then sprites, then the
+effect pools, so the haze comes out underneath.
+
+The port has 10 layers after `s03_e003`'s arrival cutscene (armed at 13, 7, then
+13) where the PS2 save state had 7, which is what one arm from the start entry
+gives. That is probably how the state was reached, but it was not confirmed.
+
 ## The snow (opcode 0x104)
 
 s03_e006 halted in its start entry on `0x104` (`FUN_002624D8`). It arms the

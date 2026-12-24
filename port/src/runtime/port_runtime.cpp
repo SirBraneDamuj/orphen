@@ -6789,6 +6789,7 @@ namespace orphen::port
     // both read the projected q -- which is 1/viewZ, so a *large* q is a record
     // that has come close to the eye, and this pool rejects those rather than
     // the far ones.
+    std::vector<orphen::ported::render::SpriteQuad> frontHaze;
     for (const auto &particle : DAT_00355b50_haze_.drawList())
     {
       if (!drawHazeField_)
@@ -6844,8 +6845,15 @@ namespace orphen::port
       inputs.alpha = alpha;
       inputs.front = particle.front;
 
-      quads.push_back(orphen::ported::entity::FUN_0021c288_build_haze_quad(inputs));
+      (particle.front ? frontHaze : quads)
+          .push_back(orphen::ported::entity::FUN_0021c288_build_haze_quad(inputs));
     }
+    // Bucket 0x1005 is drawn head-first and FUN_002239C8 submits this pool
+    // after FUN_0020F3E0's sprites, so the haze goes *under* the sprites that
+    // share it -- the field HP gauge. The records keep their own order, because
+    // FUN_00207DE8 appends consecutive packets for one bucket to one chain.
+    // Leading the list puts them first in the bucket after the stable sort.
+    quads.insert(quads.begin(), frontHaze.begin(), frontHaze.end());
 
     // FUN_0021E808's draw half, collected by the step above. The corners are
     // built here because the billboard turn needs the camera yaw, which the
@@ -7220,8 +7228,8 @@ namespace orphen::port
     //
     // The one thing it does not reproduce is that the original links each
     // packet in at the *head* of its bucket, so co-bucketed sprites come out
-    // reversed among themselves. That is invisible for additive blending, which
-    // is what every sprite this port draws so far uses.
+    // reversed among themselves. The front haze field is placed for it above;
+    // the other alpha-blended sources that share a bucket are not.
     std::stable_sort(quads.begin(), quads.end(),
                      [](const orphen::ported::render::SpriteQuad &a,
                         const orphen::ported::render::SpriteQuad &b)
