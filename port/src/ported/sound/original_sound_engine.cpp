@@ -320,6 +320,15 @@ namespace orphen::ported::sound
     return musicSlots_[slot].ramping();
   }
 
+  void SoundEngine::FUN_00206560_tick_music_ramps()
+  {
+    const std::lock_guard<std::mutex> guard(mixLock_);
+    for (auto &slot : musicSlots_)
+    {
+      slot.FUN_00206560_tick();
+    }
+  }
+
   int SoundEngine::slotFader(std::size_t slot) const
   {
     if (slot >= kMusicSlotCount)

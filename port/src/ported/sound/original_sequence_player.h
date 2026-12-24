@@ -122,7 +122,13 @@ namespace orphen::ported::sound
     void ramp(int targetFader, int speed, bool rampUp);
 
     // FUN_00205f40. The hard stop the fight's last crab reaches.
-    void FUN_00205f40_stop() { stop(); }
+    void FUN_00205f40_stop();
+
+    // FUN_00206560, once per game frame: count a ramp down and, when a downward
+    // one lands on silence, stop the track. This is the clock scripts wait on
+    // (0x12C). The audible fade runs beside it on the audio clock, which does
+    // not advance at all without a sound device.
+    void FUN_00206560_tick();
 
     // == Borrowed banks ==
     //
@@ -144,9 +150,10 @@ namespace orphen::ported::sound
     // True when the event stream stopped making sense. Should never happen on
     // retail data; if it does, the parser and the format have diverged.
     bool desynced() const { return desynced_; }
-    int fader() const { return static_cast<int>(fader_); }
+    // FUN_002061F8. A ramp stores its target here the moment it is asked for.
+    int fader() const { return DAT_003567b4_fader_; }
     // FUN_00206238: a ramp is in flight (the state byte's 3 or 4).
-    bool ramping() const { return ramping_; }
+    bool ramping() const { return DAT_003567b0_state_ == 3 || DAT_003567b0_state_ == 4; }
     // Still making sound: either running, or holding voices through a release
     // after the last event. Rendering only while `playing_` would cut the tail
     // off every piece.
@@ -213,6 +220,16 @@ namespace orphen::ported::sound
     double faderStep_ = 0.0; // per output sample
     bool ramping_ = false;
     bool stopWhenRampEnds_ = false;
+
+    // The slot as the EE sees it, in game frames. -1 nothing loaded, 0 loaded
+    // or stopped, 2 playing, 3 ramping down, 4 ramping up. The mixer thread
+    // never touches these, so a script's wait cannot depend on audio timing.
+    int DAT_003567b0_state_ = -1;
+    int DAT_003567b2_rampFrames_ = 0;
+    int DAT_003567b4_fader_ = kFaderFull;
+    // FUN_002063C8 / FUN_00206260 on the three above.
+    void startRampCountdown(int targetFader, int speed, bool rampUp);
+
     float masterGain() const;
 
     std::array<SequenceChannel, kSequenceChannels> channels_{};

@@ -10222,6 +10222,10 @@ namespace orphen::port
     // them in the decompiled sources, which is how they were pinned down.
     ++DAT_003555b4_frameCounter_;
     DAT_003555b8_tickCounter_ += frameTicks;
+    // FUN_002000C0:205-207 runs FUN_00206560 straight after FUN_002239C8, in
+    // every game mode. This update is FUN_002239C8 and has many exits, so the
+    // tick that closes last frame is done here, ahead of anything in this one.
+    soundEngine_.FUN_00206560_tick_music_ramps();
     soundEngine_.setFrame(frameCount_);
     // FUN_002239c8:22, ahead of the pad publish and of everything the frame
     // does. A scene change asked for last frame lands here, so no part of a

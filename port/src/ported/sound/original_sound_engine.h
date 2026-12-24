@@ -307,6 +307,8 @@ namespace orphen::ported::sound
     };
     const std::vector<CueLogEntry> &cueLog() const { return cueLog_; }
     void setFrame(std::uint32_t frame) { frame_ = frame; }
+    // FUN_00206560: the music slots' ramp countdowns, once per game frame.
+    void FUN_00206560_tick_music_ramps();
 
   private:
     struct Voice

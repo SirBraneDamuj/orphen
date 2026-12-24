@@ -116,6 +116,7 @@ namespace orphen::ported::sound
     }
 
     events_.assign(seq.begin() + 15, seq.end());
+    DAT_003567b0_state_ = 0;
     return true;
   }
 
@@ -137,6 +138,9 @@ namespace orphen::ported::sound
 
   void SequencePlayer::reset()
   {
+    DAT_003567b0_state_ = -1;
+    DAT_003567b2_rampFrames_ = 0;
+    DAT_003567b4_fader_ = kFaderFull;
     playing_ = false;
     cursor_ = 0;
     runningStatus_ = 0;
@@ -162,6 +166,21 @@ namespace orphen::ported::sound
     }
   }
 
+  namespace
+  {
+    // The length both ramps share, FUN_00206260:24-42.
+    int rampFrameCount(int delta, int speed)
+    {
+      const int scale = speed >= 8 ? 1 : speed >= 4 ? 2 : speed >= 2 ? 3 : 4;
+      int frames = scale * delta;
+      if (speed > 13)
+      {
+        frames /= 2;
+      }
+      return frames + 10;
+    }
+  } // namespace
+
   float SequencePlayer::masterGain() const
   {
     // FUN_00206048: fader * base / 1000, where base is 0..127.
@@ -184,6 +203,8 @@ namespace orphen::ported::sound
     fader_ = std::clamp(fader, 0, kFaderFull);
     targetFader_ = fader_;
     playing_ = true;
+    DAT_003567b0_state_ = 2;
+    DAT_003567b4_fader_ = static_cast<int>(fader_);
   }
 
   void SequencePlayer::stop()
@@ -196,6 +217,48 @@ namespace orphen::ported::sound
       voice.active = false;
       voice.held = false;
     }
+  }
+
+  void SequencePlayer::FUN_00205f40_stop()
+  {
+    if (DAT_003567b0_state_ > 0)
+    {
+      DAT_003567b0_state_ = 0;
+    }
+    stop();
+  }
+
+  void SequencePlayer::FUN_00206560_tick()
+  {
+    if (!ramping() || --DAT_003567b2_rampFrames_ > 0)
+    {
+      return;
+    }
+    DAT_003567b2_rampFrames_ = 0;
+    if (DAT_003567b0_state_ == 3 && DAT_003567b4_fader_ <= 0)
+    {
+      FUN_00205f40_stop();
+      return;
+    }
+    DAT_003567b0_state_ = 2;
+  }
+
+  void SequencePlayer::startRampCountdown(int targetFader, int speed, bool rampUp)
+  {
+    if (DAT_003567b0_state_ < 2)
+    {
+      return;
+    }
+    const int from = DAT_003567b4_fader_ * baseVolume_ / 1000;
+    const int to = targetFader * baseVolume_ / 1000;
+    const int delta = rampUp ? to - from : from - to;
+    // No distance to cover leaves a ramp already in flight counting.
+    if (delta > 0)
+    {
+      DAT_003567b0_state_ = rampUp ? 4 : 3;
+      DAT_003567b2_rampFrames_ = rampFrameCount(delta, speed);
+    }
+    DAT_003567b4_fader_ = targetFader;
   }
 
   void SequencePlayer::ramp(int targetFader, int speed, bool rampUp)
@@ -218,11 +281,13 @@ namespace orphen::ported::sound
         {
           stop();
         }
+        startRampCountdown(std::clamp(targetFader, 0, kFaderFull), speed, rampUp);
         return;
       }
     }
 
     targetFader = std::clamp(targetFader, 0, kFaderFull);
+    startRampCountdown(targetFader, speed, rampUp);
     // The original works the frame count out from the 0..127 delta, not the
     // fader delta.
     const int from = static_cast<int>(fader_) * baseVolume_ / 1000;
@@ -241,28 +306,10 @@ namespace orphen::ported::sound
       return;
     }
 
-    int scale = 4;
-    if (speed >= 8)
-    {
-      scale = 1;
-    }
-    else if (speed >= 4)
-    {
-      scale = 2;
-    }
-    else if (speed >= 2)
-    {
-      scale = 3;
-    }
-    int frames = scale * delta;
-    if (speed > 13)
-    {
-      frames /= 2;
-    }
-    frames += 10;
+    const int frames = rampFrameCount(delta, speed);
 
-    // The original counts simulation frames; the sequencer runs on the audio
-    // clock, so the same duration is expressed in output samples.
+    // The sequencer runs on the audio clock, so the audible fade expresses the
+    // same duration in output samples. FUN_00206560_tick has the game's count.
     const double samples = static_cast<double>(frames) *
                            (static_cast<double>(kSpuBaseSampleRate) / 60.0);
     targetFader_ = targetFader;
