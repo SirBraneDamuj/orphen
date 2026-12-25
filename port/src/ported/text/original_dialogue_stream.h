@@ -111,11 +111,13 @@ namespace orphen::ported::text
     // rides on; see DialogueWindow::FUN_00237b38_open.
     void FUN_00239178_end_record(orphen::ported::script::SceneScriptState &state);
 
-    // FUN_00237c60 / FUN_00237c70. The original's completion test is "the mode
-    // is 8 and the cursor sits on a NUL"; here the hold stands in for the cursor
-    // reaching the end, and the hold is the clip.
-    bool FUN_00237c60_busy() const { return active_; }
-    bool FUN_00237c70_complete() const { return !active_; }
+    // FUN_00237c60 is "pcGpffffaec0 is not null": a record that ended on 0x00
+    // leaves its window up and is still busy. FUN_00237c70 is "it is not null,
+    // the call stack is empty and the cursor sits on a NUL", so it answers no
+    // once the window is gone. s08_e011 falls into that test a few frames
+    // before the line it is meant to wait for has been said.
+    bool FUN_00237c60_busy() const { return window_.windowUp(); }
+    bool FUN_00237c70_complete() const { return !active_ && window_.windowUp(); }
 
     // Burns the hold down and terminates when it runs out.
     void update(std::uint32_t frameTicks, orphen::ported::script::SceneScriptState &state);

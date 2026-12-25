@@ -142,6 +142,10 @@ namespace orphen::ported::script
     case 0x2E: entity.attackPower12c = halfword; return true;
     case 0x2F: entity.defence12e = halfword; return true;
 
+    // +0x132. FUN_00252828 lets the player take hold of a streamed prop only
+    // when this is non-zero; s08_e011 zeroes it on the mirror's frame.
+    case 0x30: entity.objectByte132 = byte; return true;
+
     // +0x133, the sort-key bias FUN_0020EEC0 adds to the entity's depth.
     // s14_e032 puts -12 on its fire elemental; without it the floor's far edge
     // sorts nearer and paints over the flames.
@@ -231,6 +235,7 @@ namespace orphen::ported::script
     case 0x2D: value = entity.maxHitPoints128; return true;
     case 0x2E: value = entity.attackPower12c; return true;
     case 0x2F: value = entity.defence12e; return true;
+    case 0x30: value = entity.objectByte132; return true;
 
     // Read signed.
     case 0x37: value = static_cast<std::uint32_t>(static_cast<std::int32_t>(entity.depthBias133)); return true;

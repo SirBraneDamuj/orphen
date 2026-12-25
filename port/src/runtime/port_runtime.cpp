@@ -4858,6 +4858,11 @@ namespace orphen::port
       DAT_003551f8_groupEntry_ = static_cast<int>(loadedScene->entry);
     }
 
+    // FUN_0022A418:257, FUN_00237B38(0) just ahead of FUN_0023F288: no dialogue
+    // window survives a scene load. Left up, it reads as busy in the next scene
+    // and FUN_00224FF0 refuses the field menu and the area map there.
+    dialogueStream_.FUN_00237b38_terminate(sceneScript_.state());
+
     // FUN_0023f288, which FUN_0022a418 runs on every scene load: wipe the
     // battle module, then re-seed the loadout the way the same function does.
     battleParty_.FUN_0023f288_reset();

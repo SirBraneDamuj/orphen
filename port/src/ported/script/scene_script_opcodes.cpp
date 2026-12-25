@@ -1563,6 +1563,28 @@ namespace orphen::ported::script
     return static_cast<std::uint32_t>(static_cast<std::int32_t>(angle * kScriptCoordinateScale));
   }
 
+  // 0x71 (FUN_00260080): 0x70's distance. FUN_0023A418 is
+  // sqrt(dx^2 + dz^2) over +0x20 / +0x24 -- height does not count -- scaled by
+  // DAT_00352BF8, 100000. (Ghidra decompiles it to an empty function.)
+  std::uint32_t SceneCommandInterpreter::FUN_00260080_distance_to_lead()
+  {
+    const std::uint32_t selector = FUN_0025c258_evaluate();
+    if (halted_ || environment_.entityPool == nullptr)
+    {
+      return 0;
+    }
+    const auto *object = resolveEntity(selector);
+    if (object == nullptr)
+    {
+      return 0;
+    }
+    const auto &lead = environment_.entityPool->leadPlayer();
+    const float dx = object->positionX20 - lead.positionX20;
+    const float dz = object->positionZ24 - lead.positionZ24;
+    return static_cast<std::uint32_t>(
+        static_cast<std::int32_t>(std::sqrt(dx * dx + dz * dz) * kScriptCoordinateScale));
+  }
+
   // 0x6D (FUN_0025fd10): take away or give back player control. One signed byte
   // operand. This is the outcome s01_e024's mask-0x1 floor panel reaches, at
   // script offset 0x495 -- the panel takes control away, and whatever the panel
@@ -5105,6 +5127,10 @@ namespace orphen::ported::script
       noteOpcode(opcode, OpcodeSupport::Modelled);
       return FUN_00260038_angle_to_lead();
 
+    case 0x71:
+      noteOpcode(opcode, OpcodeSupport::Modelled);
+      return FUN_00260080_distance_to_lead();
+
     // 0x6E (FUN_0025fe98): the angle from (x2, y2) to (x1, y1). Four
     // expressions in stream order x1, y1, x2, y2, and the subtraction runs
     // first-minus-second, so this points *from* the later pair to the earlier
@@ -7015,6 +7041,55 @@ namespace orphen::ported::script
       if (environment_.FUN_00265378_request_movie)
       {
         environment_.FUN_00265378_request_movie(static_cast<std::int32_t>(movieId));
+      }
+      return 0;
+    }
+
+    // 0x144 (FUN_002654F8): a waypoint list's offset, then FUN_00266A78's
+    // fourth argument -- positive spaces the knots by distance, zero evenly.
+    // Builds the script's one curve; 0x145 reads it.
+    case 0x144:
+    {
+      note(OpcodeSupport::Modelled);
+      const std::uint32_t blobOffset = FUN_0025c258_evaluate();
+      const auto knotMode = static_cast<std::int32_t>(FUN_0025c258_evaluate());
+      std::vector<orphen::ported::psm2::Vec3> waypoints;
+      if (halted_ || !decodePathWaypoints(blobOffset, waypoints))
+      {
+        return 0;
+      }
+      environment_.state->DAT_00571e70_scriptCurve.FUN_00266a78_build(waypoints, knotMode > 0);
+      return 0;
+    }
+
+    // 0x145 (FUN_00265620): step, total, then three work-memory indices. The
+    // curve at step/total goes into those three words, times DAT_00352CDC
+    // (100000).
+    case 0x145:
+    {
+      note(OpcodeSupport::Modelled);
+      const auto step = static_cast<std::int32_t>(FUN_0025c258_evaluate());
+      const auto total = static_cast<std::int32_t>(FUN_0025c258_evaluate());
+      std::array<std::uint32_t, 3> words{};
+      for (std::uint32_t &word : words)
+      {
+        word = FUN_0025c258_evaluate();
+      }
+      if (halted_ || total == 0)
+      {
+        return 0;
+      }
+      const orphen::ported::psm2::Vec3 at =
+          environment_.state->DAT_00571e70_scriptCurve.FUN_00266ce8_sample(
+              static_cast<float>(step) / static_cast<float>(total));
+      const std::array<float, 3> value{at.x, at.y, at.z};
+      for (std::size_t axis = 0; axis < words.size(); ++axis)
+      {
+        if (words[axis] < SceneScriptState::kWorkWordCount)
+        {
+          environment_.state->DAT_00355060_work[words[axis]] =
+              static_cast<std::uint32_t>(static_cast<std::int32_t>(value[axis] * kScriptCoordinateScale));
+        }
       }
       return 0;
     }

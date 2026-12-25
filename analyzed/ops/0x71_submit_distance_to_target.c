@@ -7,9 +7,9 @@
  * - Uses FUN_0025d6c0 to set the current pool slot pointer (DAT_00355044):
  *     - If index != 0x100: selects &DAT_0058beb0[index * 0xEC].
  *     - If index == 0x100: keeps the current DAT_00355044 as-is (passed as fallback).
- * - Computes a distance-like metric via FUN_0023a418(DAT_00355044) from the selected object
- *   to a global target/origin (callers compare this to thresholds like 1.0/1.5).
- * - Scales the result by DAT_00352bf8 and submits it via FUN_0030bd20.
+ * - FUN_0023a418 is sqrt(dx^2 + dz^2) from that object to the lead (slot 0), over
+ *   +0x20 and +0x24. Height does not count. Confirmed in the disassembly.
+ * - Returns the result times DAT_00352bf8 (100000.0); FUN_0030bd20 is float-to-int.
  *
  * Notes:
  * - This is the distance counterpart to 0x70 (which submits an angle via atan2f wrapper).
@@ -18,7 +18,6 @@
  *
  * Side effects:
  * - Writes DAT_00355044 via FUN_0025d6c0 (current selected pool object pointer).
- * - Writes into whatever system consumes FUN_0030bd20 (likely audio/param pipeline).
  */
 
 #include <stdint.h>

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ported/camera/original_camera_path.h"
 #include "ported/entity/entity_descriptor_table.h"
 #include "ported/entity/entity_pool.h"
 #include "ported/entity/original_entity_sound.h"
@@ -112,6 +113,10 @@ namespace orphen::ported::script
     // scene load has to start clean, so it lives with the rest of the script's
     // state.
     orphen::ported::render::FadeTrackTable DAT_00572078_fadeTracks;
+
+    // 0x00571E70: the one curve opcode 0x144 builds and 0x145 samples. Volcan
+    // and Dortin run off along it in s08_e011.
+    orphen::ported::camera::Curve3 DAT_00571e70_scriptCurve;
 
     // DAT_00343888: the sixteen dynamic light slots, opcodes 0xBF..0xC7.
     orphen::ported::render::LightTable DAT_00343888_lights;
@@ -1365,6 +1370,7 @@ namespace orphen::ported::script
     void FUN_00263148_rebuild_follower_graph();  // 0xAB
     std::uint32_t FUN_0025f120_get_slot_index(); // 0x59
     std::uint32_t FUN_0025f4b8_test_lead_flag_word(); // 0x61
+    std::uint32_t FUN_00260080_distance_to_lead();    // 0x71
     // The gates and the flag-2 fade 0x8A, 0x8B and 0x8C share.
     bool warpPending() const;
     bool leadStandsOnWarpFloor(std::uint32_t mask, std::uint32_t flags) const;
