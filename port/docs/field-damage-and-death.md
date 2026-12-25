@@ -126,7 +126,7 @@ sound channels ramped down.
 | field | from → to | what it drives |
 | --- | --- | --- |
 | `+0x62` | 0 → `0x2000` at 4x ticks | `/32` is the body light's brightness **and** `FUN_00255CE8`'s black quad alpha |
-| `DAT_00355674` | × `(255 - level)/256` a frame | the fog colour, and with it the backdrop |
+| `DAT_00355674` | × `(255 - level)/256` a frame | the clear colour, which is the backdrop (not the fog, `DAT_00355678`) |
 | `+0x1B6` | `0xFE0` → `0x60` at 2x ticks | `/32` goes to `DAT_00355700` and to every entity's `+0x134` from slot 10 up |
 
 **The room does not fade out — it stops being drawn.** `FUN_00209140:127` guards
@@ -265,3 +265,18 @@ The whole death takes about twelve seconds, so a lethal capture wants a late
 frame: `--damage 20:5 --screenshot out.ppm:260` is the black room with the spark
 column, and running to frame 800 with `--actor-report` reaches the hand-off.
 
+## Safe time after a hit
+
+The tail of `FUN_00251ED8` counts `+0x1B8` down every frame. While it runs, the
+lead's `+0x04` bit 0x10 is set and every hit test skips it. When it reaches zero
+the bit is cleared.
+
+- A hit sets 0x1680, 180 frames. Getting back up cuts what is left to 0x1E0, 15
+  frames.
+- Opening a chest sets 0x4B00.
+- Returning to idle sets 1 if it was 0, so the bit clears on that frame. This is
+  what takes off the bit that falling in water puts on.
+
+The port set the timer and never counted it, so s08_e012's blades hit every 15
+frames until the lead died. Checked headless under three of them: one hit, about
+50 frames of recovery, then control back before the next hit.

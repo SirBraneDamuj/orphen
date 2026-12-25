@@ -121,7 +121,9 @@ Harness controls, which the simulation cannot see:
 - `R` resets the viewer camera.
 - `F` toggles wireframe.
 - `H` toggles the game's own debug readout, the `FUN_00268270` overlay.
-- `B` toggles the in-world debug overlay: collision boxes, entity labels, origin axes.
+- `B` toggles the in-world debug overlay: collision boxes, entity labels, origin axes, and the hit
+  tests. Red is every attack box tested on the last frame, whoever it belongs to. The box they are
+  tested against on the lead is green, or blue while the lead cannot be hit.
 - `O` toggles SCR SUBPROC DISP. It was `P` until fast forward took that key.
 - `G` dumps a pose/draw-list snapshot of the current frame and photographs it.
 - `F1` toggles the fly camera, `F2` puts it back on the game camera, `F3`

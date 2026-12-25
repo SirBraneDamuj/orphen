@@ -1312,6 +1312,8 @@ namespace orphen::port
     // hook is called with a mode number at ten points in the frame; the port
     // reaches two of them, load (1) and pre-update (4).
     std::int16_t DAT_0032536c_sceneModule_ = -1;
+    // DAT_0035521D, written by a boss and read by its module's mode-4 hook.
+    bool DAT_0035521d_mayWalkHome_ = false;
     void FUN_0032536c_scene_module(int mode, std::uint32_t frameTicks = 0);
     // iGpffffb2c8: module 32's camera-move timer, in frame ticks. One global,
     // because only one of its zones can be running at a time.

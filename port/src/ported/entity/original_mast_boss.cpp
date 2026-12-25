@@ -11,6 +11,7 @@
 #include "ported/entity/original_dust_pool.h"
 #include "ported/entity/original_hit_test.h"
 #include "ported/entity/original_mast_camera.h"
+#include "ported/entity/original_white_out.h"
 #include "ported/render/original_frame_feedback.h"
 
 #include <cmath>
@@ -751,6 +752,13 @@ namespace orphen::ported::entity
       FUN_00216078_fill_attack_records(static_cast<std::int16_t>(entity.typeId00), work.attacks,
                                        environment);
 
+      // FUN_002995E0's own last global: this fight never lets the player walk
+      // back to his spot. Scene module 14 reads it.
+      if (environment.set_DAT_0035521d_mayWalkHome)
+      {
+        environment.set_DAT_0035521d_mayWalkHome(false);
+      }
+
       if (environment.FUN_0023f8b8_bind_battle_actor)
       {
         entity.battleActorRecord198 = environment.FUN_0023f8b8_bind_battle_actor(slot);
@@ -972,8 +980,6 @@ namespace orphen::ported::entity
     inline constexpr float kDAT_003539dc_debrisGravity = 0.000250000011874363f;
 
     // The two shakes FUN_0023ABD0's phases ask for, both 0.1.
-    inline constexpr float kUGpffff8688_whiteOutShake = 0.100000001490116f;
-    inline constexpr float kUGpffff868c_whiteOutShake = 0.100000001490116f;
 
     // Type 0x1C5, the nine limbs the death throws, at 0x003539DC's neighbour.
     inline constexpr std::int32_t kMastLimbTypeId = 0x1C5;
@@ -2731,120 +2737,6 @@ namespace orphen::ported::entity
       }
     }
 
-    // ----------------------------------------------------------- the white-out
-    //
-    // FUN_0023ABB0 arms it and FUN_0023ABD0 steps it: six phases keyed on
-    // gp-0xAEDC, ramping the overlay's alpha up to full, down, back to half,
-    // down again, and reporting done on the sixth. The port has the overlay
-    // sink (FUN_0025D0E0) but no pad rumble, so FUN_0023BBD8 is a comment here
-    // the same way it is everywhere else in the port.
-    struct WhiteOut
-    {
-      std::uint32_t colour = 0; // iGpffffbd04
-      std::uint8_t level = 0;   // iGpffffbd08
-      std::uint16_t now = 0;    // uGpffffaed8
-      std::uint16_t span = 0;   // uGpffffaeda
-      std::int16_t phase = 0;   // sGpffffaedc
-    };
-    WhiteOut &DAT_00355c74_whiteOut()
-    {
-      static WhiteOut value{};
-      return value;
-    }
-
-    // FUN_0025D0E0 is per-frame: it pushes one screen-sized sprite into *this*
-    // frame's draw list, so a caller that stops calling it stops covering the
-    // screen. PortRuntime::update now clears the overlay at the top of every
-    // frame to match, which makes this release redundant; it is kept so the
-    // boss does not depend on where in the frame it runs.
-    void mast_release_overlay(const ActorEnvironment &environment)
-    {
-      if (environment.DAT_0025d0e0_screenFade != nullptr)
-      {
-        environment.DAT_0025d0e0_screenFade->FUN_0025d0e0_set_overlay(0, 0);
-      }
-    }
-
-    void FUN_0023abb0_arm_white_out(std::uint32_t colour)
-    {
-      WhiteOut &flash = DAT_00355c74_whiteOut();
-      flash.colour = colour;
-      flash.span = 0x1900;
-      flash.now = 0;
-      flash.phase = 0;
-      flash.level = 0;
-    }
-
-    // Returns true once, on the frame the last phase runs out.
-    bool FUN_0023abd0_step_white_out(const ActorEnvironment &environment)
-    {
-      WhiteOut &flash = DAT_00355c74_whiteOut();
-      const std::int32_t ticksInt = static_cast<std::int32_t>(environment.frameTicks & 0xFFFFu);
-      const std::uint16_t was = flash.now;
-      const float span = static_cast<float>(static_cast<std::int16_t>(flash.span));
-      const auto level = [&flash, span](float scale)
-      {
-        const float through = static_cast<float>(static_cast<std::int16_t>(flash.now)) / span;
-        flash.level = static_cast<std::uint8_t>(through * scale);
-      };
-
-      bool done = false;
-      bool shake = false;
-      if (flash.phase == 0 || flash.phase == 2 || flash.phase == 4)
-      {
-        // The rising arms. Phase 0 climbs to full, the other two to half.
-        level(flash.phase == 0 ? 255.0f : 128.0f);
-        flash.now = static_cast<std::uint16_t>(was + ticksInt);
-        if (static_cast<std::int16_t>(flash.span) < static_cast<std::int16_t>(flash.now))
-        {
-          flash.now = flash.phase == 0 ? 0x03C0 : 0x01E0;
-          flash.phase = static_cast<std::int16_t>(flash.phase + 1);
-          flash.span = flash.now;
-        }
-        shake = true;
-      }
-      else if (flash.phase == 1 || flash.phase == 3)
-      {
-        level(flash.phase == 1 ? 255.0f : 128.0f);
-        flash.now = static_cast<std::uint16_t>(was - ticksInt);
-        if (static_cast<std::int16_t>(flash.now) < 0)
-        {
-          flash.phase = static_cast<std::int16_t>(flash.phase + 1);
-          flash.span = 0x01E0;
-          flash.now = 0;
-        }
-        shake = true;
-      }
-      else if (flash.phase == 5)
-      {
-        const float through = static_cast<float>(static_cast<std::int16_t>(flash.now)) /
-                              static_cast<float>(static_cast<std::int16_t>(flash.span));
-        flash.level = static_cast<std::uint8_t>(through * 128.0f);
-        flash.now = static_cast<std::uint16_t>(was - ticksInt);
-        if (static_cast<std::int16_t>(flash.now) < 0)
-        {
-          flash.phase = 6;
-          mast_release_overlay(environment);
-          return true;
-        }
-        if (environment.FUN_0022dcf0_shake_camera)
-        {
-          environment.FUN_0022dcf0_shake_camera(kUGpffff868c_whiteOutShake, 100);
-        }
-        // FUN_0023BBD8((through * 10) / 1000, 1): the rumble. No rumble path.
-      }
-
-      if (shake && environment.FUN_0022dcf0_shake_camera)
-      {
-        environment.FUN_0022dcf0_shake_camera(kUGpffff8688_whiteOutShake, 100);
-      }
-      if (environment.DAT_0025d0e0_screenFade != nullptr)
-      {
-        environment.DAT_0025d0e0_screenFade->FUN_0025d0e0_set_overlay(flash.colour, flash.level);
-      }
-      return done;
-    }
-
     // ------------------------------------------- state 10, breaking a mast section
     //
     // FUN_0029B628. Two halves separated by +0x1B0: the swoop in along a curve
@@ -3753,7 +3645,10 @@ namespace orphen::ported::entity
         }
         entity.fadeRamp62 = 0x0640;
         entity.mastPhase1b0 = 6;
-        mast_release_overlay(environment);
+        if (environment.DAT_0025d0e0_screenFade != nullptr)
+        {
+          environment.DAT_0025d0e0_screenFade->FUN_0025d0e0_set_overlay(0, 0);
+        }
         return;
       }
       case 6:

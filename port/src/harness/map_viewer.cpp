@@ -8,6 +8,7 @@
 #include "harness/entity_probe.h"
 #include "harness/map_pick.h"
 
+#include "ported/entity/original_hit_test.h"
 #include "ported/model/psc3_skeleton.h"
 #include "ported/psm2/psm2_uv_animation.h"
 #include "ported/render/original_entity_draw.h"
@@ -2091,6 +2092,46 @@ namespace orphen::harness
       glLineWidth(1.0f);
     }
 
+    // The boxes the hit tests used on the last frame, red, and the volume they
+    // are tested against on the lead: green, or blue while the lead cannot be
+    // hit. Drawn over the models, or a blade would hide its own box.
+    void drawHitBoxes(const orphen::port::SceneObjectViewList &objects)
+    {
+      const auto emitWorldBox = [](const std::array<float, 6> &bounds)
+      {
+        const auto low = toViewerSpace({bounds[0], bounds[2], bounds[4]});
+        const auto high = toViewerSpace({bounds[1], bounds[3], bounds[5]});
+        emitBoxEdges(low.x, low.y, low.z, high.x, high.y, high.z);
+      };
+
+      glDisable(GL_TEXTURE_2D);
+      glBindTexture(GL_TEXTURE_2D, 0);
+      glDisable(GL_DEPTH_TEST);
+      glLineWidth(2.0f);
+      glBegin(GL_LINES);
+      glColor3f(1.0f, 0.1f, 0.1f);
+      for (const auto &box : orphen::ported::entity::hitDebugBoxes())
+      {
+        emitWorldBox(box.bounds);
+      }
+      for (const auto &object : objects)
+      {
+        if (object.hurtRadius11c <= 0.0f)
+        {
+          continue;
+        }
+        object.unhittable04_10 ? glColor3f(0.3f, 0.6f, 1.0f) : glColor3f(0.2f, 1.0f, 0.3f);
+        const float x = object.worldOrigin.x + object.hurtOffset110[0];
+        const float y = object.worldOrigin.y + object.hurtOffset110[1];
+        const float foot = object.worldOrigin.z + object.hurtOffset110[2];
+        emitWorldBox({x - object.hurtRadius11c, x + object.hurtRadius11c, y - object.hurtRadius11c,
+                      y + object.hurtRadius11c, foot, foot + object.hurtHeight120});
+      }
+      glEnd();
+      glLineWidth(1.0f);
+      glEnable(GL_DEPTH_TEST);
+    }
+
     orphen::ported::psm2::Vec3 viewerVertex(const orphen::ported::psm2::Psm2RuntimeState &map,
                                             std::uint16_t vertexIndex)
     {
@@ -3023,6 +3064,11 @@ namespace orphen::harness
     fogColour_[2] = static_cast<float>(packedRgb & 0xFF) / 255.0f;
   }
 
+  void MapViewer::setClearColour(std::uint32_t packedRgb)
+  {
+    clearColourPacked_ = packedRgb & 0xFFFFFFu;
+  }
+
   void MapViewer::setFogBand(float nearDistance, float farDistance)
   {
     fogNear_ = nearDistance;
@@ -3034,7 +3080,7 @@ namespace orphen::harness
     sceneLighting_ = lighting;
   }
 
-  // The band is DAT_0035567c..DAT_00355680 and the colour DAT_00355674, all
+  // The band is DAT_0035567c..DAT_00355680 and the colour DAT_00355678, all
   // carried in from the scene environment block rather than derived here --
   // FUN_0022a418 seeds them and the scene script overrides through 0xB9/0xBB.
   // The falloff across the band is linear in 1/z, not in distance; see
@@ -5713,20 +5759,19 @@ void main()
       const int viewHeight = view.height;
       glViewport(viewX, viewY, viewWidth, viewHeight);
 
-      // Clear the 3D area to the fog colour rather than to the window's
-      // near-black. There is no separate backdrop global -- the decompilation
-      // has no GS BGCOLOR write at all -- but the value is still determined:
-      // fog saturates to DAT_00355674 at DAT_00355680, which is the draw
-      // distance, and nothing is drawn past it. A backdrop of any other colour
-      // would show as a seam at the horizon. Leaving it near-black is also
-      // what made the fog look thin, since distant geometry was fading toward
-      // grey against a black void instead of blending into it.
+      // Clear the 3D area to DAT_00355674, not to the window's near-black. It
+      // is a separate global from the fog colour, though most scenes give both
+      // the same value: anything else shows as a seam where the fog saturates
+      // at the draw distance. Leaving it near-black is also what once made the
+      // fog look thin.
       //
       // Scissored so the letterbox bars stay the window's own colour; they are
       // outside the game's 4:3 image and were never part of the frame.
       glEnable(GL_SCISSOR_TEST);
       glScissor(viewX, viewY, viewWidth, viewHeight);
-      glClearColor(fogColour_[0], fogColour_[1], fogColour_[2], 1.0f);
+      glClearColor(static_cast<float>((clearColourPacked_ >> 16) & 0xFF) / 255.0f,
+                   static_cast<float>((clearColourPacked_ >> 8) & 0xFF) / 255.0f,
+                   static_cast<float>(clearColourPacked_ & 0xFF) / 255.0f, 1.0f);
       glClear(GL_COLOR_BUFFER_BIT);
       glDisable(GL_SCISSOR_TEST);
     }
@@ -6036,6 +6081,7 @@ void main()
         glEnable(GL_DEPTH_TEST);
         drawSceneObjects(sceneObjectViews_);
       }
+      drawHitBoxes(sceneObjectViews_);
 
       glDisable(GL_DEPTH_TEST);
       drawOriginAxisIndicator(renderCameraDistance);

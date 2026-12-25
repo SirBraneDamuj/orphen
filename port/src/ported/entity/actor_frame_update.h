@@ -34,6 +34,7 @@ namespace orphen::ported::entity
 {
   struct ElementDamageTable; // original_element_object.h
   class SwarmDustPool;       // original_bug_swarm.h
+  class SprayParticlePool;   // original_spray_particles.h
 
   // Native counterpart of src/FUN_00239ce0.c (0x00239ce0), the per-frame actor
   // update loop, and the two helpers it depends on. See
@@ -600,6 +601,22 @@ namespace orphen::ported::entity
     // The dust pool at DAT_00355A9C -- the fourth particle system, and the one
     // every impact in the game kicks up. Null in harnesses with no renderer.
     DustPool *DAT_00355a9c_dust = nullptr;
+
+    // DAT_00355B58, the spray pool opcode 0x10D fills (FUN_0021E088). The
+    // s14_e024 boss throws its embers and its ground wave's spatter into it.
+    SprayParticlePool *DAT_00355b58_spray = nullptr;
+
+    // DAT_00355628, how far the scene draws.
+    float DAT_00355628_drawDistance = 0.0f;
+
+    // DAT_00355678, the colour the GS fogs toward (FOGCOL), and its write back.
+    // The s14_e024 boss turns it orange for his great wave.
+    std::uint32_t DAT_00355678_fogColour = 0;
+    std::function<void(std::uint32_t colour)> set_DAT_00355678_fogColour;
+
+    // DAT_0035521D, from a boss to its scene's module hook: may the player walk
+    // back to his spot this frame.
+    std::function<void(bool)> set_DAT_0035521d_mayWalkHome;
 
     // DAT_00355B6C, the plume/fire pool. FUN_0029B628 opens three emitters over
     // the mast section it has just broken -- the same call opcode 0x10E makes.

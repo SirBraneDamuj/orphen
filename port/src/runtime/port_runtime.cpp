@@ -1162,6 +1162,12 @@ namespace orphen::port
     environment.DAT_00343878_frameFeedback = &DAT_00343878_frameFeedback_;
     environment.DAT_00355a9c_dust = &DAT_00355a9c_dust_;
     environment.DAT_00355b6c_plumes = &DAT_00355b6c_plumes_;
+    environment.DAT_00355b58_spray = &DAT_00355b58_spray_;
+    environment.DAT_00355628_drawDistance = mapViewer_.drawDistance();
+    environment.DAT_00355678_fogColour = sceneScript_.state().uGpffffb708_color2;
+    environment.set_DAT_00355678_fogColour = [this](std::uint32_t colour)
+    { sceneScript_.state().uGpffffb708_color2 = colour; };
+    environment.set_DAT_0035521d_mayWalkHome = [this](bool may) { DAT_0035521d_mayWalkHome_ = may; };
     environment.DAT_0025d0e0_screenFade = &DAT_00571dc0_screenFade_;
     environment.set_DAT_003556fc_effectGroundZ = [this](float value)
     { sceneScript_.state().DAT_003556fc_effectGroundZ = value; };
@@ -3200,7 +3206,8 @@ namespace orphen::port
       mapViewer_.setDrawDistance(state.DAT_0032538c_cameraDistance);
     }
 
-    mapViewer_.setFogColour(itemSceneRenderState_ ? kItemSceneFog : state.uGpffffb704_color1);
+    mapViewer_.setFogColour(itemSceneRenderState_ ? kItemSceneFog : state.uGpffffb708_color2);
+    mapViewer_.setClearColour(itemSceneRenderState_ ? kItemSceneFog : state.uGpffffb704_color1);
     mapViewer_.setFogBand(state.fGpffffb70c_fadeNear, state.fGpffffb710_fadeFar);
 
     // FUN_00200e38:121-167 builds the two VIF unpacks that feed VU1's lighting:
@@ -4383,6 +4390,32 @@ namespace orphen::port
       std::cout << "[title] s12_e010 module 12: logo type 0x48 in pool slot "
                 << title::kLogoSlot << ", camera orbit on entity slot " << subject << '\n';
       return;
+    }
+
+    // Seven boss modules carry one flag from the boss to the player's half of
+    // the battle. While DAT_0035521D is down the player's own bit in
+    // DAT_0031DA0C goes up, and the character update then refuses the walk home
+    // (state 120) and the held-button second half of the kind-0 release. Module
+    // 11 raises bit 1 rather than bit 0; both are read by the same tests, bar
+    // one that looks at bit 0 alone.
+    const std::int16_t module = DAT_0032536c_sceneModule_;
+    if (mode == 1 && (module == 4 || module == 11 || module == 16))
+    {
+      DAT_0035521d_mayWalkHome_ = false;
+    }
+    if (mode == 4 && (module == 4 || module == 11 || module == 14 || module == 15 ||
+                      module == 16 || module == 19 || module == 20))
+    {
+      const std::int32_t member = battleParty_.DAT_00354ebe_playerSlot() - 1;
+      if (member >= 0 && member < static_cast<std::int32_t>(kControlBlockCount))
+      {
+        auto &tables = battleParty_.tables();
+        const std::uint32_t at =
+            kDAT_0031da0c_memberFlags2 + static_cast<std::uint32_t>(member) * 4u;
+        const std::uint32_t bit = module == 11 ? 2u : 1u;
+        const std::uint32_t flags = tables.read<std::uint32_t>(at);
+        tables.write<std::uint32_t>(at, DAT_0035521d_mayWalkHome_ ? flags & ~bit : flags | bit);
+      }
     }
 
     // Mode 4, the per-frame hook. Modules 10, 18, 31 and 32 are ported below;
@@ -6330,6 +6363,40 @@ namespace orphen::port
     }
   } // namespace
 
+  namespace
+  {
+    // FUN_0020C810:40-72 and :150-178, the exits an unattached entity can take
+    // before it is drawn: a sphere against the near plane, the draw distance
+    // and a fixed 90-degree frustum, then the fade as it closes on the eye.
+    //
+    // Not here: the second depth fade a scene with background models gets
+    // (DAT_00345A1C), which only moves the far limit in by a fraction of a
+    // unit, and any +0x140 a behaviour resizes. This is only asked about the
+    // lead, whose sphere is the one FUN_00229C40 gives every entity.
+    bool FUN_0020c810_passesCull(const orphen::ported::entity::OriginalEntity &entity,
+                                 const orphen::ported::render::ViewProjection &camera,
+                                 float drawDistance)
+    {
+      const auto at = camera.toViewSpace(
+          orphen::ported::psm2::Vec3{entity.positionX20, entity.positionZ24, entity.positionY28});
+      if ((entity.halfword08 & 0x80u) == 0)
+      {
+        // +0x140. +0x144, which it is compared with, starts at -0.2.
+        const float radius = entity.radius54 * 1.5f + 0.30000001192092896f;
+        const float reach = radius + at.z;
+        const float far = drawDistance > 32.0f ? 32.0f : drawDistance;
+        if (at.z < 0.30000001192092896f - radius || far + radius < at.z || reach < at.x ||
+            reach < at.y || at.x < -reach || at.y < -reach)
+        {
+          return false;
+        }
+      }
+      const float clearance = at.z - entity.radius54;
+      return !(clearance < 0.9000000357627869f && (entity.halfword08 & 0x180u) == 0 &&
+               128.0f - (0.9000000357627869f - clearance) * 213.3333282470703f < 3.0f);
+    }
+  } // namespace
+
   void PortRuntime::publishSceneObjectViews(std::uint32_t frameTicks)
   {
     SceneObjectViewList views;
@@ -6373,6 +6440,11 @@ namespace orphen::port
       view.rotationX154 = lead.rotationX154;
       view.rotationY158 = lead.rotationY158;
       view.drawDebugBox = false;
+      view.hurtOffset110 = {lead.hitVolumeOffset110[0], lead.hitVolumeOffset110[1],
+                            lead.hitVolumeOffset110[2]};
+      view.hurtRadius11c = lead.hitVolumeRadius11c;
+      view.hurtHeight120 = lead.hitVolumeHeight120;
+      view.unhittable04_10 = (lead.halfword04 & 0x10u) != 0;
       // The palette is built either way: slot 4, the bandana, reads slot 0's to
       // find the neck, and FUN_0020c5a8's hidden test is a *draw* skip -- the
       // pose work has already happened by then.
@@ -6404,6 +6476,14 @@ namespace orphen::port
       {
         // LAB_0020c73c, on the way into FUN_0020c810.
         lead.collisionFlags0c &= 0xFFFFCFFFu;
+        // And FUN_0020C810:0x0020CB18's latch, which the lead used to go
+        // without: the s14_e024 boss parks Orphen on every frame it is down.
+        // The other slots latch without the cull test; see
+        // publishOneSceneObjectView.
+        if (FUN_0020c810_passesCull(lead, renderCamera_, mapViewer_.drawDistance()))
+        {
+          lead.collisionFlags0c |= 0x3000u;
+        }
         views.push_back(view);
         drawStatus[0] = kPosed;
       }
@@ -8114,7 +8194,11 @@ namespace orphen::port
                 << (battleParty_.DAT_00354ec0_markerTable() != 0 ? "installed" : "off");
       if (sceneModuleReported_)
       {
-        std::cout << ", per-frame hook not ported";
+        const bool walkHome = DAT_0032536c_sceneModule_ == 4 || DAT_0032536c_sceneModule_ == 11 ||
+                              DAT_0032536c_sceneModule_ == 14 || DAT_0032536c_sceneModule_ == 15 ||
+                              DAT_0032536c_sceneModule_ == 16 || DAT_0032536c_sceneModule_ == 19 ||
+                              DAT_0032536c_sceneModule_ == 20;
+        std::cout << (walkHome ? ", walk-home hook" : ", per-frame hook not ported");
       }
       std::cout << "\n";
     }
@@ -10669,10 +10753,12 @@ namespace orphen::port
       }
       else if (battleParty_.battleActive(DAT_003555d3_groupEScene_))
       {
+        orphen::ported::entity::hitDebugBoxes().clear();
         orphen::ported::battle::FUN_00249610_battle_character_update(battleUpdateEnvironment(frameTicks), 0);
       }
       else
       {
+        orphen::ported::entity::hitDebugBoxes().clear();
         leadPlayer_.update(frameTicks,
                            movementRequest,
                            input.stickMagnitude,

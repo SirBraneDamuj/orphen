@@ -158,12 +158,16 @@ namespace orphen::harness
     void setDrawDistance(float drawDistance);
     float drawDistance() const { return drawDistance_; }
 
-    // The scene environment block. DAT_00355674 is the fog colour, packed
-    // 0xRRGGBB; DAT_0035567c and DAT_00355680 are the band it ramps across.
+    // The scene environment block. Two colours, packed 0xRRGGBB, and they are
+    // not the same one: DAT_00355678 is what the GS fogs toward (FUN_00200E38
+    // :69 puts it in FOGCOL, register 0x3D) and DAT_00355674 is what the frame
+    // is cleared to (:70, the clear sprite's RGBAQ). DAT_0035567c and
+    // DAT_00355680 are the band the fog ramps across.
     // FUN_0022a418 seeds all three at scene load and the scene script may
     // overwrite them through opcodes 0xB9 and 0xBB -- so these are set per
     // scene by PortRuntime rather than derived from the draw distance here.
     void setFogColour(std::uint32_t packedRgb);
+    void setClearColour(std::uint32_t packedRgb);
     void setFogBand(float nearDistance, float farDistance);
     // The VU1 per-vertex lighting block. Pushed per scene by PortRuntime for
     // the same reason the fog is: FUN_0022a418 seeds it and the scene script
@@ -618,6 +622,7 @@ namespace orphen::harness
     float drawDistance_ = 32.0f;
     // FUN_0022a418's own defaults, for the case where no scene has been loaded
     // and nothing has pushed the block through. 0x505050 over 8..32.
+    std::uint32_t clearColourPacked_ = 0x505050;
     std::uint32_t fogColourPacked_ = 0x505050;
     float fogColour_[3] = {0x50 / 255.0f, 0x50 / 255.0f, 0x50 / 255.0f};
     float fogNear_ = 8.0f;

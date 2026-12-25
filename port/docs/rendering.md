@@ -973,6 +973,16 @@ the specular pass.
 The battle's type 399 marker is spawned with 2, so it wants the rim alpha; the
 port still draws that as 2/128.
 
+## Two scene colours
+
+Opcodes 0xB9 and 0xBA set two different things:
+
+- `DAT_00355674` (0xB9) is what the frame is **cleared** to (`FUN_00200E38:70`).
+- `DAT_00355678` (0xBA) is what the GS **fogs** toward (`FUN_00200E38:69`, `FOGCOL`).
+
+The port used the first for both until 2026-12-25. About 60 scenes give them
+different values. s08_e015's sky got clearly darker; the others checked barely move.
+
 ## Fog on blended passes
 
 VU1 `0x1E1..0x1E7` computes `F = clamp(A/z + B, 0, 255)` per vertex from

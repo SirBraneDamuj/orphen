@@ -3350,6 +3350,17 @@ namespace orphen::ported::battle
     // round trip is the charge value travelling between frames.
     entity.fadeRamp62 = (*states)[index](context, entity.fadeRamp62);
 
+    // :351-357. A state that has just asked for the walk home is put straight
+    // back in the idle while DAT_0031DA0C bit 0 is up, before the charge below
+    // can lock the pad. The scene module raises the bit; see
+    // PortRuntime::FUN_0032536c_scene_module.
+    if (tables.read<std::uint8_t>(control + control::kCurrentAction0f) == kActionRecover87 &&
+        (tables.read<std::uint32_t>(kDAT_0031da0c_memberFlags2 + member * 4u) & 1u) != 0)
+    {
+      entity.state60 = 0x4078;
+      tables.write<std::uint8_t>(control + control::kCurrentAction0f, kActionIdle06);
+    }
+
     // :362-364. A non-zero +0x62 raises bit 0 of the control block's flag word,
     // which is what FUN_002462c8 tests before it will accept a new press.
     if (entity.fadeRamp62 != 0)

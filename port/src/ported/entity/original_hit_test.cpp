@@ -79,7 +79,10 @@ namespace orphen::ported::entity
   namespace
   {
     HitTestStats g_hitTestStats;
+    std::vector<HitDebugBox> g_hitDebugBoxes;
   }
+
+  std::vector<HitDebugBox> &hitDebugBoxes() { return g_hitDebugBoxes; }
 
   const HitTestStats &hitTestStats() { return g_hitTestStats; }
   void resetHitTestStats() { g_hitTestStats = HitTestStats{}; }
@@ -346,6 +349,7 @@ namespace orphen::ported::entity
     ++g_hitTestStats.tests;
     ++g_hitTestStats.boxes;
     g_hitTestStats.lastSweepBounds = box;
+    g_hitDebugBoxes.push_back({box, static_cast<std::uint16_t>(attackerSlot)});
     g_hitTestStats.lastSweepValid = true;
 
     for (std::size_t slot = 0; slot < kEntitySlotCount; ++slot)
@@ -626,6 +630,10 @@ namespace orphen::ported::entity
 
     ++g_hitTestStats.tests;
     g_hitTestStats.boxes += static_cast<std::uint32_t>(boxCount);
+    for (int box = 0; box < boxCount; ++box)
+    {
+      g_hitDebugBoxes.push_back({current[box].bounds, static_cast<std::uint16_t>(attackerSlot)});
+    }
     for (std::size_t component = 0; component < 6; ++component)
     {
       float extreme = current[0].bounds[component];

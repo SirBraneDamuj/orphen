@@ -267,6 +267,12 @@ target_sources(orphen_port
     src/ported/entity/original_mast_boss.h
     src/ported/entity/original_mast_camera.cpp
     src/ported/entity/original_mast_camera.h
+    src/ported/entity/original_white_out.cpp
+    src/ported/entity/original_white_out.h
+    src/ported/entity/original_corridor_boss.cpp
+    src/ported/entity/original_corridor_boss.h
+    src/ported/entity/original_corridor_camera.cpp
+    src/ported/entity/original_corridor_camera.h
     src/ported/entity/original_swarm_crab.cpp
     src/ported/entity/original_bubble_effect.cpp
     src/ported/entity/original_dust_pool.cpp

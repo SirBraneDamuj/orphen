@@ -357,7 +357,7 @@ namespace orphen::ported::entity
     float driftSpeed1a0 = 0.0f;            // +0x1A0: (rand % 10 + 5) / 1000 / 32
     float driftHeading1a4 = 0.0f;          // +0x1A4: the heading being turned toward
     float driftBobPhase1a8 = 0.0f;         // +0x1A8: the vertical bob's phase
-    std::uint16_t interactParam1b8 = 0;      // +0x1B8: 0x4B00 for the chest path.
+    std::uint16_t interactParam1b8 = 0;      // +0x1B8: ticks the lead stays unhittable (+0x04 bit 0x10).
     // +0x1B0 / +0x1A4 / +0x1A8 on the **lead player**, written by FUN_00251ED8's
     // hit reaction and read by the three state handlers it hands the frame to.
     // +0x1B0 is the knockback speed FUN_002555D8 bleeds off by DAT_00352980 a
@@ -706,6 +706,25 @@ namespace orphen::ported::entity
     std::uint8_t mastCueLatch1c2 = 0;    // +0x1C2: one-shot for the pass's cue.
     std::int32_t mastChild1c4 = -1;      // +0x1C4: the effect entity a move owns.
     std::uint16_t mastSubTimer1c8 = 0;   // +0x1C8: the pass's own sub-timer.
+
+    // Type 0x96's block, the s14_e024 corridor boss (original_corridor_boss.h),
+    // and its effects. +0x19C (his spawn facing) and +0x1A4 (the last ring he
+    // threw) are written and never read, so they are not kept.
+    float corridorSpeed1a0 = 0.0f;               // +0x1A0: per 32000 ticks.
+    std::uint8_t corridorRings1ac = 0;           // +0x1AC: great-wave rings thrown.
+    std::uint16_t corridorRingTimer1ae = 0;      // +0x1AE: ticks to the next ring.
+    std::uint16_t corridorRingEvery1b0 = 0;      // +0x1B0: what it reloads with.
+    std::uint16_t corridorGlow1b2 = 0;           // +0x1B2: the burst light's clock.
+    std::uint16_t corridorFadeSpan1b4 = 0;       // +0x1B4: the death fade's length.
+    std::uint8_t corridorPhase1b7 = 0;           // +0x1B7: step inside a state.
+    std::uint8_t corridorOpened1b8 = 0;          // +0x1B8: the opening has been played.
+    std::uint16_t corridorFlash1bc = 0;          // +0x1BC: hit tint ticks left.
+    std::uint8_t corridorVulnerable1c0 = 0;      // +0x1C0: a blow would count.
+    std::int16_t corridorLinks198 = 0;           // Type 0x1EC +0x198: pieces still to come.
+    float waveBase198 = 0.0f;                    // Types 0x12C/0x12D +0x198.
+    float waveLife19c = 0.0f;                    // Type 0x12D +0x19C: life at spawn.
+    std::uint16_t waveTimer19c = 0;              // Type 0x12C +0x19C: ticks to the next flames.
+    std::uint16_t waveEvery19e = 0;              // Type 0x12C +0x19E: what it reloads with.
 
     // Type 0x93's block, the s14_e004 tentacle monster
     // (original_tentacle_monster.h). Overlaps the crab, swarm and mast blocks

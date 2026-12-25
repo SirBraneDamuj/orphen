@@ -429,6 +429,25 @@ namespace orphen::ported::player
       FUN_00253080_update_drift(clampedFrameTicks, input.stickMagnitude);
     }
 
+    // FUN_00251ED8's tail: while +0x1B8 runs, +0x04 bit 0x10 keeps the hit tests
+    // off the player. A hit sets 180 frames, and getting back up cuts what is
+    // left to 15. The bit is cleared only on the frame the count reaches zero.
+    if (entity().interactParam1b8 != 0)
+    {
+      const std::int32_t remaining = static_cast<std::int32_t>(entity().interactParam1b8) -
+                                     static_cast<std::int32_t>(clampedFrameTicks);
+      entity().interactParam1b8 = static_cast<std::uint16_t>(remaining);
+      if (static_cast<std::int16_t>(entity().interactParam1b8) < 1)
+      {
+        entity().interactParam1b8 = 0;
+        entity().halfword04 = static_cast<std::uint16_t>(entity().halfword04 & 0xFFEFu);
+      }
+      else
+      {
+        entity().halfword04 = static_cast<std::uint16_t>(entity().halfword04 | 0x10u);
+      }
+    }
+
     // FUN_002262C0 is not called from here. The original controller,
     // FUN_00251ED8, never integrates; FUN_002261E0 does it for slot 0 at
     // FUN_002239C8:135, after the actors, the battle tick and FUN_00208450 --

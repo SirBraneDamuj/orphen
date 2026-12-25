@@ -10,6 +10,7 @@
 #include "ported/entity/original_flock_enemies.h"
 #include "ported/entity/original_bug_swarm.h"
 #include "ported/entity/original_charger.h"
+#include "ported/entity/original_corridor_boss.h"
 #include "ported/entity/original_bubble_effect.h"
 #include "ported/entity/original_water_splash.h"
 #include "ported/entity/original_enemy_attack.h"
@@ -8860,6 +8861,9 @@ namespace orphen::ported::entity
     case 0x002D04E0u: // FUN_002d04e0, type 0x45, what a broken prop leaves
     case 0x002D05C0u: // 0x002d05c0,   type 0x47, one piece of a broken prop
     case 0x00239FB8u: // LAB_00239fb8, type 0x49, the battle logo
+    case kFUN_0029f960_corridorBoss: // type 0x96, the s14_e024 boss
+    case kFUN_002ee288_waveRing:     // type 0x12C, his great wave
+    case kFUN_002ee5c8_waveFlame:    // type 0x12D, the flames it leaves
     case kFUN_002cb9a8_chargerA5:   // type 0xA5, s14_e006's charger
     case kFUN_002eefc0_chargerShot: // type 0x116, its spell
     case kFUN_002e9898_chargerDust: // type 0x121, its dust
@@ -9059,6 +9063,12 @@ namespace orphen::ported::entity
       return "FUN_002f1558 (guard marker 0x11e)";
     case 0x00296030u:
       return "FUN_00296030 (tentacle monster 0x93)";
+    case kFUN_0029f960_corridorBoss:
+      return "FUN_0029f960 (corridor boss 0x96)";
+    case kFUN_002ee288_waveRing:
+      return "FUN_002ee288 (great wave ring 0x12c)";
+    case kFUN_002ee5c8_waveFlame:
+      return "FUN_002ee5c8 (great wave flame 0x12d)";
     case kFUN_002cb9a8_chargerA5:
       return "FUN_002cb9a8 (charger 0xA5)";
     case kFUN_002eefc0_chargerShot:
@@ -9469,6 +9479,15 @@ namespace orphen::ported::entity
         break;
       case 0x00299390u:
         FUN_00299390_mast_boss(entity, slot, slotEnvironment, trace);
+        break;
+      case kFUN_0029f960_corridorBoss:
+        FUN_0029f960_corridor_boss(entity, slot, slotEnvironment, trace);
+        break;
+      case kFUN_002ee288_waveRing:
+        FUN_002ee288_wave_ring(entity, slot, slotEnvironment);
+        break;
+      case kFUN_002ee5c8_waveFlame:
+        FUN_002ee5c8_wave_flame(entity, slot, slotEnvironment);
         break;
       case 0x002EB180u:
         FUN_002eb180_water_splash(entity, slot, slotEnvironment);

@@ -33,6 +33,7 @@
 //   expect <cond>              PASS/FAIL line now; a FAIL fails the run
 //   print <subject>            one value, e.g. `print lead state`
 //   print entities             one line per live pool slot
+//   print hitboxes             the attack boxes the last frame tested, and whose
 //
 //   press <button> [N]         pressed edge on the next frame, held N frames
 //                              (default 1), then let go
@@ -151,6 +152,7 @@ namespace orphen::harness
       Expect,
       Print,
       PrintEntities,
+      PrintHitboxes,
       Press,
       Hold,
       Release,

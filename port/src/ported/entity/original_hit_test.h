@@ -175,4 +175,14 @@ namespace orphen::ported::entity
   const HitTestStats &hitTestStats();
   void resetHitTestStats();
 
+  // Diagnostics for the B view: every box tested on the last simulated frame,
+  // in world space, in HitTestStats' axis order. The runtime clears it ahead of
+  // each frame that runs a player controller, so it holds still while paused.
+  struct HitDebugBox
+  {
+    std::array<float, 6> bounds{};
+    std::uint16_t attackerSlot = 0;
+  };
+  std::vector<HitDebugBox> &hitDebugBoxes();
+
 } // namespace orphen::ported::entity

@@ -147,6 +147,14 @@ namespace orphen::port
     // triangle through drawLeadPlayer. It is in this list only so its model
     // gets drawn with everything else.
     bool drawDebugBox = true;
+
+    // Set on the lead only: what an attack's boxes are tested against, for the
+    // debug view. Offset +0x110, radius +0x11C, height +0x120, and +0x04 bit
+    // 0x10, which takes it out of the hit tests.
+    std::array<float, 3> hurtOffset110{};
+    float hurtRadius11c = 0.0f;
+    float hurtHeight120 = 0.0f;
+    bool unhittable04_10 = false;
   };
 
   using SceneObjectViewList = std::vector<SceneObjectView>;

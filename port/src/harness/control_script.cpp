@@ -1,5 +1,7 @@
 #include "harness/control_script.h"
 
+#include "ported/entity/original_hit_test.h"
+
 #include "harness/control_server.h"
 #include "ported/input/original_analog_stick.h"
 #include "runtime/port_runtime.h"
@@ -287,6 +289,10 @@ namespace orphen::harness
         {
           command.kind = Kind::PrintEntities;
         }
+        else if (word.size() == 2 && word[1] == "hitboxes")
+        {
+          command.kind = Kind::PrintHitboxes;
+        }
         else
         {
           command.kind = Kind::Print;
@@ -510,6 +516,15 @@ namespace orphen::harness
     case Kind::PrintEntities:
       log(runtime) << "entities\n";
       runtime.controlPrintEntities();
+      return true;
+    case Kind::PrintHitboxes:
+      log(runtime) << "hitboxes\n";
+      for (const auto &box : orphen::ported::entity::hitDebugBoxes())
+      {
+        const auto &b = box.bounds;
+        std::cout << "[script]   slot " << box.attackerSlot << " x " << b[0] << ".." << b[1] << " z "
+                  << b[2] << ".." << b[3] << " height " << b[4] << ".." << b[5] << '\n';
+      }
       return true;
     case Kind::Press:
       pressEdge_ |= command.padBit;
