@@ -909,6 +909,7 @@ namespace orphen::port
     void applySceneMarkerSpawn();
     static std::optional<orphen::ported::psm2::Vec3> FUN_0022b140_floor_centre(
         const orphen::ported::psm2::Psm2RuntimeState &map, std::uint32_t mask);
+    void publishCameraEntity(); // DAT_0058C0A8 is slot 1 +0x20
     void standLeadAt(const orphen::ported::psm2::Psm2RuntimeState &map,
                      const orphen::ported::psm2::Vec3 &position);
     void printScriptReport() const;

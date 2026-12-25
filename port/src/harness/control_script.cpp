@@ -165,6 +165,13 @@ namespace orphen::harness
                                                   : ControlSubject::Kind::SceneEntry;
         at += 1;
       }
+      else if (first == "camera_x" || first == "camera_z" || first == "camera_height")
+      {
+        subject.kind = first == "camera_x"   ? ControlSubject::Kind::CameraX
+                       : first == "camera_z" ? ControlSubject::Kind::CameraZ
+                                             : ControlSubject::Kind::CameraHeight;
+        at += 1;
+      }
       else
       {
         fail(path, line, "unknown subject " + first);

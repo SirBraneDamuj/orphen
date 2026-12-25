@@ -69,6 +69,8 @@
 // <cond>     <subject> <op> <n>
 // <subject>  <who> <field> | flag <id> | work <index> | frame | mode
 //            | scene_section | scene_entry
+//            | camera_x | camera_z | camera_height  (the eye, before the
+//              0.4 the view build adds)
 // <who>      lead, slot:N, type:N (any live entity of that type: a condition
 //            holds when one of them satisfies it)
 // <field>    hp maxhp state anim action type x z height facing
@@ -122,6 +124,9 @@ namespace orphen::harness
       Frame,
       Mode,
       SceneSection,
+      CameraX,
+      CameraZ,
+      CameraHeight,
       SceneEntry,
     };
     Kind kind = Kind::Frame;

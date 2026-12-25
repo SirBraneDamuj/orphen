@@ -1791,6 +1791,7 @@ namespace orphen::port
     fieldCamera_.FUN_00216a18_place_behind(
         lead.facingRadians5c,
         orphen::ported::psm2::Vec3{lead.positionX20, lead.positionZ24, lead.positionY28});
+    publishCameraEntity();
     constexpr float kuGpffff8a24_respawnNudge = 9.99999975e-06f; // 0x00352994
     lead.desiredDeltaX30 = kuGpffff8a24_respawnNudge;
     lead.groundPrimitive0a = -1;
@@ -2293,12 +2294,14 @@ namespace orphen::port
     environment.FUN_00217e18_release_camera = [this](bool restore)
     {
       fieldCamera_.FUN_00217e18_release_manual_camera(restore);
+      publishCameraEntity();
     };
 
     environment.FUN_00217d70_set_manual_camera = [this](const orphen::ported::psm2::Vec3 &eye,
                                                        const orphen::ported::psm2::Vec3 &lookAt)
     {
       fieldCamera_.FUN_00217d70_set_manual_camera(eye, lookAt);
+      publishCameraEntity();
     };
 
     environment.fGpffffad28_followDistance = [this]() { return fieldCamera_.followDistance(); };
@@ -2313,7 +2316,10 @@ namespace orphen::port
     environment.uGpffffb68a_pressedActions = uGpffffb686_pressedPad_;
 
     environment.FUN_00217d40_set_eye = [this](const orphen::ported::psm2::Vec3 &eye)
-    { fieldCamera_.FUN_00217d40_set_eye(eye); };
+    {
+      fieldCamera_.FUN_00217d40_set_eye(eye);
+      publishCameraEntity();
+    };
 
     environment.FUN_00217d10_set_look_at = [this](const orphen::ported::psm2::Vec3 &lookAt)
     { fieldCamera_.FUN_00217d10_set_look_at(lookAt); };
@@ -2362,11 +2368,13 @@ namespace orphen::port
     environment.FUN_00217f38_step_camera_path = [this](int elapsedFrames, int durationFrames)
     {
       fieldCamera_.FUN_00217f38_step_camera_path(elapsedFrames, durationFrames);
+      publishCameraEntity();
     };
 
     environment.FUN_00218158_step_camera_path = [this](int elapsedFrames, int durationFrames)
     {
       fieldCamera_.FUN_00218158_step_camera_path(elapsedFrames, durationFrames);
+      publishCameraEntity();
     };
 
     environment.FUN_00217fe8_set_camera_path =
@@ -2376,6 +2384,7 @@ namespace orphen::port
                std::span<const orphen::ported::psm2::Vec3> lookAtPoints)
     {
       fieldCamera_.FUN_00217fe8_set_camera_path(eyePoints, rollValues, zoomScales, lookAtPoints);
+      publishCameraEntity();
     };
 
     // FUN_00265000:11 and its FUN_002686A0 tail. The mode is read at the top
@@ -5593,6 +5602,7 @@ namespace orphen::port
           lead.facingRadians5c,
           orphen::ported::psm2::Vec3{lead.positionX20, lead.positionZ24, lead.positionY28});
       mapViewer_.setFollowCameraPose(fieldCamera_.pose());
+      publishCameraEntity();
     }
 
     // FUN_0022A418:369, `(*DAT_0032536c)(3); FUN_0025b728();`. Mode 3 is the
@@ -5790,6 +5800,24 @@ namespace orphen::port
   // flags 0, so the player really does arrive facing the entity record's
   // default and it is the destination's own script that turns them -- s01_e013
   // does it from an object script, one 0x77 on register 0x0D with 180 degrees.
+  // DAT_0058C0A8 **is** pool slot 1's +0x20, so in the original every camera
+  // write is a write to that entity and a script reads it back at once. The
+  // port keeps the eye in the camera object, so each writer a script can reach
+  // copies it across. s08_e011 and s08_e015 need it: their start entries aim
+  // the camera with `entity_position(1, 2)` as its height, straight after the
+  // load placed it, and a stale slot put the eye at height 0.
+  void PortRuntime::publishCameraEntity()
+  {
+    auto &camera = entityPool_.slot(orphen::ported::entity::kCameraSlot);
+    const auto &eye = fieldCamera_.DAT_0058c0a8_eye();
+    camera.typeId00 = orphen::ported::entity::kCameraSlotType;
+    camera.positionX20 = eye.x;
+    camera.positionZ24 = eye.y;
+    camera.positionY28 = eye.z;
+    camera.groundHeight4c = orphen::ported::entity::kCameraSlotGroundHeight;
+    camera.previousGroundHeight50 = orphen::ported::entity::kCameraSlotGroundHeight;
+  }
+
   void PortRuntime::standLeadAt(const orphen::ported::psm2::Psm2RuntimeState &map,
                                 const orphen::ported::psm2::Vec3 &position)
   {
@@ -11193,15 +11221,7 @@ namespace orphen::port
     // what lets a script cue aimed at selector 1 play at the listener -- the
     // engine's "not positional" idiom, which s01_e012 uses for the storm's
     // thunder and Volcan's sword.
-    {
-      auto &camera = entityPool_.slot(orphen::ported::entity::kCameraSlot);
-      camera.typeId00 = orphen::ported::entity::kCameraSlotType;
-      camera.positionX20 = fieldCamera_.pose().eye.x;
-      camera.positionZ24 = fieldCamera_.pose().eye.y;
-      camera.positionY28 = fieldCamera_.pose().eye.z;
-      camera.groundHeight4c = orphen::ported::entity::kCameraSlotGroundHeight;
-      camera.previousGroundHeight50 = orphen::ported::entity::kCameraSlotGroundHeight;
-    }
+    publishCameraEntity();
 
     soundEngine_.setListener({fieldCamera_.pose().eye.x, fieldCamera_.pose().eye.y,
                               fieldCamera_.pose().eye.z, fieldCamera_.yawRadians()});

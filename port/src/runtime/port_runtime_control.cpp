@@ -34,6 +34,15 @@ namespace orphen::port
     case ControlSubject::Kind::SceneEntry:
       values.push_back(DAT_003551f0_sceneEntry_);
       return values;
+    case ControlSubject::Kind::CameraX:
+      values.push_back(fieldCamera_.DAT_0058c0a8_eye().x);
+      return values;
+    case ControlSubject::Kind::CameraZ:
+      values.push_back(fieldCamera_.DAT_0058c0a8_eye().y);
+      return values;
+    case ControlSubject::Kind::CameraHeight:
+      values.push_back(fieldCamera_.DAT_0058c0a8_eye().z);
+      return values;
     case ControlSubject::Kind::Flag:
       if (sceneScript_.loaded())
       {
