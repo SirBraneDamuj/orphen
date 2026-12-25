@@ -8,6 +8,8 @@
 #include "ported/entity/original_mast_boss.h"
 #include "ported/entity/original_swarm_crab.h"
 #include "ported/entity/original_flock_enemies.h"
+#include "ported/entity/original_bug_swarm.h"
+#include "ported/entity/original_charger.h"
 #include "ported/entity/original_bubble_effect.h"
 #include "ported/entity/original_water_splash.h"
 #include "ported/entity/original_enemy_attack.h"
@@ -2528,8 +2530,8 @@ namespace orphen::ported::entity
   // One is spawned per bound actor record by FUN_002d86b0 the frame the
   // pre-battle countdown reaches zero, and +0x19A names the pool slot it rides.
   // Everything below is the "+0x19A names somebody else" half; the other half,
-  // taken when +0x19A names the cursor's own slot, is the scripted set-piece
-  // marker of FUN_002d8808 and has nothing to do with targeting.
+  // taken when +0x19A names the cursor's own slot, is a swarm's rider
+  // (FUN_002d8808) and lives in original_bug_swarm.cpp.
   //
   //   +0x04 |= 0x100          physics off: the cursor is placed, never simulated
   //   +0x08  = (h & 0xFBFE) | 0x4080   flat lighting, no rotation branch
@@ -2558,10 +2560,14 @@ namespace orphen::ported::entity
     }
     EntityPool &pool = *environment.entityPool;
     const std::int32_t targetSlot = cursor.cursorTarget19a;
-    if (targetSlot < 0 || static_cast<std::size_t>(targetSlot) >= kEntitySlotCount ||
-        static_cast<std::size_t>(targetSlot) == slot)
+    if (targetSlot < 0 || static_cast<std::size_t>(targetSlot) >= kEntitySlotCount)
     {
-      // FUN_002d8808's scripted-marker branch. Not reached by a battle cursor.
+      return;
+    }
+    if (static_cast<std::size_t>(targetSlot) == slot)
+    {
+      // A swarm's rider, not a cursor (original_bug_swarm.h).
+      FUN_002d73e8_rider(cursor, slot, environment);
       return;
     }
     const auto &target = pool.slot(static_cast<std::size_t>(targetSlot));
@@ -8851,6 +8857,11 @@ namespace orphen::ported::entity
     case 0x002D04E0u: // FUN_002d04e0, type 0x45, what a broken prop leaves
     case 0x002D05C0u: // 0x002d05c0,   type 0x47, one piece of a broken prop
     case 0x00239FB8u: // LAB_00239fb8, type 0x49, the battle logo
+    case kFUN_002cb9a8_chargerA5:   // type 0xA5, s14_e006's charger
+    case kFUN_002eefc0_chargerShot: // type 0x116, its spell
+    case kFUN_002e9898_chargerDust: // type 0x121, its dust
+    case kFUN_002875c0_bug87:       // type 0x87, one of a swarm
+    case kLAB_002f11b0_brazier:     // type 0x6C, the brazier (FUN_00248888)
     case kLAB_002d5a50_walker63:   // type 0x63, the s03_e003 field monster
     case kFUN_0026d988_iceSpike66: // type 0x66, an ice spike
     case kFUN_0026e078_iceSpike67: // type 0x67, a hanging one
@@ -9044,6 +9055,16 @@ namespace orphen::ported::entity
       return "FUN_002f1558 (guard marker 0x11e)";
     case 0x00296030u:
       return "FUN_00296030 (tentacle monster 0x93)";
+    case kFUN_002cb9a8_chargerA5:
+      return "FUN_002cb9a8 (charger 0xA5)";
+    case kFUN_002eefc0_chargerShot:
+      return "FUN_002eefc0 (charger's shot 0x116)";
+    case kFUN_002e9898_chargerDust:
+      return "FUN_002e9898 (charger's dust 0x121)";
+    case kFUN_002875c0_bug87:
+      return "FUN_002875c0 (swarm bug 0x87)";
+    case kLAB_002f11b0_brazier:
+      return "FUN_00248888 (brazier 0x6c)";
     case kLAB_002d5a50_walker63:
       return "LAB_002d5a50 (field monster 0x63)";
     case 0x00249610u:
@@ -9469,6 +9490,21 @@ namespace orphen::ported::entity
         break;
       case 0x00296030u:
         FUN_00296030_tentacle93(entity, slot, slotEnvironment, trace);
+        break;
+      case kFUN_002cb9a8_chargerA5:
+        FUN_002cb9a8_charger_a5(entity, slot, slotEnvironment, trace);
+        break;
+      case kFUN_002eefc0_chargerShot:
+        FUN_002eefc0_charger_shot(entity, slot, slotEnvironment);
+        break;
+      case kFUN_002e9898_chargerDust:
+        FUN_002e9898_charger_dust(entity, slot, slotEnvironment);
+        break;
+      case kFUN_002875c0_bug87:
+        FUN_002875c0_bug87(entity, slot, slotEnvironment, trace);
+        break;
+      case kLAB_002f11b0_brazier:
+        FUN_00248888_brazier(entity, slot, slotEnvironment);
         break;
       case kLAB_002d5a50_walker63:
         LAB_002d5a50_walker63(entity, slot, slotEnvironment, trace);

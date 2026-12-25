@@ -47,6 +47,7 @@
 #include "ported/entity/original_fountain_particles.h"
 #include "ported/entity/original_haze_particles.h"
 #include "ported/entity/original_plume_pool.h"
+#include "ported/entity/original_bug_swarm.h"
 #include "ported/entity/original_rain_pool.h"
 #include "ported/entity/original_snow_pool.h"
 #include "ported/render/original_background_model.h"
@@ -744,6 +745,10 @@ namespace orphen::port
     // pool here that is two arrays behind one gate, and the only one whose
     // sprite animation advances in the *draw* rather than the step.
     orphen::ported::entity::PlumePool DAT_00355b6c_plumes_;
+    // DAT_00573A30, a swarm's dust, and iGpffffb5c8, the brazier that draws the
+    // swarms in (original_bug_swarm.h).
+    orphen::ported::entity::SwarmDustPool DAT_00573a30_swarmDust_;
+    std::int32_t iGpffffb5c8_lure_ = -1;
     // uGpffffbb50, the rain opcode 0x102 arms -- 3000 records of 0x14, carved
     // by FUN_0021AD00 and walked by FUN_0021AD98. The largest pool in the
     // executable and the only one whose particles land: a drop that reaches the

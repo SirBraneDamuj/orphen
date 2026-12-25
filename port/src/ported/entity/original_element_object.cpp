@@ -25,7 +25,8 @@ namespace orphen::ported::entity
     // DAT_00354F88, FUN_002484D0's only reader and nothing writes it: element
     // 0, +10% power, reaction 0.
     constexpr std::uint32_t kDAT_00354f88_burnHit = 0x000A0001u;
-    constexpr std::int32_t kBurnFrames = 0x4B0;
+    constexpr std::int32_t kBurnFrames = 0x4B0; // the lamp's and the brazier's
+    constexpr float kUGpffff87c4_brazierBody = 0.30000001192092896f;
     constexpr std::int16_t kFlameType = 0x47;
     constexpr std::int16_t kBurstType = 0x122;
 
@@ -35,7 +36,10 @@ namespace orphen::ported::entity
 
     // FUN_002484D0:96-127, the ring of flames. Returns false when the pool
     // ran out, which in the original is a `return` out of the whole function.
-    bool spawnFlames(OriginalEntity &lamp, std::size_t lampSlot, const ActorEnvironment &environment)
+    bool spawnFlames(OriginalEntity &lamp,
+                     std::size_t lampSlot,
+                     const ActorEnvironment &environment,
+                     std::array<std::uint8_t, 10> *slots = nullptr)
     {
       if (environment.entityPool == nullptr || environment.descriptors == nullptr)
       {
@@ -62,6 +66,11 @@ namespace orphen::ported::entity
         if (spawned >= kEntitySlotCount)
         {
           return false;
+        }
+        if (slots != nullptr)
+        {
+          // The brazier's copy of this ring keeps the ten slots.
+          (*slots)[static_cast<std::size_t>(flame)] = static_cast<std::uint8_t>(spawned);
         }
         auto &piece = pool.slot(spawned);
         piece.scale14c = kFlameScale;
@@ -237,6 +246,140 @@ namespace orphen::ported::entity
     {
       lamp.spawnParam94 = static_cast<std::uint8_t>(kPhaseBurning);
       spawnFlames(lamp, slot, environment);
+    }
+  }
+
+  void FUN_00248888_brazier(OriginalEntity &brazier,
+                            std::size_t slot,
+                            const ActorEnvironment &environment)
+  {
+    // 0x002F11B0.
+    brazier.descriptorFlags02 = static_cast<std::uint16_t>(brazier.descriptorFlags02 & 0xFE7Fu);
+    if (environment.entityPool == nullptr)
+    {
+      return;
+    }
+    EntityPool &pool = *environment.entityPool;
+    if (brazier.spawnParam94 == 0)
+    {
+      brazier.pendingDamageBe = 0;
+      brazier.fadeRamp62 = 0;
+      brazier.spawnParam94 = 1;
+      brazier.brazierFlames19a.fill(0);
+    }
+    brazier.freezeTimerBd = 0;
+    brazier.descriptorFlags02 = static_cast<std::uint16_t>(brazier.descriptorFlags02 | 8u);
+    brazier.halfword04 = static_cast<std::uint16_t>(brazier.halfword04 & 0xFFEFu);
+    brazier.hitVolumeRadius11c = kUGpffff87c4_brazierBody;
+    brazier.staggerTimer12a = 1;
+    brazier.radius54 = kUGpffff87c4_brazierBody;
+    brazier.height58 = kUGpffff87c4_brazierBody;
+    brazier.hitVolumeHeight120 = 1.0f;
+
+    const auto light = [&]() {
+      if (environment.iGpffffb5c8_lure != nullptr)
+      {
+        *environment.iGpffffb5c8_lure = static_cast<std::int32_t>(slot);
+      }
+      brazier.fadeRamp62 =
+          static_cast<std::uint16_t>(orphen::ported::battle::FUN_00248e48_arm_timer(kBurnFrames));
+      brazier.pendingDamageBe = 0;
+    };
+    // FUN_00266098.
+    const auto releaseLight = [&]() {
+      if (brazier.lightSlot195 >= 0 && environment.DAT_00343888_lights != nullptr)
+      {
+        environment.DAT_00343888_lights->slot(static_cast<std::uint32_t>(brazier.lightSlot195)).radius = 0.0f;
+        brazier.lightSlot195 = -1;
+      }
+    };
+
+    if (brazier.fadeRamp62 == 0)
+    {
+      if (brazier.pendingDamageBe != 0)
+      {
+        light();
+        brazier.scaleZ150 = 1.0f;
+        brazier.halfword08 = static_cast<std::uint16_t>(brazier.halfword08 & 0xFFFEu);
+        spawnFlames(brazier, slot, environment, &brazier.brazierFlames19a);
+      }
+    }
+    else
+    {
+      brazier.fadeRamp62 = orphen::ported::battle::FUN_00248e58_step_timer(
+          brazier.fadeRamp62, static_cast<std::uint16_t>(environment.frameTicks));
+      if (brazier.fadeRamp62 == 0)
+      {
+        if (environment.iGpffffb5c8_lure != nullptr &&
+            *environment.iGpffffb5c8_lure == static_cast<std::int32_t>(slot))
+        {
+          *environment.iGpffffb5c8_lure = -1;
+        }
+        for (std::uint8_t &flame : brazier.brazierFlames19a)
+        {
+          if (flame != 0)
+          {
+            FUN_00265ec0_destroy_entity(flame, environment);
+            flame = 0;
+          }
+        }
+        brazier.halfword08 = static_cast<std::uint16_t>(brazier.halfword08 | 1u);
+      }
+    }
+    if (brazier.fadeRamp62 == 0)
+    {
+      releaseLight();
+      return;
+    }
+    if (brazier.pendingDamageBe != 0)
+    {
+      light();
+    }
+
+    const std::uint32_t left = (static_cast<std::uint32_t>(brazier.fadeRamp62) * 100u) / 0xF00u;
+    brazier.scaleZ150 = static_cast<float>(left) / 1000.0f;
+    brazier.scale14c = static_cast<float>(left) / 1000.0f;
+    const float twice = static_cast<float>(left << 1) / 1000.0f;
+    if (auto *lights = environment.DAT_00343888_lights)
+    {
+      if (brazier.lightSlot195 < 0)
+      {
+        // FUN_0023EB20: from slot 3 up, then from 0.
+        std::int32_t found = lights->FUN_00266008_allocateFromThree();
+        if (found < 0)
+        {
+          found = lights->FUN_00266050_allocateFromZero();
+        }
+        brazier.lightSlot195 = static_cast<std::int8_t>(found);
+        if (found >= 0)
+        {
+          auto &lamp = lights->slot(static_cast<std::uint32_t>(found));
+          if (found != 0)
+          {
+            lamp.alpha = 1;
+          }
+          lamp.red = 0xB4;
+          lamp.green = 0;
+          lamp.blue = 0;
+          lamp.x = brazier.positionX20;
+          lamp.y = brazier.positionZ24;
+          lamp.z = brazier.positionY28;
+        }
+      }
+      if (brazier.lightSlot195 >= 0)
+      {
+        const auto index = static_cast<std::uint32_t>(brazier.lightSlot195);
+        lights->slot(index).radius = twice;
+        lights->noteRadius(index, twice);
+      }
+    }
+    for (const std::uint8_t flame : brazier.brazierFlames19a)
+    {
+      if (flame != 0)
+      {
+        pool.slot(flame).scale14c = twice;
+        pool.slot(flame).scaleZ150 = twice;
+      }
     }
   }
 

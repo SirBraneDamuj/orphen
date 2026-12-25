@@ -1002,6 +1002,7 @@ namespace orphen::port
           battleEncounter_.write<std::uint8_t>(at + actor::kCurrentAction0f, in.currentAction0f);
           battleEncounter_.write<std::int16_t>(at + actor::kTarget2c, in.target2c);
           battleEncounter_.write<std::uint32_t>(at + actor::kFlags38, in.flags38);
+          battleEncounter_.write<std::int16_t>(at + 0x1A, in.attackRange1a);
         };
     environment.FUN_0023f8b8_bind_battle_actor = [this](std::size_t entitySlot) -> std::int32_t
     {
@@ -1070,6 +1071,17 @@ namespace orphen::port
     { return battleEncounter_.FUN_002475b8_find(type, id, key, nth, field); };
     environment.pathLapTicks = [this](std::uint32_t record)
     { return battleEncounter_.pathLapTicks(record); };
+    environment.DAT_00354fb4_path_of = [this](std::uint8_t id)
+    { return battleEncounter_.DAT_00354fb4_path_of(id); };
+    environment.actorPathByte = [this](std::uint32_t record, std::uint32_t offset)
+    { return battleEncounter_.read<std::uint8_t>(record + offset); };
+    environment.setActorPathByte = [this](std::uint32_t record, std::uint32_t offset,
+                                          std::uint8_t value)
+    { battleEncounter_.write<std::uint8_t>(record + offset, value); };
+    environment.FUN_0023eba0_find_record = [this](std::uint8_t id, bool allowUnbound)
+    { return battleEncounter_.FUN_0023eba0_find(id, allowUnbound); };
+    environment.iGpffffb5c8_lure = &iGpffffb5c8_lure_;
+    environment.DAT_00573a30_swarmDust = &DAT_00573a30_swarmDust_;
     environment.FUN_00266ce8_sample_path = [this](std::uint32_t record, float t)
     { return battleEncounter_.FUN_00266ce8_sample_path(record, t); };
     environment.FUN_002d8948_attach_cursor = [this](std::size_t slot)
@@ -5506,12 +5518,9 @@ namespace orphen::port
       // FUN_0023f318's tail: FUN_002471e8 and FUN_00247520, the actor paths.
       battleEncounter_.FUN_002471e8_build_paths(
           [this](std::uint32_t at, std::vector<orphen::ported::psm2::Vec3> &out)
-          { return sceneScript_.FUN_0025d618_decode_waypoints(at, out); });
-      if (battleEncounter_.kindZeroPathCount() != 0)
-      {
-        std::cout << "[battle] " << battleEncounter_.kindZeroPathCount()
-                  << " kind-0 actor path(s): FUN_002d8808's type 0x192 rider is not ported\n";
-      }
+          { return sceneScript_.FUN_0025d618_decode_waypoints(at, out); },
+          [this](std::uint32_t path)
+          { orphen::ported::entity::FUN_002d8808_spawn_rider(path, actorEnvironment(0)); });
       std::cout << "[battle] encounter table at 0x" << std::hex
                 << battleEncounter_.DAT_00354eb4_actorArray() << ", master script at 0x"
                 << battleEncounter_.DAT_0031dbd8_masterScript() << std::dec << "\n";
@@ -7280,6 +7289,51 @@ namespace orphen::port
         quad.blendMode = orphen::ported::entity::kHitSparkBlendMode;
         quad.textureSlot = orphen::ported::entity::kHitSparkTextureSlot;
         quad.displayListBucket = orphen::ported::entity::kHitSparkDisplayListBucket;
+        quad.depthTest = true;
+        quads.push_back(quad);
+      }
+    }
+
+    // FUN_00288590's half that draws: a swarm's dust, stepped at the head of
+    // FUN_0023FD30. The same FUN_002190F8 path as the sparks.
+    if (DAT_00573a30_swarmDust_.DAT_00355d9c_live() > 0)
+    {
+      using orphen::ported::entity::SwarmDustPool;
+      for (const auto &dust : DAT_00573a30_swarmDust_.entries())
+      {
+        if (dust.kind2c < 0 || dust.drawnAlpha < 0)
+        {
+          continue;
+        }
+        const auto corners = SwarmDustPool::FUN_00288590_build_quad(dust, renderCameraYaw_);
+        orphen::ported::render::SpriteQuad quad;
+        quad.oriented = true;
+        bool visible = true;
+        for (int corner = 0; corner < 4 && visible; ++corner)
+        {
+          const auto view = viewProjection.toViewSpace(corners[corner]);
+          visible = view.z >= orphen::ported::entity::kHitSparkMinViewDepth;
+          quad.cornerX[corner] = view.x;
+          quad.cornerY[corner] = view.y;
+          quad.cornerZ[corner] = view.z;
+          quad.cornerU[corner] = SwarmDustPool::kTexels[corner][0];
+          quad.cornerV[corner] = SwarmDustPool::kTexels[corner][1];
+        }
+        if (!visible)
+        {
+          continue;
+        }
+        const std::uint32_t colour = (static_cast<std::uint32_t>(dust.drawnAlpha) << 24) |
+                                     (dust.colour28 != 0 ? dust.colour28 : 0xF0F0F0u);
+        for (int channel = 0; channel < 4; ++channel)
+        {
+          quad.colour[channel] =
+              static_cast<float>(((colour >> (channel * 8)) & 0xFEu) >> 1) / 128.0f;
+        }
+        quad.blendMode = SwarmDustPool::kBlendMode;
+        quad.textureSlot = SwarmDustPool::kTextureSlot;
+        quad.clutBank = dust.colour28 == 0 ? SwarmDustPool::kDefaultClutBank : 0;
+        quad.displayListBucket = SwarmDustPool::kDisplayListBucket;
         quad.depthTest = true;
         quads.push_back(quad);
       }
@@ -10781,6 +10835,17 @@ namespace orphen::port
         FUN_002192c0_clear_effect_pool_draws();
       }
 
+      // FUN_0023fd30's first call, ahead of its own battle tests.
+      if (!uiFrame)
+      {
+        DAT_00573a30_swarmDust_.FUN_00288368_step(frameTicks,
+                                                  [this] { return FUN_00216868_random(); });
+      }
+      else
+      {
+        DAT_00573a30_swarmDust_.clearDraws();
+      }
+
       // FUN_002239c8:129 -> FUN_0023fd30 -> FUN_002462c8. The command input
       // runs *after* the actor loop, not before it, so a press is read against
       // the state the character is in at the end of the frame.
@@ -11496,6 +11561,8 @@ namespace orphen::port
     // counts and every record are scene state, so a scene that does not arm a
     // plume must not inherit the last one's.
     DAT_00355b6c_plumes_.FUN_0021fa88_reset();
+    // FUN_0023F288, the battle module's own per-scene clear.
+    DAT_00573a30_swarmDust_.FUN_00288330_reset();
     DAT_00355b80_gather_.reset();
     // FUN_0022a418:377-383, immediately after that same FUN_002d3290: the two
     // type 0x68 health bars, pool slots 2 and 3. Built on every scene load, not

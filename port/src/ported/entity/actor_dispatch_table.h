@@ -115,6 +115,13 @@ namespace orphen::ported::entity
   constexpr std::uint32_t kPTR_FUN_00326a48_walker63States = 0x00326A48;
   constexpr std::size_t kWalker63StateCount = 9;
 
+  // Type 0xA5, s14_e006's charger: eight handlers, then floats.
+  constexpr std::uint32_t kPTR_FUN_00326620_chargerA5States = 0x00326620;
+  constexpr std::size_t kChargerA5StateCount = 8;
+  // Type 0x87, a swarm's bug: two handlers, then two nulls.
+  constexpr std::uint32_t kPTR_FUN_003552c8_bug87States = 0x003552C8;
+  constexpr std::size_t kBug87StateCount = 2;
+
   // 0x0025ABB8: `jr ra; nop`, verified in the executable.
   constexpr std::uint32_t kLAB_0025abb8_noOp = 0x0025ABB8;
 

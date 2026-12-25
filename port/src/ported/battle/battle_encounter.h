@@ -563,12 +563,18 @@ namespace orphen::ported::battle
     //            hands back, the first of which is a path record
     //
     // Kind 1 only builds the curve. Kind 0 also spawns a type 0x192 riding it
-    // (FUN_002d8808); no scene ported so far ships one, so it is reported
-    // rather than run. The curve lives here, keyed by the record's offset,
+    // (FUN_002d8808, original_bug_swarm.h) through `spawnRider`. The curve lives here, keyed by the record's offset,
     // rather than in the record's own 0x204 bytes.
     using WaypointDecoder =
         std::function<bool(std::uint32_t list, std::vector<orphen::ported::psm2::Vec3> &out)>;
-    void FUN_002471e8_build_paths(const WaypointDecoder &decode);
+    void FUN_002471e8_build_paths(const WaypointDecoder &decode,
+                                  const std::function<void(std::uint32_t)> &spawnRider);
+    // The search FUN_002473A0, FUN_00247420 and FUN_002474A0 share: the path
+    // record whose +0x01 is `id`, 0 for none. **It is bounded by the placement
+    // blob's +0x5C, the camera spline count, not by the array's own +0x64** --
+    // FUN_002471e8 fills DAT_00354FB8 from the wrong halfword. Every scene
+    // that ships riders has at least as many camera splines as paths.
+    std::uint32_t DAT_00354fb4_path_of(std::uint8_t id) const;
     // FUN_002475b8(type, id, key, nth, field): the `nth` table row matching all
     // three keys -- a zero key matches anything -- and its answer `field`.
     // Zero when nothing matches, or field is above 2.
@@ -582,7 +588,6 @@ namespace orphen::ported::battle
     // FUN_00266ce8 over a path record's curve. Empty when the record has none.
     std::optional<orphen::ported::psm2::Vec3> FUN_00266ce8_sample_path(std::uint32_t record,
                                                                        float t) const;
-    std::uint32_t kindZeroPathCount() const { return kindZeroPaths_; }
 
     std::size_t windowSize() const { return memory_.size(); }
 
@@ -618,10 +623,10 @@ namespace orphen::ported::battle
     std::uint32_t cameraSplineCount_ = 0;  // DAT_00354FB0
     std::uint32_t paths_ = 0;              // DAT_00354FB4
     std::uint16_t pathCount_ = 0;          // DAT_00354FA8 +0x64
+    std::int16_t pathLookupCount_ = 0;     // DAT_00354FB8, +0x5C
     std::uint32_t pathTable_ = 0;          // DAT_00354FBC
     std::int16_t pathTableCount_ = 0;      // DAT_00354FC0
     std::map<std::uint32_t, orphen::ported::camera::Curve3> pathCurves_;
-    std::uint32_t kindZeroPaths_ = 0;
 
     // The master pseudo-record DAT_0031DBA8's own three fields: +0x2E the
     // yield, +0x30 the program counter, +0x34 the trigger table.

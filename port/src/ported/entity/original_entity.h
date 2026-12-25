@@ -526,6 +526,42 @@ namespace orphen::ported::entity
     std::array<float, 3> dropArcY1b0{};
     float dropProgress1c0 = 0.0f;
 
+    // Type 0xA5 and its two effects (original_charger.h).
+    float chargerSpeed1a0 = 0.0f;
+    std::int32_t chargerTarget1a4 = -1;       // +0x1A4: the spell's target, as a pool slot
+    std::uint16_t chargerDustTimer1a8 = 0;
+    // Type 0x116: three Bezier control points per axis, the ticks walked, the
+    // tilt it takes when it leaves, the size pulse and the phase.
+    std::array<float, 3> chargerShotX19c{};
+    std::array<float, 3> chargerShotZ1a8{};
+    std::array<float, 3> chargerShotY1b4{};
+    float chargerShotTicks1c0 = 0.0f;
+    float chargerShotTilt1c4 = 0.0f;
+    float chargerShotPulse1c8 = 0.0f;
+    std::uint8_t chargerShotPhase1cc = 0;
+    // Type 0x121: its whole life in ticks, and which of three puffs it is.
+    std::int16_t chargerDustLife198 = 0;
+    std::int8_t chargerDustKind19a = 0;
+
+    // Type 0x192 as a swarm's rider (original_bug_swarm.h). +0x19A, its own
+    // slot, is cursorTarget19a: that is what tells a rider from a cursor.
+    std::array<float, 3> riderStep1a0{};      // +0x1A0/4/8: x, z, height per tick
+    std::uint32_t riderPath1b8 = 0;           // +0x1B8: the path record
+    std::int32_t riderLap1bc = 0;             // +0x1BC: its lap, in ticks
+    std::int32_t riderTicks1c0 = 0;           // +0x1C0: ticks into the lap
+    std::uint32_t riderDusted1c4 = 0;         // +0x1C4: contacts, up to ten
+    std::uint16_t riderFuse1c8 = 0;           // +0x1C8: how long the target stays dusted
+    std::int32_t riderRecord1cc = -1;         // +0x1CC: the actor record
+    // Type 0x87, one bug.
+    float bugSpeed19c = 0.0f;
+    float bugWobble1a0 = 0.0f;
+    std::uint16_t bugTimer1a4 = 0;
+    std::int16_t bugRider1a6 = -1;            // +0x1A6: the rider's slot
+    std::int32_t bugRecord1a8 = -1;           // +0x1A8: the actor record
+
+    // Type 0x6C, the brazier: the ten flames round it, 0 for none.
+    std::array<std::uint8_t, 10> brazierFlames19a{};
+
     // Types 0x127 / 0x143 / 0x144, the three shield barriers, at +0x19C and
     // +0x1A0. Both are plain one-shot latches in LAB_002DE0B8: +0x19C is "I am
     // up" -- raised when the rise animation ends, cleared when the drop cue has

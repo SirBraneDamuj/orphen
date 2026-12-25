@@ -33,6 +33,7 @@ namespace orphen::ported::battle
 namespace orphen::ported::entity
 {
   struct ElementDamageTable; // original_element_object.h
+  class SwarmDustPool;       // original_bug_swarm.h
 
   // Native counterpart of src/FUN_00239ce0.c (0x00239ce0), the per-frame actor
   // update loop, and the two helpers it depends on. See
@@ -410,6 +411,24 @@ namespace orphen::ported::entity
     std::function<std::uint32_t(std::uint32_t record)> pathLapTicks;
     std::function<std::optional<orphen::ported::psm2::Vec3>(std::uint32_t record, float t)>
         FUN_00266ce8_sample_path;
+
+    // The same records by the +0x95 of whoever rides them, 0 for none, and the
+    // first three bytes of one: the rider's pool slot, its +0x95, and how many
+    // of the swarm are left (FUN_002473A0, FUN_00247420, FUN_002474A0).
+    std::function<std::uint32_t(std::uint8_t id)> DAT_00354fb4_path_of;
+    std::function<std::uint8_t(std::uint32_t record, std::uint32_t offset)> actorPathByte;
+    std::function<void(std::uint32_t record, std::uint32_t offset, std::uint8_t value)>
+        setActorPathByte;
+    // FUN_0023EBA0 on the enemy side: the actor record with this id, 0 for
+    // none. With `allowUnbound` clear a record with no entity is not found.
+    std::function<std::uint32_t(std::uint8_t id, bool allowUnbound)> FUN_0023eba0_find_record;
+
+    // iGpffffb5c8 (0x00355538): the burning brazier a swarm is drawn to, as a
+    // pool slot, -1 for none.
+    std::int32_t *iGpffffb5c8_lure = nullptr;
+
+    // DAT_00573A30, the dust a swarm sheds (original_bug_swarm.h).
+    SwarmDustPool *DAT_00573a30_swarmDust = nullptr;
 
     // FUN_002d8948: spawn a target cursor riding this slot and store it in the
     // +0x0D of the actor record carrying the entity's +0x95. An enemy whose

@@ -159,6 +159,20 @@ namespace orphen::ported::entity
                          std::size_t slot,
                          const ActorEnvironment &environment);
 
+  // == Type 0x6C, the brazier ==
+  //
+  //   0x002F11B0  the table entry: +0x02 &= 0xFE7F, then `j FUN_00248888`
+  //   src/FUN_00248888.c  the brazier itself
+  //
+  // s14_e006's records 0x51 and 0x52. Struck, it burns for 1200 frames: ten
+  // type 0x47 flames, a red light, and iGpffffb5c8 naming it, which is what
+  // draws a swarm in (original_bug_swarm.h). Flames, body and light all shrink
+  // with the time left. Struck again while lit it starts over.
+  inline constexpr std::uint32_t kLAB_002f11b0_brazier = 0x002F11B0;
+  void FUN_00248888_brazier(OriginalEntity &entity,
+                            std::size_t slot,
+                            const ActorEnvironment &environment);
+
   // FUN_002D6CE0(scaleX, scaleZ, animation, position): a type 0x122 burst,
   // drawn on top (+0x08 |= 0x4040) with its ground pinned to the point's
   // height. The position is in entity field order, +0x20/+0x24/+0x28, the

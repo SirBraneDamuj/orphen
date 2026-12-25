@@ -491,8 +491,9 @@ and `DAT_003555BC * DAT_003547A8` accumulated per tick, about 25 degrees a
 second, for every other one. See "What is still missing" under the sprite pass
 for the branch itself.
 
-Type `0x192` doubles as a scripted marker when its `+0x19A` names its own slot;
-that is the branch `FUN_002d8808` sets up and it has nothing to do with targeting.
+Type `0x192` doubles as a swarm's body when its `+0x19A` names its own slot: an
+invisible enemy the player can target, set up by `FUN_002d8808`. See
+[s14_e006](../scenes/s14_e006.md).
 
 ### The readout: a name, the hit points, and the elemental pentagon
 

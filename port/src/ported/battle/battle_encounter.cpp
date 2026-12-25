@@ -27,7 +27,7 @@ namespace orphen::ported::battle
     pathTable_ = 0;
     pathTableCount_ = 0;
     pathCurves_.clear();
-    kindZeroPaths_ = 0;
+    pathLookupCount_ = 0;
     masterPc_ = 0;
     masterYield_ = 0;
     masterTriggers_ = 0;
@@ -144,10 +144,10 @@ namespace orphen::ported::battle
   // FUN_002471e8 relocates each record's +0x04 by the script base; the port's
   // offsets are script offsets already, so that is the identity. Its in-place
   // FUN_0025d618 plus thousandths-to-float pass is the decoder's job.
-  void BattleEncounter::FUN_002471e8_build_paths(const WaypointDecoder &decode)
+  void BattleEncounter::FUN_002471e8_build_paths(
+      const WaypointDecoder &decode, const std::function<void(std::uint32_t)> &spawnRider)
   {
     pathCurves_.clear();
-    kindZeroPaths_ = 0;
     if (placement_ == 0 || placement_ + 0x74u > memory_.size())
     {
       return;
@@ -159,6 +159,7 @@ namespace orphen::ported::battle
     {
       paths_ = read<std::uint32_t>(placement_ + 0x68);
       pathCount_ = read<std::uint16_t>(placement_ + 0x64);
+      pathLookupCount_ = read<std::int16_t>(placement_ + 0x5C);
       for (std::uint16_t index = 0; index < pathCount_; ++index)
       {
         const std::uint32_t at = paths_ + index * 0x210u;
@@ -182,10 +183,10 @@ namespace orphen::ported::battle
         curve.FUN_00266a78_build(points, true);
         pathCurves_[at] = curve;
         write<std::uint8_t>(at + 3, static_cast<std::uint8_t>(read<std::uint8_t>(at + 3) | 0x80u));
-        if (kind == 0)
+        if (kind == 0 && spawnRider)
         {
-          // FUN_002d8808: a type 0x192 spawned onto the path. Not ported.
-          ++kindZeroPaths_;
+          // FUN_002d8808: a type 0x192 spawned onto the path.
+          spawnRider(at);
         }
       }
     }
@@ -197,6 +198,27 @@ namespace orphen::ported::battle
       pathTableCount_ = read<std::int16_t>(placement_ + 0x6C);
       pathTable_ = read<std::uint32_t>(placement_ + 0x70);
     }
+  }
+
+  std::uint32_t BattleEncounter::DAT_00354fb4_path_of(std::uint8_t id) const
+  {
+    if (paths_ == 0)
+    {
+      return 0;
+    }
+    for (std::int16_t index = 0; index < pathLookupCount_; ++index)
+    {
+      const std::uint32_t at = paths_ + static_cast<std::uint32_t>(index) * 0x210u;
+      if (at + 0x0Cu > memory_.size())
+      {
+        break;
+      }
+      if (read<std::uint8_t>(at + 1) == id)
+      {
+        return at;
+      }
+    }
+    return 0;
   }
 
   std::uint32_t BattleEncounter::FUN_002475b8_find(std::int16_t type, std::int8_t id,

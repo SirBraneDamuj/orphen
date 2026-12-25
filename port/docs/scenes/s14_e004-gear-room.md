@@ -126,8 +126,8 @@ field)` searches. `BattleEncounter::FUN_002471e8_build_paths` builds them.
 s14_e004 has one, `(0x93, 0x21, 0xFF)`: thirteen points round the room at
 head height, `0x6900` ticks (840 frames) a lap. States 2 and 12 knock it off
 the path and state 8 flies it back to where the lap has got to. Kind-0 records
-would also spawn a type 0x192 rider (`FUN_002D8808`), which is not ported; the
-runtime prints a notice if a scene has one, and s14_e004 does not.
+also spawn a type 0x192 rider (`FUN_002D8808`, see [s14_e006](s14_e006.md));
+s14_e004 has none.
 
 **It never attacks, and neither does it on hardware.** Record `0x21`'s AI
 script at `0x5EE4` is a closed loop -- gate on action 6, random beat, order 6,
