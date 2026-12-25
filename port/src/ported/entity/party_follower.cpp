@@ -1402,6 +1402,82 @@ namespace orphen::ported::entity
     return FUN_00257c78_look_at(entity, environment, slot, targetX, targetZ, overrideFrames);
   }
 
+  namespace
+  {
+    // FUN_0025abc0, states 2 and 3 of a member on its own. +0x62 counts frames
+    // of walking; when it runs out the member turns back toward +0x1B0 / +0x1B4,
+    // the spot it was pushed off, and walks there once the lead is a unit clear
+    // of it.
+    void FUN_0025abc0_step_aside(OriginalEntity &entity, const ActorEnvironment &environment)
+    {
+      constexpr float kfGpffff8b48_speedDivisor = 200000.0f;
+      const float step = (entity.desiredHeight1ac * static_cast<float>(environment.frameTicks)) /
+                         kfGpffff8b48_speedDivisor;
+      if ((entity.collisionFlags0c & 0x262u) != 0)
+      {
+        entity.fadeRamp62 = 0;
+      }
+      entity.fadeRamp62 = static_cast<std::uint16_t>(entity.fadeRamp62 - 1);
+      const float homeX = entity.followTargetX1b0 - entity.positionX20;
+      const float homeZ = entity.followTargetZ1b4 - entity.positionZ24;
+      const float toHome = FUN_00216608_length(homeX, homeZ);
+
+      if (static_cast<std::int16_t>(entity.fadeRamp62) < 0)
+      {
+        const OriginalEntity &lead = environment.entityPool->slot(kLeadSlot);
+        entity.facingRadians5c = std::atan2(homeZ, homeX);
+        entity.animationA0 = 0;
+        if (1.0f < FUN_00216608_length(entity.followTargetX1b0 - lead.positionX20,
+                                       entity.followTargetZ1b4 - lead.positionZ24))
+        {
+          entity.fadeRamp62 = static_cast<std::uint16_t>(
+              (environment.random ? environment.random() & 3u : 0u) + 8u);
+          FUN_00225bf0_set_state_and_animation(entity, 3, 4);
+          entity.desiredHeight1ac = 180.0f;
+          return;
+        }
+        if (toHome < step)
+        {
+          entity.state60 = 1;
+        }
+        return;
+      }
+      if (entity.state60 == 3 && toHome < step)
+      {
+        entity.state60 = 1;
+        return;
+      }
+      entity.desiredDeltaX30 += step * std::cos(entity.facingRadians5c);
+      entity.desiredDeltaZ34 += step * std::sin(entity.facingRadians5c);
+    }
+  } // namespace
+
+  bool FUN_0025ab68_party_member_state(OriginalEntity &entity,
+                                       const ActorEnvironment &environment,
+                                       ActorTrace &trace)
+  {
+    if (environment.entityPool == nullptr)
+    {
+      return false;
+    }
+    const std::size_t slot = environment.currentSlot;
+    switch (entity.state60)
+    {
+    case 1:
+      FUN_002597d0_state1_idle(entity, environment, slot, trace);
+      return true;
+    case 2:
+    case 3:
+      FUN_0025abc0_step_aside(entity, environment);
+      return true;
+    case 4:
+      FUN_00259e50_state3_turn(entity, environment, slot);
+      return true;
+    default:
+      return false;
+    }
+  }
+
   void FUN_00258ab8_party_follower(OriginalEntity &entity,
                                    const ActorEnvironment &environment,
                                    ActorTrace &trace)

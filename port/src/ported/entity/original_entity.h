@@ -559,6 +559,16 @@ namespace orphen::ported::entity
     std::int16_t bugRider1a6 = -1;            // +0x1A6: the rider's slot
     std::int32_t bugRecord1a8 = -1;           // +0x1A8: the actor record
 
+    // Type 0x5F, a pendulum (original_pendulum.h). +0x198 and +0x19C are the
+    // script's: the limit and the pull, in 100000ths of a radian.
+    std::int32_t scriptDword19c = 0;          // +0x19C: object register 0x39
+    std::uint32_t pendulumRecord1b8 = 0;      // +0x1B8: attack record, a blob offset
+    float pendulumLimit1bc = 0.0f;            // +0x1BC: the fastest it may swing
+    float pendulumSpeed1c0 = 0.0f;            // +0x1C0
+    float pendulumPull1c4 = 0.0f;             // +0x1C4: speed gained a frame
+    float pendulumLastSide1c8 = 0.0f;         // +0x1C8: the roll when it last whooshed
+    std::int8_t pendulumCooldown1cc = 0;      // +0x1CC: frames until it can hit again
+
     // Type 0x6C, the brazier: the ten flames round it, 0 for none.
     std::array<std::uint8_t, 10> brazierFlames19a{};
 

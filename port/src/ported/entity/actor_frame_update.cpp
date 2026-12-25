@@ -17,6 +17,7 @@
 #include "ported/entity/original_breakable_prop.h"
 #include "ported/entity/original_field_walker.h"
 #include "ported/entity/original_ice_spikes.h"
+#include "ported/entity/original_pendulum.h"
 #include "ported/entity/original_element_object.h"
 #include "ported/entity/original_ship_fire.h"
 #include "ported/entity/original_status_aura.h"
@@ -358,7 +359,9 @@ namespace orphen::ported::entity
 
     const std::uint32_t handler = environment.dispatchTable->stateHandler(
         kPTR_LAB_0031e1d0_partyStates, kPartyStateCount, entity.state60);
-    trace.recordStateDispatch(entity.typeId00, entity.state60, handler, handler == kLAB_0025abb8_noOp);
+    const std::uint16_t state = static_cast<std::uint16_t>(entity.state60);
+    const bool ran = FUN_0025ab68_party_member_state(entity, environment, trace);
+    trace.recordStateDispatch(entity.typeId00, state, handler, ran || handler == kLAB_0025abb8_noOp);
   }
 
   // FUN_002cd210: the type 0x62 enemy's state 0, which is its one-shot init.
@@ -8865,6 +8868,7 @@ namespace orphen::ported::entity
     case kLAB_002d5a50_walker63:   // type 0x63, the s03_e003 field monster
     case kFUN_0026d988_iceSpike66: // type 0x66, an ice spike
     case kFUN_0026e078_iceSpike67: // type 0x67, a hanging one
+    case kFUN_002d1050_pendulum:   // type 0x5F, s08_e012's swinging blades
     case kFUN_00283830_enemy83:    // type 0x83, the s14_e032 ice cross
     case kFUN_00284ca0_iceShard:   // type 0xDC, the shard it fires
     case kFUN_0028d560_enemy8d:    // type 0x8D, the s14_e032 grabber
@@ -9091,6 +9095,8 @@ namespace orphen::ported::entity
       return "FUN_0026d988 (ice spike 0x66)";
     case kFUN_0026e078_iceSpike67:
       return "FUN_0026e078 (hanging ice spike 0x67)";
+    case kFUN_002d1050_pendulum:
+      return "FUN_002d1050 (pendulum 0x5F)";
     case kFUN_00283830_enemy83:
       return "FUN_00283830 (ice cross 0x83)";
     case kFUN_00284ca0_iceShard:
@@ -9369,6 +9375,9 @@ namespace orphen::ported::entity
         break;
       case kFUN_0026e078_iceSpike67:
         FUN_0026e078_hanging_ice_spike(entity, slot, slotEnvironment);
+        break;
+      case kFUN_002d1050_pendulum:
+        FUN_002d1050_pendulum(entity, slot, slotEnvironment);
         break;
       case 0x002D9C88u:
         FUN_002d9c88_cast_marker(entity, slot, slotEnvironment);

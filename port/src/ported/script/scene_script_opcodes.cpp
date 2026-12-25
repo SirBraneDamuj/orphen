@@ -2802,6 +2802,11 @@ namespace orphen::ported::script
         entity.followBumpCount1c8 = 0;
         entity.followStuckCount1c9 = 0;
         entity.followBlocked1ca = 0;
+        entity.partyOriginalType1a0 = 0;
+        entity.followSpeedBase1a2 = 0;
+        entity.desiredFacing1a8 = 0.0f;
+        entity.desiredHeight1ac = 0.0f;
+        entity.hitFlash1c2 = 0;
 
         // **And the two bone overrides the look-at was holding.** Without
         // these the torso stays wherever FUN_00257c78 last twisted it, and the

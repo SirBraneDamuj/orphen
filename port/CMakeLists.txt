@@ -286,6 +286,8 @@ target_sources(orphen_port
     src/ported/entity/original_breakable_prop.h
     src/ported/entity/original_ice_spikes.cpp
     src/ported/entity/original_ice_spikes.h
+    src/ported/entity/original_pendulum.cpp
+    src/ported/entity/original_pendulum.h
     src/ported/entity/original_ship_fire.cpp
     src/ported/entity/original_ship_fire.h
     src/ported/entity/original_field_hp_gauge.cpp

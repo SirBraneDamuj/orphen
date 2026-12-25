@@ -48,6 +48,14 @@ namespace orphen::ported::entity
                                    const ActorEnvironment &environment,
                                    ActorTrace &trace);
 
+  // PTR_LAB_0031e1d0 states 1..4, a party member that opcode 0xAE let go of but
+  // left minding itself: it watches the lead (1, FUN_002597D0), steps out of the
+  // way (2) and walks back to where it stood (3, both FUN_0025ABC0), or turns on
+  // the spot (4, FUN_00259E50). False for any other state.
+  bool FUN_0025ab68_party_member_state(OriginalEntity &entity,
+                                       const ActorEnvironment &environment,
+                                       ActorTrace &trace);
+
   // FUN_00257C78 on its own. The follower is not its only caller: **script
   // opcode 0x67** (FUN_0025FA40) turns any selected entity's head and bust
   // toward a world point, with its own override duration rather than the
