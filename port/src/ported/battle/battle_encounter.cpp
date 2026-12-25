@@ -41,7 +41,8 @@ namespace orphen::ported::battle
   }
 
   bool BattleEncounter::FUN_0023f318_load(const std::vector<std::uint8_t> &script,
-                                          std::uint32_t headerWord7)
+                                          std::uint32_t headerWord7,
+                                          bool DAT_003555d3_groupEScene)
   {
     FUN_0023f288_reset();
     if (script.size() < headerWord7 + 4u || headerWord7 == 0)
@@ -88,6 +89,14 @@ namespace orphen::ported::battle
       // and +0x60 the array. FUN_0023c340 only needs the array to be non-null.
       cameraSplineCount_ = read<std::uint32_t>(placement + 0x5C);
       cameraSplines_ = cameraSplineCount_ != 0 ? read<std::uint32_t>(placement + 0x60) : 0;
+    }
+
+    // :51-55. Outside a battle scene only the paths are wanted, and the group
+    // table is not there to read: s11_e011 has unrelated bytes in its place,
+    // which read as a count that grew the list below past 6 GB.
+    if (!DAT_003555d3_groupEScene)
+    {
+      return true;
     }
 
     // :64-72. The group table: one count, then two offsets per group -- the

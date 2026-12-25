@@ -5550,7 +5550,8 @@ namespace orphen::port
     // FUN_0022a418:261 -> FUN_0023f318(0). The scene's encounter data is the
     // first entry of the script's own section table at header word 7; a scene
     // with no battle leaves that entry zero and the call is a no-op.
-    if (battleEncounter_.FUN_0023f318_load(decoded, sceneScript_.headerWord(7)))
+    if (battleEncounter_.FUN_0023f318_load(decoded, sceneScript_.headerWord(7),
+                                           DAT_003555d3_groupEScene_))
     {
       // FUN_0023f318's tail: FUN_002471e8 and FUN_00247520, the actor paths.
       battleEncounter_.FUN_002471e8_build_paths(
@@ -5558,9 +5559,12 @@ namespace orphen::port
           { return sceneScript_.FUN_0025d618_decode_waypoints(at, out); },
           [this](std::uint32_t path)
           { orphen::ported::entity::FUN_002d8808_spawn_rider(path, actorEnvironment(0)); });
-      std::cout << "[battle] encounter table at 0x" << std::hex
-                << battleEncounter_.DAT_00354eb4_actorArray() << ", master script at 0x"
-                << battleEncounter_.DAT_0031dbd8_masterScript() << std::dec << "\n";
+      if (battleEncounter_.available())
+      {
+        std::cout << "[battle] encounter table at 0x" << std::hex
+                  << battleEncounter_.DAT_00354eb4_actorArray() << ", master script at 0x"
+                  << battleEncounter_.DAT_0031dbd8_masterScript() << std::dec << "\n";
+      }
     }
 
     // FUN_0022a418:185 applies the scene block's draw distance before it seeds

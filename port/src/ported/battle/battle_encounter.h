@@ -111,7 +111,8 @@ namespace orphen::ported::battle
 
     // FUN_0023f318. `script` is the decoded scene script blob; `headerWord7` is
     // its section table offset. Returns true when the scene ships battle data.
-    bool FUN_0023f318_load(const std::vector<std::uint8_t> &script, std::uint32_t headerWord7);
+    bool FUN_0023f318_load(const std::vector<std::uint8_t> &script, std::uint32_t headerWord7,
+                           bool DAT_003555d3_groupEScene);
 
     bool available() const { return actorArray_ != 0; }
 
