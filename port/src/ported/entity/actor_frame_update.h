@@ -87,6 +87,8 @@ namespace orphen::ported::entity
     struct TerrainSurface
     {
       float height = 0.0f;
+      // Workspace +0x18, what +0x7C is measured against.
+      float lowestCornerHeight = 0.0f;
 
       // FUN_00227070 writes two different flag words. +0x6C is the winning
       // sample's, +0x70 is the AND across all four corners -- they are not

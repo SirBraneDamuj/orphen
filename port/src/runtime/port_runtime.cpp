@@ -1465,6 +1465,7 @@ namespace orphen::port
 
         orphen::ported::entity::ActorEnvironment::TerrainSurface surface;
         surface.height = sample.height;
+        surface.lowestCornerHeight = sample.lowestCornerHeight;
         surface.terrainFlags = sample.terrainFlagsWinning;
         surface.terrainFlagsAll = sample.terrainFlagsAll;
         surface.primitiveIndex = sample.packedPrimitive;
@@ -1491,6 +1492,7 @@ namespace orphen::port
 
         orphen::ported::entity::ActorEnvironment::TerrainSurface surface;
         surface.height = sample.height;
+        surface.lowestCornerHeight = sample.lowestCornerHeight;
         surface.terrainFlags = sample.terrainFlagsWinning;
         surface.terrainFlagsAll = sample.terrainFlagsAll;
         surface.primitiveIndex = sample.packedPrimitive;
@@ -1511,6 +1513,7 @@ namespace orphen::port
                                                        radius, entityFlags04, rejectTerrainMask);
         orphen::ported::entity::ActorEnvironment::TerrainSurface surface;
         surface.height = sample.height;
+        surface.lowestCornerHeight = sample.lowestCornerHeight;
         surface.terrainFlags = sample.terrainFlagsWinning;
         surface.terrainFlagsAll = sample.terrainFlagsAll;
         surface.primitiveIndex = sample.packedPrimitive;

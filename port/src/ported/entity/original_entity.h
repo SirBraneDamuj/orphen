@@ -90,8 +90,8 @@ namespace orphen::ported::entity
     // +0x7C: how far below the lowest corner of a destination this entity may
     // stand and still take the step. FUN_002262c0:256-258 refuses a move when
     // `+0x4C - lowest > +0x7C` or `+0x7C < highest - lowest`. FUN_00229c40
-    // seeds it to 100.0, and every one of ~30 save-state dumps reads 100.0 on
-    // the lead, so in practice only a corner over nothing (128) trips it.
+    // seeds it to 100.0, where only a corner over nothing (128) trips it, and
+    // eight scenes lower it through object register 0x21: 2.0 to 20.0.
     // Climbing over a lip parks it and writes 128.0 (FUN_002537A0), and
     // FUN_002596c8 stamps the lead's value onto a follower.
     float maxStepDown7c = 0.0f;

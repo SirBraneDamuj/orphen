@@ -128,6 +128,9 @@ namespace orphen::ported::script
     case 0x1F: entity.rotationX154 = FUN_00216690_wrapAngle(toField(value)); return true;
     case 0x20: entity.rotationY158 = FUN_00216690_wrapAngle(toField(value)); return true;
 
+    // +0x7C, the step-down limit. On the lead the caller hands it to the party.
+    case 0x21: entity.maxStepDown7c = toField(value); return true;
+
     case 0x22: entity.fadeLevel134 = byte; return true;
     case 0x23: entity.fadeColor138 = value; return true;
     case 0x26: entity.freezeTimerBd = static_cast<std::int8_t>(byte); return true;
@@ -222,6 +225,7 @@ namespace orphen::ported::script
     case 0x1F: value = fromField(entity.rotationX154); return true;
     case 0x20: value = fromField(entity.rotationY158); return true;
 
+    case 0x21: value = fromField(entity.maxStepDown7c); return true;
     case 0x22: value = entity.fadeLevel134; return true;
     case 0x23: value = entity.fadeColor138; return true;
     case 0x26: value = static_cast<std::uint32_t>(entity.freezeTimerBd); return true;

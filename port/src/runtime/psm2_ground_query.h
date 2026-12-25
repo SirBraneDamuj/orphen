@@ -82,6 +82,9 @@ namespace orphen::port
     // on it: `if ((float)puVar11[2] <= *(float *)(entity + 0x80))`.
     float slopeAngle = 1.570796012878418f;
 
+    // Workspace +0x18: the lowest unmasked corner, 128 for one over nothing.
+    float lowestCornerHeight = 128.0f;
+
     // entity +0x84..+0x90, written only on the four-corner path.
     std::array<float, 4> cornerHeights{};
     // Diagnostics only: which primitive answered at each corner.

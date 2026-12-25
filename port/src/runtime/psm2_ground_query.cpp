@@ -719,6 +719,7 @@ namespace orphen::port
       const auto hit = runScan(x, y);
       adopt(hit, false);
       sample.height = heightOf(hit);
+      sample.lowestCornerHeight = sample.height;
       sample.terrainFlagsWinning = flagsOf(hit);
       sample.terrainFlagsAll = flagsOf(hit);
       sample.slopeAngle = slopeOf(hit);
@@ -740,6 +741,7 @@ namespace orphen::port
     }
 
     float running = kNoGroundHeight;
+    float lowest = kNoGroundHeight;
     bool firstSampled = true;
     for (std::size_t cornerIndex = 0; cornerIndex < corners.size(); ++cornerIndex)
     {
@@ -752,6 +754,7 @@ namespace orphen::port
       const auto hit = runScan(corners[cornerIndex].first, corners[cornerIndex].second);
       const float height = heightOf(hit);
       sample.cornerHeights[cornerIndex] = height;
+      lowest = std::min(lowest, height);
       sample.cornerPrimitives[cornerIndex] =
           hit.has_value() ? static_cast<std::int32_t>(hit->primitiveIndex) : -1;
 
@@ -799,6 +802,7 @@ namespace orphen::port
     }
 
     sample.height = running;
+    sample.lowestCornerHeight = lowest;
     sample.found = running < kNoGroundHeight;
     sample.sampledFourCorners = true;
     return sample;

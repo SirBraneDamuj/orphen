@@ -270,6 +270,23 @@ scene that was tuned without it, so it is called out here rather than buried.
   lands beside her. s02_e001, s05_e054 and s06_e021/e031/e051 depend on it: they
   spawn Leki at the origin and never place it.
 
+## How far down an entity may step (`+0x7C`)
+
+`FUN_002262C0:256-258` refuses a move when the lowest corner of the destination is
+more than `+0x7C` below the entity's current ground, or when the corners are further
+apart than that. A refusal raises `0x8002` in `+0x0C` and goes to the same retry
+ladder as a wall.
+
+- Everything spawns with 100.0, where only a corner over nothing (128) trips it.
+- Scripts lower it through **object register 0x21**. s04_e031, s06_e011, s06_e021,
+  s07_e011, s07_e021, s09_e017 and s11_e011 set 2.0 to 20.0 on the lead;
+  s11_e014 sets 30.0 on another entity.
+- Written on the lead, it is copied to every other bound party member. A follower
+  copies the lead's when it binds, and Leki copies Cleo's.
+
+Until 2026-12-25 the port dropped the register write, so nothing obeyed it: in
+s09_e017 the lead could walk off an edge from 14.4 to 5.9.
+
 ## "Drawn" means it passed the view test
 
 `+0x0C & 0x1000` is raised by `FUN_0020C810` only past its view test, or for an

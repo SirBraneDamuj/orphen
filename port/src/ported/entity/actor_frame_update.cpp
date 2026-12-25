@@ -1134,6 +1134,7 @@ namespace orphen::ported::entity
       const auto buriedAnswer = [&entity]() {
         ActorEnvironment::TerrainSurface buried;
         buried.height = entity.groundHeight4c;
+        buried.lowestCornerHeight = entity.groundHeight4c;
         buried.terrainFlags = 0;
         buried.terrainFlagsAll = entity.flagWord70;
         buried.primitiveIndex = -1;
@@ -1169,11 +1170,10 @@ namespace orphen::ported::entity
       // branch is the only way up. This is the same rule the lead already
       // carries as `canStepToHeight`, and the non-player path had lost it.
       //
-      // Gates (A) and (B) are the entity's own +0x7C, which is **100.0 on every
-      // entity in the s14_e001 dump** -- crab, lead, props alike -- so neither
-      // can fire and neither is modelled here; w[6], the lowest of the four
-      // corners, is the only thing they need and TerrainSurface does not carry
-      // it. (A) and (B) are noted rather than guessed at.
+      // Gates (A) and (B) are the entity's own +0x7C: how far below its ground
+      // the lowest corner may be, and how far apart the corners may be. Every
+      // entity spawns with 100.0, and scripts lower it through object register
+      // 0x21 (s07_e021 uses 2.5) to keep the party from walking off things.
       //
       // What the missing gate cost: `s14_e001`'s arena is a pool floor at -1.0
       // inside a deck at -0.5, and the crab fights **in the pool** -- the save
@@ -1235,6 +1235,28 @@ namespace orphen::ported::entity
         return true;
       };
 
+      // Gates (A) and (B). FUN_00227390 has already run its required-mask test
+      // by then, so a refusal here can leave bit 0x200 as well.
+      const auto pastDropLimit = [&entity](const std::optional<ActorEnvironment::TerrainSurface> &at) {
+        if (!at.has_value())
+        {
+          // A corner over nothing reads 128 and trips (B).
+          return true;
+        }
+        const float limit = entity.maxStepDown7c;
+        if (entity.groundHeight4c - at->lowestCornerHeight <= limit &&
+            at->height - at->lowestCornerHeight <= limit)
+        {
+          return false;
+        }
+        if (at->height <= entity.positionY28 && entity.requiredTerrainMask78 != 0 &&
+            (at->terrainFlagsAll & entity.requiredTerrainMask78) == 0)
+        {
+          entity.collisionFlags0c |= 0x0200u;
+        }
+        return true;
+      };
+
       // **A refused move is retried on a rotated heading, not split per axis.**
       //
       // FUN_002262c0's whole velocity section is one `do { } while (true)` and
@@ -1289,7 +1311,8 @@ namespace orphen::ported::entity
           break;
         }
         auto destination = sampleAt(startX + stepX, startZ + stepZ);
-        if (walkable(destination))
+        const bool tooFarDown = pastDropLimit(destination);
+        if (!tooFarDown && walkable(destination))
         {
           entity.positionX20 = startX + stepX;
           entity.positionZ24 = startZ + stepZ;
@@ -1297,7 +1320,7 @@ namespace orphen::ported::entity
           break;
         }
 
-        entity.collisionFlags0c |= 0x0002u;
+        entity.collisionFlags0c |= tooFarDown ? 0x8002u : 0x0002u;
 
         // FUN_002262c0:0x00226b00. +0x04 bit 2 is what admits an actor to the
         // ladder at all; without it the refusal stands as it is.

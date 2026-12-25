@@ -1493,6 +1493,20 @@ namespace orphen::ported::script
         trace_.recordUnmodelledObjectRegister(registerIndex, entity == nullptr);
       }
     }
+    // FUN_0025c8f8's case 0x21: the lead's step-down limit goes to every other
+    // bound party member too.
+    else if (registerIndex == 0x21 && currentEntity_ == 0)
+    {
+      const int leadClass = orphen::ported::entity::FUN_002298d0_character_class(entity->typeId00);
+      for (int index = 0; index < static_cast<int>(SceneScriptState::kPartySlotCount); ++index)
+      {
+        const std::uint16_t member = environment_.state->DAT_00343692_partySlots[index];
+        if (index != leadClass && member < orphen::ported::entity::kEntitySlotCount)
+        {
+          environment_.entityPool->slot(member).maxStepDown7c = entity->maxStepDown7c;
+        }
+      }
+    }
     return result;
   }
 
