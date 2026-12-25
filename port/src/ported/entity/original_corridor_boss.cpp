@@ -435,6 +435,9 @@ namespace orphen::ported::entity
         body.hitVolumeHeight120 = row.height;
         body.battleFlags96 = static_cast<std::uint8_t>(body.battleFlags96 | 0x21u);
         body.descriptorFlags02 = static_cast<std::uint16_t>(body.descriptorFlags02 | 8u);
+        // Only +0x00 changes. The model stays the one it was allocated with, a
+        // bare square that draws nothing here; 0xC6's own is a monster.
+        body.modelTypeId15c = static_cast<std::int16_t>(kHitBodySpawnType);
         body.typeId00 = static_cast<std::int16_t>(kHitBodyType);
         body.groundHeight4c = b.entity.groundHeight4c;
         body.previousGroundHeight50 = b.entity.groundHeight4c;

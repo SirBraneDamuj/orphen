@@ -790,6 +790,7 @@ namespace orphen::ported::entity
           segment.maxHitPoints128 = 1;
           segment.staggerTimer12a = 1;
           segment.halfword04 = 9;
+          segment.modelTypeId15c = segment.typeId00; // the model stays the spawn type's
           segment.typeId00 = static_cast<std::int16_t>(kMastSegmentTypeId);
           segment.hitVolumeRadius11c = kSegmentRadius;
           segment.radius54 = kSegmentRadius;
@@ -2726,6 +2727,7 @@ namespace orphen::ported::entity
         shard.halfword04 = static_cast<std::uint16_t>(shard.halfword04 & 0xFFF7u);
         shard.scale14c = 1.0f;
         shard.groundHeight4c = kSegmentGround;
+        shard.modelTypeId15c = shard.typeId00; // the model stays the spawn type's
         shard.typeId00 = 400;
         shard.positionY28 = at.z + rise;
         shard.scaleZ150 = 1.0f;
@@ -3241,6 +3243,7 @@ namespace orphen::ported::entity
           ring.positionX20 = blast.positionX20 + std::cos(bearing) * 6.0f;
           ring.positionZ24 = blast.positionZ24 + std::sin(bearing) * 6.0f;
           const std::uint32_t roll = environment.random ? environment.random() : 0u;
+          ring.modelTypeId15c = ring.typeId00; // the model stays the spawn type's
           ring.typeId00 = kMastBlastRingTypeId;
           ring.positionY28 = blast.positionY28 + static_cast<float>(roll % 3u);
           ring.groundHeight4c = blast.positionY28;

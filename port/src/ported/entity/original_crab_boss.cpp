@@ -1419,6 +1419,7 @@ namespace orphen::ported::entity
               continue;
             }
             OriginalEntity &spark = pool.slot(sparkSlot);
+            spark.modelTypeId15c = spark.typeId00; // the model stays the spawn type's
             spark.typeId00 = kFUN_0027e770_sparkType;
             spark.positionX20 = origin.x + reach * cos_of(heading);
             spark.positionZ24 = origin.y + reach * sin_of(heading);

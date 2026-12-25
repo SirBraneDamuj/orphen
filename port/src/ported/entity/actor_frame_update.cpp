@@ -4210,6 +4210,7 @@ namespace orphen::ported::entity
     spark.fireballOriginX19c = victim.positionX20;
     spark.positionX20 = victim.positionX20;
     spark.attackPower12c = 0;
+    spark.modelTypeId15c = spark.typeId00; // the model stays the spawn type's
     spark.typeId00 = 0x1A9;
     spark.fireballOriginZ1a0 = victim.positionZ24;
     spark.positionZ24 = victim.positionZ24;
@@ -4312,6 +4313,7 @@ namespace orphen::ported::entity
     mark.descriptorFlags02 = static_cast<std::uint16_t>(mark.descriptorFlags02 | 0x1000u);
     mark.fireballOriginX19c = player.positionX20;
     mark.positionX20 = player.positionX20;
+    mark.modelTypeId15c = mark.typeId00; // the model stays the spawn type's
     mark.typeId00 = 0x1A9;
     mark.halfword04 = 0x19;
     mark.fireballOriginZ1a0 = player.positionZ24;
@@ -4380,6 +4382,7 @@ namespace orphen::ported::entity
     }
     auto &burst = pool.slot(spawned);
     burst.attackPower12c = attackPower;
+    burst.modelTypeId15c = burst.typeId00; // the model stays the spawn type's
     burst.typeId00 = 0x17B;
     burst.descriptorFlags02 = static_cast<std::uint16_t>(burst.descriptorFlags02 | 0x1000u);
     burst.facingRadians5c = pool.slot(static_cast<std::size_t>(casterSlot)).facingRadians5c;
@@ -6631,6 +6634,7 @@ namespace orphen::ported::entity
       {
         const OriginalEntity &caster = pool.slot(static_cast<std::size_t>(casterSlot));
         OriginalEntity &flash = pool.slot(flashSlot);
+        flash.modelTypeId15c = flash.typeId00; // the model stays the spawn type's
         flash.typeId00 = 0x1D9;
         flash.positionX20 = caster.positionX20;
         flash.positionZ24 = caster.positionZ24;
