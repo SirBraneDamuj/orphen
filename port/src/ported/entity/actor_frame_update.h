@@ -64,6 +64,8 @@ namespace orphen::ported::entity
     // bank lives in the script state, so it arrives as a callback rather than as
     // a dependency on the script namespace.
     std::function<bool(std::uint32_t flagId)> eventFlag;
+    // FUN_002663a0: raise one.
+    std::function<void(std::uint32_t flagId)> FUN_002663a0_setEventFlag;
 
     // Needed by behaviors that spawn: FUN_002cd210's clone loop allocates
     // through FUN_00265e28, which initialises from the type descriptor.
@@ -680,6 +682,7 @@ namespace orphen::ported::entity
     // the lead, to avoid walking through another follower, and to notice it is
     // standing inside one. Empty when the runtime has no script state.
     std::span<const std::uint16_t> DAT_00343692_partySlots;
+    std::function<void(std::size_t index, std::uint16_t poolSlot)> set_DAT_00343692_partySlot;
 
     // DAT_003555e8, the analog stick's magnitude, 0..128. A follower close
     // enough to the lead matches its gait from this rather than from the lead's

@@ -1155,6 +1155,10 @@ namespace orphen::port
     // actor tick borrows it rather than owning a second copy.
     environment.eventFlag = [this](std::uint32_t flagId)
     { return sceneScript_.state().FUN_00266368_eventFlag(flagId); };
+    environment.FUN_002663a0_setEventFlag = [this](std::uint32_t flagId)
+    { sceneScript_.state().FUN_002663a0_setEventFlag(flagId); };
+    environment.set_DAT_00343692_partySlot = [this](std::size_t index, std::uint16_t poolSlot)
+    { sceneScript_.state().DAT_00343692_partySlots[index] = poolSlot; };
     environment.descriptors = &descriptorTable_;
     environment.camera = &fieldCamera_;
     // FUN_00201a38's smear. The boss camera director writes DAT_00355661 and
@@ -6565,8 +6569,6 @@ namespace orphen::port
         lead.collisionFlags0c &= 0xFFFFCFFFu;
         // And FUN_0020C810:0x0020CB18's latch, which the lead used to go
         // without: the s14_e024 boss parks Orphen on every frame it is down.
-        // The other slots latch without the cull test; see
-        // publishOneSceneObjectView.
         if (FUN_0020c810_passesCull(lead, renderCamera_, mapViewer_.drawDistance()))
         {
           lead.collisionFlags0c |= 0x3000u;
@@ -7623,10 +7625,18 @@ namespace orphen::port
           // re-marked every frame, so its 0x192 was destroyed and respawned
           // before it could leave its spawn-in clip.
           //
-          // The port publishes here what FUN_0020C810 submits; the distance
-          // fade and near-plane exits it takes before line 219 are not modelled
-          // yet, so an entity the original would have culled still latches.
-          entity.collisionFlags0c |= 0x3000u;
+          // An attached child has no view test of its own; it goes by its
+          // parent's latch. The port still poses and submits what the original
+          // culls, which cannot be seen: only the latch follows the test.
+          const std::int32_t parent = entity.parentSlot192;
+          const bool drawn =
+              parent >= 0 && static_cast<std::size_t>(parent) < orphen::ported::entity::kEntitySlotCount
+                  ? (entityPool_.slot(static_cast<std::size_t>(parent)).collisionFlags0c & 0x1000u) != 0
+                  : FUN_0020c810_passesCull(entity, renderCamera_, mapViewer_.drawDistance());
+          if (drawn)
+          {
+            entity.collisionFlags0c |= 0x3000u;
+          }
 
           attachModel(view, entity, frameTicks);
 

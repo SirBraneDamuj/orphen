@@ -253,6 +253,31 @@ The change is toward the original, not away from it -- `FUN_002262c0` is one
 function and every actor goes through it -- but it is a visible change to a
 scene that was tuned without it, so it is called out here rather than buried.
 
+## Leki follows Cleo (type `0x16`)
+
+`FUN_0025ADE0` runs the table at `0x0031E1E8`; `original_leki.cpp` is the port.
+
+- **State 0** does nothing. Scripts that want Leki to follow write state 1.
+- **State 1** finds Cleo, through roster slot 1 when flag 0x502 is up (a bound
+  party member is type 0x37, so its type no longer says who it is) and by type 3
+  otherwise. It raises flag 0x507. A second Leki sees the flag and destroys itself.
+- **State 2** turns to face Cleo until she is more than one unit away.
+- **State 3** trots at 0.035 a frame, slower than the lead's run, to a spot 0.2
+  from her. That side is fixed when it binds. Each bump turns the heading 30
+  degrees; from the fifth, each also puts off the next aim by five frames, so a
+  wedged Leki can stay there for hundreds of frames.
+- **The jump:** from the fifth bump, with Cleo not drawn and Leki off camera, it
+  lands beside her. s02_e001, s05_e054 and s06_e021/e031/e051 depend on it: they
+  spawn Leki at the origin and never place it.
+
+## "Drawn" means it passed the view test
+
+`+0x0C & 0x1000` is raised by `FUN_0020C810` only past its view test, or for an
+attached child when its parent has it. Until 2026-12-25 the port raised it for
+everything but the lead. That stopped Leki's jump, kept a follower from catching up
+the same way, and let s10_e013's script (0x0E09) start its object before it was on
+screen.
+
 ## `+0x168` is inside the slot, so clearing the slot clears it
 
 Orphen's jaw came apart in the s01_e012 close-up when the scene was **played**,

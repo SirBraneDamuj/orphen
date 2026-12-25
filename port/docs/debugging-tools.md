@@ -116,9 +116,8 @@ still differs, none of it traced yet:
   push-out branch's corner sample, which in the port does not write back.
 - **`+0x0C` on static props**: `0x0005` on hardware, `0x3005` in the port. The low
   bits agree. `0x3000` is the "I was drawn" latch `FUN_0020C810` raises. The port
-  raises it for everything it submits, because the distance-fade and near-plane
-  culls ahead of `FUN_0020C810:219` are not modelled. That is the likely cause,
-  though where in the frame the dump was taken could also explain it.
+  raised it for everything it submitted when this was measured. Since 2026-12-25
+  it applies the original's view test first; the dump has not been compared again.
 - **`+0x64` on slots 0 and 1** is `-1` in the port and `0` on hardware: those two
   slots are not built through `FUN_00229c40`'s clear.
 - **Slot 1** differs in radius (`+0x54`, 0.30 on hardware against 0.15), height

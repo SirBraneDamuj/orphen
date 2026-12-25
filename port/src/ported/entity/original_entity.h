@@ -400,8 +400,7 @@ namespace orphen::ported::entity
     // are tied elsewhere too -- FUN_002589c0 clears 0x507 whenever it releases
     // slot 1. Opcode 0xB0 re-aims it when a lead swap moves type 3 in or out
     // of slot 0. The port stores the pool slot; -1 is the original's null.
-    // Nothing reads it yet: type 0x16's state table, PTR_LAB_0031e1e8, is
-    // unported.
+    // original_leki.cpp follows it.
     std::int16_t class1Slot19c = -1;
 
     // Type 0x62's own block, all written by FUN_002cd210 and read by its states.

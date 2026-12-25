@@ -10,6 +10,7 @@
 #include "ported/entity/original_flock_enemies.h"
 #include "ported/entity/original_bug_swarm.h"
 #include "ported/entity/original_charger.h"
+#include "ported/entity/original_leki.h"
 #include "ported/entity/original_corridor_boss.h"
 #include "ported/entity/original_bubble_effect.h"
 #include "ported/entity/original_water_splash.h"
@@ -8868,6 +8869,7 @@ namespace orphen::ported::entity
     case kFUN_0029f960_corridorBoss: // type 0x96, the s14_e024 boss
     case kFUN_002ee288_waveRing:     // type 0x12C, his great wave
     case kFUN_002ee5c8_waveFlame:    // type 0x12D, the flames it leaves
+    case kFUN_0025ade0_leki:        // type 0x16, Leki
     case kFUN_002cb9a8_chargerA5:   // type 0xA5, s14_e006's charger
     case kFUN_002eefc0_chargerShot: // type 0x116, its spell
     case kFUN_002e9898_chargerDust: // type 0x121, its dust
@@ -9073,6 +9075,8 @@ namespace orphen::ported::entity
       return "FUN_002ee288 (great wave ring 0x12c)";
     case kFUN_002ee5c8_waveFlame:
       return "FUN_002ee5c8 (great wave flame 0x12d)";
+    case kFUN_0025ade0_leki:
+      return "FUN_0025ade0 (Leki 0x16)";
     case kFUN_002cb9a8_chargerA5:
       return "FUN_002cb9a8 (charger 0xA5)";
     case kFUN_002eefc0_chargerShot:
@@ -9522,6 +9526,9 @@ namespace orphen::ported::entity
         break;
       case 0x00296030u:
         FUN_00296030_tentacle93(entity, slot, slotEnvironment, trace);
+        break;
+      case kFUN_0025ade0_leki:
+        FUN_0025ade0_leki_update(entity, slot, slotEnvironment);
         break;
       case kFUN_002cb9a8_chargerA5:
         FUN_002cb9a8_charger_a5(entity, slot, slotEnvironment, trace);
