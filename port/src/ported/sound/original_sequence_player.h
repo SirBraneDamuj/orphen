@@ -104,10 +104,17 @@ namespace orphen::ported::sound
     // when it has no SEQp section, which is the normal case for a sound-effect
     // bank.
     bool FUN_00205938_load(std::span<const std::uint8_t> bankResource, std::uint8_t baseVolume);
+    // The teardown half of FUN_00205938: no bank and no sequence.
+    void unload();
+    // FUN_00206840 rewrites +0xB6/+0xB7 for a slot it keeps as well.
+    void setBaseVolume(std::uint8_t volume) { baseVolume_ = volume; }
+    // +0xB0: -1 empty, 0 loaded, 2 playing, 3 ramping down, 4 ramping up.
+    int state() const { return DAT_003567b0_state_; }
     bool loaded() const { return loaded_; }
     bool hasSequence() const { return !events_.empty(); }
 
-    // FUN_00205d90. `fader` is the 0..1000 scale above.
+    // FUN_00205d90. `fader` is the 0..1000 scale above. On a track already
+    // playing it only moves the fader; it never starts it over.
     void FUN_00205d90_play(int fader);
     // Hard stop, silencing every voice. FUN_00206260 only reaches this when its
     // ramp has nowhere to go.

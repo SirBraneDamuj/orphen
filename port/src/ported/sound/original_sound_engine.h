@@ -219,6 +219,11 @@ namespace orphen::ported::sound
                                 std::int16_t reverbType = -1,
                                 std::uint16_t reverbDepth = 0);
 
+    // FUN_00205938's teardown, for this slot alone or for it and every later one.
+    void unloadSlot(std::size_t slot, bool andLater);
+    void setSlotBaseVolume(std::size_t slot, std::uint8_t volume);
+    int slotState(std::size_t slot) const;
+
     // --sound-report: what the effect bus ended up set to.
     int reverbPreset() const { return reverb_.preset(); }
     std::uint16_t reverbDepth() const { return reverb_.depth(); }

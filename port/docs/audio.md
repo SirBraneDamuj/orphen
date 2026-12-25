@@ -156,6 +156,24 @@ whole scene. Slot 6 is started later by the script: opcode **0x129** at blob
 offset `0x5e56`, `(slot 6, fader 1000)` -- a five-second sting, not the piece
 under Sephy's scene (that is slot 7; see "Sephy's cue" below).
 
+### A scene change keeps a track both scenes ask for
+
+`FUN_00206680` (before the load) and `FUN_00206840` (after it) compare the new
+scene's eight requests with the ones held at `DAT_00356A18`, slot by slot.
+
+- **Same request:** the bank stays and, if it has bit 15, the track plays on. If a
+  script had turned it down, it comes back up. A record with bit 0 of `+6` set is
+  the exception and starts over.
+- **Different request:** the slot is faded and reloaded, and so is every slot after
+  it, because `FUN_00205938` tears the banks down from there upward.
+- **s12_e001**, the island map, is skipped by both.
+
+`FUN_00205D90` (opcode 0x129) follows the same idea: on a track already playing it
+sets the fader and does not start it over. The port did neither until 2026-12-25,
+so the doors between s09_e012, s09_e011 and s09_e014, which share category 0 index
+21, restarted it each time. The port loads between two frames, so a replaced track
+is cut where the original fades it.
+
 ### The wind is four notes long
 
 SND resource 112's whole sequence, decoded by hand:

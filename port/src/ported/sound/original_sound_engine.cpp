@@ -193,6 +193,39 @@ namespace orphen::ported::sound
     return ok;
   }
 
+  void SoundEngine::unloadSlot(std::size_t slot, bool andLater)
+  {
+    const std::lock_guard<std::mutex> guard(mixLock_);
+    for (std::size_t index = slot; index < kMusicSlotCount; ++index)
+    {
+      musicSlots_[index].unload();
+      slotResource_[index] = 0;
+      if (!andLater)
+      {
+        break;
+      }
+    }
+  }
+
+  void SoundEngine::setSlotBaseVolume(std::size_t slot, std::uint8_t volume)
+  {
+    if (slot < kMusicSlotCount)
+    {
+      const std::lock_guard<std::mutex> guard(mixLock_);
+      musicSlots_[slot].setBaseVolume(volume);
+    }
+  }
+
+  int SoundEngine::slotState(std::size_t slot) const
+  {
+    if (slot >= kMusicSlotCount)
+    {
+      return -1;
+    }
+    const std::lock_guard<std::mutex> guard(mixLock_);
+    return musicSlots_[slot].state();
+  }
+
   void SoundEngine::FUN_00205f40_stop_slot(std::size_t slot)
   {
     if (slot >= kMusicSlotCount)

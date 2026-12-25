@@ -6085,7 +6085,7 @@ namespace orphen::port
     }
   }
 
-  // FUN_0025b2f0 and FUN_00206840 together: the scene's own music.
+  // FUN_0025b2f0, FUN_00206680 and FUN_00206840 together: the scene's own music.
   //
   // FUN_0025b2f0 copies 16 bytes -- eight u16 requests -- from the scene script
   // header's word 10 into DAT_0031e678. FUN_00206840 then walks them: slot i
@@ -6096,6 +6096,12 @@ namespace orphen::port
   // In s01_e012 slot 2 is 0x801A: category 2, index 26, play -- SND.BIN resource
   // 112, whose sequence is a single held note between a pair of loop markers.
   // That is the wind that runs under the whole scene.
+  //
+  // **A slot asking for the piece it already holds keeps it, still playing.** The
+  // first slot that differs costs every later one its bank as well, because
+  // FUN_00205938 tears the banks down from that slot upward. The port loads
+  // between two frames, so a slot that is replaced is cut where the original
+  // spends the load fading it out.
   void PortRuntime::startSceneMusic()
   {
     if (discRoot_.empty() || !sceneScript_.loaded())
@@ -6110,13 +6116,65 @@ namespace orphen::port
       return;
     }
 
-    orphen::harness::FlatBinArchive snd;
-    const bool haveArchive = snd.open(discRoot_ / "SND.BIN");
+    // Both halves leave the music alone for s12_e001, the island map.
+    if (DAT_003551f4_sceneSection_ == 0xC && DAT_003551f0_sceneEntry_ == 1)
+    {
+      return;
+    }
 
+    std::array<std::uint16_t, kSceneMusicRequests> DAT_0031e678_requests{};
+    std::array<std::uint16_t, kSceneMusicRequests> DAT_00356a18_held{};
     for (std::size_t slot = 0; slot < kSceneMusicRequests; ++slot)
     {
       const std::size_t at = table + slot * 2;
-      const auto request = static_cast<std::uint16_t>(blob[at] | (blob[at + 1] << 8));
+      DAT_0031e678_requests[slot] = static_cast<std::uint16_t>(blob[at] | (blob[at + 1] << 8));
+      DAT_00356a18_held[slot] = static_cast<std::uint16_t>(soundEngine_.slotRequestIndex(slot) & 0x7FFF);
+    }
+
+    // FUN_00206680. 999 is the original's "load this one again".
+    constexpr std::uint16_t kReload = 999;
+    constexpr int kFaderFull = orphen::ported::sound::SequencePlayer::kFaderFull;
+    for (std::size_t slot = 0; slot < kSceneMusicRequests; ++slot)
+    {
+      const auto index = static_cast<std::uint16_t>(DAT_0031e678_requests[slot] & 0x7FFF);
+      if (index == DAT_00356a18_held[slot])
+      {
+        // Bit 0 of the depth: a piece that starts over in every scene.
+        const auto *record =
+            soundEngine_.musicRecord(orphen::ported::sound::musicCategoryForSlot(slot), index);
+        if (record != nullptr && (record->reverbDepth & 1u) != 0)
+        {
+          DAT_00356a18_held[slot] = kReload;
+        }
+        else if (DAT_0031e678_requests[slot] > 0x8000)
+        {
+          if (soundEngine_.slotState(slot) == 2 && soundEngine_.slotFader(slot) < kFaderFull)
+          {
+            soundEngine_.FUN_002063c8_ramp_up_slot(slot, 0x14, kFaderFull);
+          }
+          continue;
+        }
+      }
+      soundEngine_.FUN_00206260_ramp_down_slot(slot, 0xC, 0);
+      if (index != DAT_00356a18_held[slot])
+      {
+        for (std::size_t later = slot + 1; later < kSceneMusicRequests; ++later)
+        {
+          if (DAT_00356a18_held[later] != 0)
+          {
+            DAT_00356a18_held[later] = kReload;
+          }
+        }
+      }
+    }
+
+    orphen::harness::FlatBinArchive snd;
+    const bool haveArchive = snd.open(discRoot_ / "SND.BIN");
+
+    // FUN_00206840.
+    for (std::size_t slot = 0; slot < kSceneMusicRequests; ++slot)
+    {
+      const std::uint16_t request = DAT_0031e678_requests[slot];
       const auto index = static_cast<std::uint16_t>(request & 0x7FFF);
       const bool autoPlay = (request & 0x8000) != 0;
       const std::size_t category = orphen::ported::sound::musicCategoryForSlot(slot);
@@ -6144,6 +6202,35 @@ namespace orphen::port
       }
       log.sndResource = record->sndResource;
       log.volume = record->volume;
+
+      if (index == DAT_00356a18_held[slot])
+      {
+        if (index == 0)
+        {
+          log.outcome = "empty";
+          soundEngine_.logMusicSlot(log);
+          continue;
+        }
+        soundEngine_.setSlotBaseVolume(slot, record->volume);
+        const bool wasPlaying = soundEngine_.slotPlaying(slot);
+        if (autoPlay)
+        {
+          soundEngine_.FUN_00205d90_play_slot(slot, kFaderFull);
+        }
+        log.outcome = !autoPlay ? "kept" : wasPlaying ? "kept playing" : "kept, started";
+        soundEngine_.logMusicSlot(log);
+        continue;
+      }
+      // Record 0 is "nothing": FUN_00205938 empties the slot and stops there.
+      soundEngine_.unloadSlot(slot, index != 0);
+      std::fill(DAT_00356a18_held.begin() + static_cast<std::ptrdiff_t>(slot) + 1,
+                DAT_00356a18_held.end(), std::uint16_t{0});
+      if (index == 0)
+      {
+        log.outcome = "emptied";
+        soundEngine_.logMusicSlot(log);
+        continue;
+      }
 
       if (!haveArchive)
       {

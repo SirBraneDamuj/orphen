@@ -188,8 +188,32 @@ namespace orphen::ported::sound
     return static_cast<float>(std::clamp(scaled, 0.0, 127.0) / 127.0);
   }
 
+  void SequencePlayer::unload()
+  {
+    reset();
+    events_.clear();
+    loaded_ = false;
+    borrowedSlot_ = -1;
+    borrowedBank_ = nullptr;
+    bank_ = SoundBank{};
+  }
+
   void SequencePlayer::FUN_00205d90_play(int fader)
   {
+    if (playing_ && DAT_003567b0_state_ >= 2)
+    {
+      // State 4, on its way up, is left alone. State 3 gives up its fade.
+      if (DAT_003567b0_state_ != 4)
+      {
+        DAT_003567b0_state_ = 2;
+        fader_ = std::clamp(fader, 0, kFaderFull);
+        targetFader_ = fader_;
+        ramping_ = false;
+        stopWhenRampEnds_ = false;
+        DAT_003567b4_fader_ = static_cast<int>(fader_);
+      }
+      return;
+    }
     const bool hadSequence = hasSequence();
     const std::uint8_t base = baseVolume_;
     std::vector<std::uint8_t> events = std::move(events_);
