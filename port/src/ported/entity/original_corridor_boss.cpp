@@ -498,6 +498,13 @@ namespace orphen::ported::entity
     {
       static constexpr std::array<std::int32_t, 2> shellTypes{{0xF7, 0xF9}};
       static constexpr std::array<std::int32_t, 2> fragmentTypes{{0xF8, 0xFA}};
+      // :0x002A3520. FUN_0020DC38 takes this function's own second argument, 7
+      // or 8, which Ghidra drops: the whole horn on his model goes, and the
+      // shell is the broken one that replaces it.
+      if (b.slot < b.environment.boneOverrides.size())
+      {
+        orphen::ported::model::FUN_0020dc38_hide_bone(b.environment.boneOverrides[b.slot], 7 + which);
+      }
       const std::size_t made = allocate(shellTypes[which], b.environment);
       if (made >= kEntitySlotCount)
       {
