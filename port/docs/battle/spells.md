@@ -456,13 +456,22 @@ arms of `s14_e031` wait the retail length instead of advancing the frame after
 flag 861: with the summons in, the hand-offs move from 2120/2127/2126/2127 to
 **2245/2247/2357/2271**.
 
+Three things the picture needs besides the creature, checked frame by frame
+against hardware on Pinnacle of the Sun:
+
+- **The veil**, `FUN_002D7038`: one flat quad in bucket 2, under the world, in
+  a colour per summon (Pinnacle `0x110000`, Hammer `0x110011`, Falcon
+  `0x0A1111`, Hail black, Bite `0x000A18`, Dance `0x0F0014`).
+- **The smear's ramp.** `s14_e031` calls `0xBE(12, 1)` as it loads, which seeds
+  `DAT_00354B88`; the smear then grows one level a frame. Without it the smear
+  starts at full strength and washes out the red bolts.
+- **The cull.** `FUN_0020C810` skips an entity whose small sphere is off camera,
+  however wide its model is. The cast ring's animation 3 (purple glow, blue
+  lightning) is off camera for Pinnacle's first hundred frames and does appear
+  for a moment after that, on hardware too.
+
 Not ported, and named at the call sites:
 
-- `FUN_002D7038`, the flat veil the dimmed field recedes into -- one quad over
-  the whole virtual screen in bucket 2, under the world. The port has no path
-  that submits a raw packet that early, and the two halves that carry the
-  effect, the map fade cap and the per-entity `+0x134`, are both in. Its alpha
-  is still tracked so the frame-smear handoff stays faithful.
 - `DAT_0031DA1E`, the summon id, armed for sixty frames when the spirit's
   `DAT_0031DA1C` bit is up. Once read as a spirit-name banner; its real reader
   is type 0x74, the elemental field crystals, which rise while it equals their

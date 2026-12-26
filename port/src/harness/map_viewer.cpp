@@ -3300,9 +3300,11 @@ namespace orphen::harness
   // so the blend is ordinary source-alpha. FUN_00207DE8:130-141 halves the
   // alpha of an untextured packet on the way to the GS, where 0x80 is 1.0, so
   // 0xFF reaches the hardware as 0x7F and covers what is under it completely.
-  void MapViewer::drawWorldUnderlay() const
+  //
+  // FUN_002D7038's veil is the same packet with a colour.
+  void MapViewer::drawWorldUnderlay(std::uint32_t rgb, float alpha) const
   {
-    if (worldUnderlayAlpha_ == 0)
+    if (alpha <= 0.0f)
     {
       return;
     }
@@ -3326,7 +3328,8 @@ namespace orphen::harness
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-    glColor4f(0.0f, 0.0f, 0.0f, static_cast<float>(worldUnderlayAlpha_) / 255.0f);
+    glColor4f(static_cast<float>((rgb >> 16) & 0xFF) / 255.0f, static_cast<float>((rgb >> 8) & 0xFF) / 255.0f,
+              static_cast<float>(rgb & 0xFF) / 255.0f, alpha);
     glBegin(GL_QUADS);
     glVertex2f(0.0f, 0.0f);
     glVertex2f(1.0f, 0.0f);
@@ -5934,7 +5937,8 @@ void main()
         // A full-screen quad, so it belongs to the game's picture only.
         if (!flying)
         {
-          drawWorldUnderlay();
+          drawWorldUnderlay(0, static_cast<float>(worldUnderlayAlpha_) / 255.0f);
+          drawWorldUnderlay(summonVeilRgb_, static_cast<float>(summonVeilAlpha_) / 128.0f);
         }
 
         // The blur is of the game's picture, from the game's camera.

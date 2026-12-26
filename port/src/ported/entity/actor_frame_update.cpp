@@ -5286,8 +5286,7 @@ namespace orphen::ported::entity
   //    position rather than the caster's. After that a timeline frame each
   //    spell names starts the creature fading, and one more ends it.
   //
-  // Not ported, and named where they belong: the flat veil the stage sits
-  // behind (see original_summon_stage.h) and DAT_0031DA1E, the summon id
+  // Not ported, and named where it belongs: DAT_0031DA1E, the summon id
   // three of the summons arm (Bite 1, Pinnacle 4, Dance 6) when their
   // DAT_0031DA1C bit is up. It was taken for a spirit-name banner; what reads
   // it is type 0x74, the elemental field crystals, which rise while it
@@ -5315,6 +5314,7 @@ namespace orphen::ported::entity
     std::int16_t bannerFrame;
     std::uint8_t bannerBit;
     std::uint8_t bannerId;
+    std::uint32_t veilRgb; // FUN_002D7038's colour
   };
 
   // DAT_0034FAE8 onward: four pairs of plain Vec3 runs, read straight out of
@@ -5368,13 +5368,13 @@ namespace orphen::ported::entity
 
   inline const SummonSpell kSummonSpells[4]{
       {0x13F, 0x175, 5, kDAT_0034fc10_falconEye, kDAT_0034fbf8_falconLookAt, 0x21C0,
-       kSummonTurnRate, 0x2B, 0x2C, 0x12, 0x2A, 0x04, 2},
+       kSummonTurnRate, 0x2B, 0x2C, 0x12, 0x2A, 0x04, 2, 0x0A1111},
       {0x140, 0x177, 5, kDAT_0034fbc8_hammerEye, kDAT_0034fbb8_hammerLookAt, 0x1D88,
-       kSummonTurnRate, 0x39, 0x3A, 3, 0x30, 0x20, 5},
+       kSummonTurnRate, 0x39, 0x3A, 3, 0x30, 0x20, 5, 0x110011},
       {0x141, 0x179, 4, kDAT_0034fb00_pinnacleEye, kDAT_0034fae8_pinnacleLookAt, 0x21C0,
-       kSummonTurnRate, 0x33, 0x34, 9, 0x32, 0x10, 4},
+       kSummonTurnRate, 0x33, 0x34, 9, 0x32, 0x10, 4, 0x110000},
       {0x142, 0x17C, 5, kDAT_0034fb70_hailEye, kDAT_0034fb58_hailLookAt, 0x21C0,
-       kSummonTurnRate, 0x2F, 0x30, 9, 0, 0, 0},
+       kSummonTurnRate, 0x2F, 0x30, 9, 0, 0, 0, 0x000000},
   };
 
   const SummonSpell *summonForType(std::int16_t typeId)
@@ -5767,14 +5767,11 @@ namespace orphen::ported::entity
       }
     }
 
-    // FUN_002D7038(colour, DAT_00355550, 0x4000, 2): the veil. Not ported --
-    // see original_summon_stage.h. Its alpha is tracked above so the smear's
-    // handoff stays faithful.
+    stage.FUN_002d7038_veil(spell.veilRgb, stage.DAT_00355550_veilAlpha());
     stage.FUN_002d6fa0_apply(
         pool, environment.DAT_00355700_globalFadeCap != nullptr
                   ? *environment.DAT_00355700_globalFadeCap
                   : 0);
-    (void)spell;
   }
 
   // The creature's own fade, which runs on the timeline rather than on the
@@ -5816,8 +5813,7 @@ namespace orphen::ported::entity
   // +0x94 is the state: 0 entry, 1 darkening, 100 dark and holding, 2
   // brightening, back to 0 and gone. 3 is tested and never written.
   //
-  // Not ported, as with the other summons: FUN_002D7038's veil quad
-  // (colour 0xF0014), the summon id (DAT_0031DA1E/20 = 6, armed at the
+  // Not ported, as with the other summons: the summon id (DAT_0031DA1E/20 = 6, armed at the
   // blast when DAT_0031DA1C bit 0x40 is up), the pad rumble, and DAT_00355E18,
   // which is armed to 600 frames on entry and read by nothing.
   struct DanceSummonGlobals
@@ -6068,7 +6064,8 @@ namespace orphen::ported::entity
       entity.spawnParam94 = 2;
     }
 
-    // FUN_002D7038(0xF0014, DAT_0035556C, 0x4000, 2): the veil. Not ported.
+    // Before the ramps, so it runs a frame behind them.
+    DAT_0058bb00_summonStage().FUN_002d7038_veil(0x0F0014, globals.DAT_0035556c_veilAlpha);
 
     if (entity.spawnParam94 == 1)
     {
@@ -7016,7 +7013,7 @@ namespace orphen::ported::entity
       }
       stage.DAT_00355550_veilAlpha() = veil;
     }
-    // FUN_002D7038(0xA18, DAT_00355550, 0x4000, 2): the veil. Not ported.
+    stage.FUN_002d7038_veil(0x000A18, stage.DAT_00355550_veilAlpha());
 
     // The release is the frame the animation reports done, not a frame number.
     if (static_cast<std::int16_t>(entity.timelineCursorA8) > 4 && (entity.halfword08 & 1u) != 0)

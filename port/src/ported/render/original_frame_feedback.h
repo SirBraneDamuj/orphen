@@ -89,6 +89,11 @@ namespace orphen::ported::render
       DAT_00343880_rotation_ = static_cast<std::int16_t>(-DAT_00343880_rotation_);
     }
 
+    // Opcode 0xBE's table entry 12 (0x0031E730 + 0x30), one store:
+    // `sh a0,-0x53e8(gp)`. The level-5 spell scenes seed 1 as they load, and
+    // from then on the smear moves one level a frame instead of jumping.
+    void seed_DAT_00354b88_currentAlpha(std::int16_t alpha) { DAT_00354b88_currentAlpha_ = alpha; }
+
     // FUN_002000c0:214's test.
     bool FUN_002000c0_armed() const
     {

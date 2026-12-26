@@ -1874,9 +1874,10 @@ namespace orphen::ported::script
   // 0xBE (FUN_00263ee0): two expressions -- an index into PTR_FUN_0031e730 and
   // one argument -- then an indirect call through that table.
   //
-  // Indices 1 and 6 are modelled. 6 is s01_e012's storm, 243 calls with
+  // Indices 1, 6 and 12 are modelled. 6 is s01_e012's storm, 243 calls with
   // argument 0; 1 is the camera submode setter s05_e018 uses for its overhead
-  // view. The remaining thirteen entries are read and recorded so --scr-report
+  // view; 12 seeds the screen smear's ramp, in s14_e026 and s14_e031. The
+  // remaining twelve entries are read and recorded so --scr-report
   // names what a scene asked for rather than silently dropping it.
   std::uint32_t SceneCommandInterpreter::FUN_00263ee0_call_function_table_entry()
   {
@@ -1891,7 +1892,7 @@ namespace orphen::ported::script
     {
       return 0;
     }
-    const bool modelled = index == 1 || index == 6;
+    const bool modelled = index == 1 || index == 6 || index == 12;
     trace_.recordOpcode(0xBE, entryOffset,
                         modelled ? OpcodeSupport::Modelled : OpcodeSupport::OperandsOnly);
     if (index == 1 && environment_.FUN_00267288_set_camera_submode)
@@ -1901,6 +1902,11 @@ namespace orphen::ported::script
     else if (index == 6)
     {
       FUN_002676d8_roll_sea_and_camera(environment_);
+    }
+    else if (index == 12 && environment_.DAT_00343878_frameFeedback != nullptr)
+    {
+      environment_.DAT_00343878_frameFeedback->seed_DAT_00354b88_currentAlpha(
+          static_cast<std::int16_t>(argument));
     }
     return 0;
   }

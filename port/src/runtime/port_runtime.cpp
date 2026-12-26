@@ -6579,8 +6579,12 @@ namespace orphen::port
         if (FUN_0020c810_passesCull(lead, renderCamera_, mapViewer_.drawDistance()))
         {
           lead.collisionFlags0c |= 0x3000u;
+          views.push_back(view);
         }
-        views.push_back(view);
+        else
+        {
+          FUN_0020c5a8_hide(lead); // LAB_0020C9AC, as for any other slot
+        }
         drawStatus[0] = kPosed;
       }
     }
@@ -7633,17 +7637,24 @@ namespace orphen::port
           // before it could leave its spawn-in clip.
           //
           // An attached child has no view test of its own; it goes by its
-          // parent's latch. The port still poses and submits what the original
-          // culls, which cannot be seen: only the latch follows the test.
+          // parent's latch.
+          //
+          // A culled entity is neither posed nor drawn. That shows: the test is
+          // on +0x140, about half a unit for most things, and a model can be
+          // far wider. The cast ring's animation 3 lights the whole floor, and
+          // Pinnacle of the Sun's camera looks past its centre for a second.
           const std::int32_t parent = entity.parentSlot192;
           const bool drawn =
               parent >= 0 && static_cast<std::size_t>(parent) < orphen::ported::entity::kEntitySlotCount
                   ? (entityPool_.slot(static_cast<std::size_t>(parent)).collisionFlags0c & 0x1000u) != 0
                   : FUN_0020c810_passesCull(entity, renderCamera_, mapViewer_.drawDistance());
-          if (drawn)
+          if (!drawn)
           {
-            entity.collisionFlags0c |= 0x3000u;
+            // LAB_0020C9AC, the same three writes the walk's own hide makes.
+            FUN_0020c5a8_hide(entity);
+            return;
           }
+          entity.collisionFlags0c |= 0x3000u;
 
           attachModel(view, entity, frameTicks);
 
@@ -11549,6 +11560,8 @@ namespace orphen::port
     // cleared: the quad stops the frame its caller does.
     mapViewer_.setWorldUnderlayAlpha(DAT_00255ce8_underlayAlpha_);
     DAT_00255ce8_underlayAlpha_ = 0;
+    const auto veil = orphen::ported::entity::DAT_0058bb00_summonStage().takeVeil();
+    mapViewer_.setSummonVeil(veil.rgb, veil.alpha);
 
     mapViewer_.setScreenFadeOverlay(DAT_00571dc0_screenFade_.overlay().colour,
                                     DAT_00571dc0_screenFade_.overlay().alpha);

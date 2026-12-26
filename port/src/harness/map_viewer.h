@@ -308,6 +308,14 @@ namespace orphen::harness
     // place: over the fog-colour clear, before the world.
     void setWorldUnderlayAlpha(std::uint8_t alpha) { worldUnderlayAlpha_ = alpha; }
 
+    // FUN_002D7038's quad in the same bucket: the dark tint behind a summon.
+    // The alpha is on the GS scale, 0x80 = 1.0.
+    void setSummonVeil(std::uint32_t rgb, std::uint8_t alpha)
+    {
+      summonVeilRgb_ = rgb;
+      summonVeilAlpha_ = alpha;
+    }
+
     // FUN_002025E0's output for this frame (see ported/render/original_lens_flare.h):
     // the sun disc in bucket 2, drawn after the backdrop and before both the
     // underlay and the map; the rings in bucket 0x1009, under the dialogue
@@ -636,6 +644,8 @@ namespace orphen::harness
     std::uint32_t screenFadeRgb_ = 0;
     std::uint8_t screenFadeAlpha_ = 0;
     std::uint8_t worldUnderlayAlpha_ = 0;
+    std::uint32_t summonVeilRgb_ = 0;
+    std::uint8_t summonVeilAlpha_ = 0;
     orphen::ported::render::LensFlareFrame lensFlare_;
     std::optional<orphen::ported::render::LensFlareSampleRect> lensFlareSampleRect_;
     mutable std::optional<int> lensFlareSample_;
@@ -761,7 +771,7 @@ namespace orphen::harness
                       int framebufferWidth,
                       int framebufferHeight) const;
     // FUN_00255CE8. Assumes the game viewport is already current.
-    void drawWorldUnderlay() const;
+    void drawWorldUnderlay(std::uint32_t rgb, float alpha) const;
     // The 4-bit read of a slot's sheet through one CLUT bank; 0 when the slot
     // is empty. See BmpaTexture::clutBankPixels.
     unsigned int clutBankTexture(int slot, int bank) const;

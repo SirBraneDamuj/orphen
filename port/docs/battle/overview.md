@@ -340,7 +340,7 @@ at level 6. On hardware (`savestates/s14_e003_ice_full_charge.p2s`) the blast
 lands 170-173 frames after the release and takes 7 off all three dummies; the
 port lands it at 171 for the same 7 each, and the creature is gone inside the
 same 40-frame window. The swirling smear around it reads stronger in the port
-than on hardware; not chased. Its veil quad and banner are not ported, as for
+than on hardware; not chased. Its banner is not ported, as for
 the other summons.
 
 A wind ball that traps its target raises the `FUN_00248D58`

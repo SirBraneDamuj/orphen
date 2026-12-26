@@ -45,9 +45,9 @@
 // FUN_002D7038 draws one flat quad over the whole 640x448 virtual screen in
 // bucket 2 -- under the world, not over it -- in a colour each summon picks and
 // at `DAT_00355550 * 2` alpha. It is what the dimmed field recedes *into*.
-// **Not ported**: the port has no path that submits a raw packet into a bucket
-// that low, and the two halves that carry the effect -- the map's fade cap and
-// the per-entity +0x134 -- are both here. Named at its call sites.
+// All it can cover is the clear and the backdrop: a GS dump of Pinnacle of the
+// Sun has it as the first draw of the frame, (17, 0, 0) at 124/128, with no
+// depth write.
 
 #include "ported/camera/original_camera_path.h"
 #include "ported/entity/entity_pool.h"
@@ -61,6 +61,13 @@ namespace orphen::ported::entity
 {
 
   using orphen::ported::psm2::Vec3;
+
+  // FUN_002D7038's quad for one frame. The alpha is on the GS scale, 0x80 = 1.0.
+  struct SummonVeil
+  {
+    std::uint32_t rgb = 0;
+    std::uint8_t alpha = 0;
+  };
 
   class SummonStage
   {
@@ -83,6 +90,17 @@ namespace orphen::ported::entity
     void FUN_002d6e20_build_dim_set(const EntityPool &pool);
     void FUN_002d6f38_exclude(std::int32_t slot);
     void FUN_002d6fa0_apply(EntityPool &pool, std::uint8_t level) const;
+
+    // -------------------------------------------------------------- the veil
+    // One packet a frame, so whoever draws it takes it: the veil is gone the
+    // frame its caller stops asking.
+    void FUN_002d7038_veil(std::uint32_t rgb, std::uint8_t alpha) { veil_ = {rgb, alpha}; }
+    SummonVeil takeVeil()
+    {
+      const SummonVeil veil = veil_;
+      veil_ = {};
+      return veil;
+    }
 
     // ---------------------------------------------------------- the camera
     // FUN_00266A78(0x326AC0, ...) and FUN_00266A78(0x326CC8, ...): the two
@@ -132,6 +150,7 @@ namespace orphen::ported::entity
     std::int32_t DAT_00355554_creatureFade_ = 0;
     std::int32_t DAT_0035554c_stageFade_ = 0;
     std::uint8_t DAT_00355550_veilAlpha_ = 0;
+    SummonVeil veil_{};
   };
 
   // The original's copy is a run of globals, so there is exactly one of these
