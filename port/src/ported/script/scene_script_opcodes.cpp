@@ -1090,8 +1090,15 @@ namespace orphen::ported::script
     if ((lead.flagsAa & 0x100) != 0 && (lead.halfword04 & 0x1000) != 0 && (lead.flags06 & 8) != 0 &&
         environment_.FUN_00267d38_play_at_entity)
     {
-      const std::optional<std::uint32_t> terrain =
-          (lead.collisionFlags0c & 1u) != 0 ? std::optional<std::uint32_t>(lead.flagWord6c) : std::nullopt;
+      const auto &sampleGround = environment_.FUN_00227070_sample_ground;
+      const std::optional<std::uint32_t> terrain = orphen::ported::entity::FUN_00255d88_terrain_word(
+          lead, environment_.map,
+          [&sampleGround](float x, float y, float z)
+          {
+            // +0x04 bit 2 makes FUN_00227070 the single-point FUN_00227798.
+            const auto sample = sampleGround ? sampleGround(x, y, z, 0.0f, 0.0f, 2u, 0u) : std::nullopt;
+            return sample.has_value() ? static_cast<std::int16_t>(sample->packedPrimitive) : std::int16_t{-1};
+          });
       environment_.FUN_00267d38_play_at_entity(
           orphen::ported::entity::FUN_00255d88_surface_cue(
               lead.typeId00, terrain, lead.interactTarget68 >= 0,

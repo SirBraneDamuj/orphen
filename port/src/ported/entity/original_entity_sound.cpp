@@ -66,6 +66,27 @@ namespace orphen::ported::entity
     return static_cast<std::uint16_t>(soundIndex + base);
   }
 
+  std::optional<std::uint32_t> FUN_00255d88_terrain_word(const OriginalEntity &entity,
+                                                         const orphen::ported::psm2::Psm2RuntimeState *map,
+                                                         const GroundPrimitiveProbe &FUN_00227798_probe)
+  {
+    std::int16_t packed = entity.groundPrimitive0a;
+    if (packed < 0 && FUN_00227798_probe)
+    {
+      packed = FUN_00227798_probe(entity.positionX20, entity.positionZ24, entity.positionY28);
+    }
+    if (packed < 0 || map == nullptr)
+    {
+      return std::nullopt;
+    }
+    const std::size_t index = static_cast<std::size_t>(packed) & 0x3FFFu;
+    if (index >= map->DAT_003556b0_dRecords78.size())
+    {
+      return std::nullopt;
+    }
+    return map->DAT_003556b0_dRecords78[index].terrainFlags;
+  }
+
   int FUN_00255d88_material(std::optional<std::uint32_t> terrainFlags, bool carrying)
   {
     int material = kMaterialCarrying;

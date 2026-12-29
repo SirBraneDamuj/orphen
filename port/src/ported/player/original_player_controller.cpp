@@ -483,11 +483,8 @@ namespace orphen::ported::player
 
   std::optional<std::uint32_t> OriginalPlayerController::currentSurfaceTerrainFlags() const
   {
-    if ((entity().collisionFlags0c & kPhysicsFlagGrounded) == 0)
-    {
-      return std::nullopt;
-    }
-    return entity().flagWord6c;
+    return orphen::ported::entity::FUN_00255d88_terrain_word(entity(), movingFloorMap_,
+                                                             FUN_00227798_probe_);
   }
 
   void OriginalPlayerController::FUN_00225bf0_set_entity_state(std::uint16_t state, std::uint16_t substate)

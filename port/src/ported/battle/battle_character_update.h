@@ -95,6 +95,9 @@ namespace orphen::ported::battle
     // charge loop (0xD7..0xDA), the guard raise (0xE7) and the guard hit
     // (0xE8).
     std::function<void(std::uint16_t cue, std::size_t slot)> FUN_00267d38_play_at_entity;
+    // FUN_00255d88_terrain_word against the loaded map: the word a footstep
+    // takes its surface out of.
+    std::function<std::optional<std::uint32_t>(std::size_t slot)> FUN_00255d88_terrain_word;
     // FUN_00216868, through the runtime's seeded LCG.
     std::function<std::uint32_t()> FUN_00216868_random;
     // FUN_0020dd78: the bone carrying a role nibble on an entity's model.

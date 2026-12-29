@@ -207,6 +207,12 @@ namespace orphen::port
     };
     // FUN_00251ED8's slide passes read the map records the lead stands on.
     controller_.setMovingFloorMap(map);
+    controller_.setGroundPrimitiveProbe(
+        [map](float x, float y, float z)
+        {
+          const auto sample = FUN_00227070_sample_ground(*map, x, y, z, 0.0f, 0.0f, 2u, 0u);
+          return static_cast<std::int16_t>(sample.found ? sample.packedPrimitive : -1);
+        });
     controller_.update(frameTicks, input, terrainSampler, interactionProbe);
     refreshViewState(*map);
   }

@@ -3412,6 +3412,21 @@ namespace orphen::port
       const auto &at = entityPool_.slot(slot);
       soundEngine_.FUN_00267d38_play_at(cue, at.positionX20, at.positionZ24, at.positionY28);
     };
+    environment.FUN_00255d88_terrain_word = [this](std::size_t slot)
+    {
+      const auto *map = mapViewer_.loadedMap();
+      return orphen::ported::entity::FUN_00255d88_terrain_word(
+          entityPool_.slot(slot), map,
+          [map](float x, float y, float z)
+          {
+            if (map == nullptr)
+            {
+              return std::int16_t{-1};
+            }
+            const auto sample = FUN_00227070_sample_ground(*map, x, y, z, 0.0f, 0.0f, 2u, 0u);
+            return static_cast<std::int16_t>(sample.found ? sample.packedPrimitive : -1);
+          });
+    };
     environment.FUN_00216868_random = [this] { return FUN_00216868_random(); };
     environment.FUN_002d5630_damage_bar = [this](bool upperBank, std::int32_t hitPoints,
                                                  std::int32_t maxHitPoints, std::int32_t damage)
@@ -11051,6 +11066,7 @@ namespace orphen::port
           dust.FUN_0020dc88_bone_point =
               [this](std::size_t bone, const orphen::ported::psm2::Vec3 &localOffset)
           {
+            entity.groundPrimitive0a = sample.packedPrimitive;
             const auto &lead = entityPool_.leadPlayer();
             const orphen::ported::psm2::Vec3 fallback{lead.positionX20, lead.positionZ24,
                                                       lead.positionY28 + lead.height58 * 0.5f};

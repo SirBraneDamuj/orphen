@@ -25,9 +25,11 @@
 //
 // == Surfaces ==
 //
-// FUN_00255d88 reads the settled surface's D-record word 1 -- the same
-// `terrainFlags` the ground query already returns -- and takes its **top
-// nibble** as the material. DAT_0031E028 is then a [material][kind] table of
+// FUN_00255d88 reads word 1 of the D record the entity's +0x0A names and takes
+// its **top nibble** as the material. **Not entity +0x6C**: FUN_00227390 ORs
+// that word across footprint corners that are level with each other, so standing
+// across a material 2 and a material 4 step reads 6 there, a third surface.
+// DAT_0031E028 is then a [material][kind] table of
 // sound indices, four dwords per material:
 //
 //     material 0   0x00 0x04 0x08 0x0C
@@ -68,6 +70,7 @@
 // states.
 
 #include "ported/entity/original_entity.h"
+#include "ported/psm2/psm2_runtime.h"
 
 #include <cstdint>
 #include <functional>
@@ -91,7 +94,19 @@ namespace orphen::ported::entity
   // FUN_00251c80.
   std::uint16_t FUN_00251c80_character_cue(std::int16_t typeId, int soundIndex);
 
-  // FUN_00255d88. `terrainFlags` is the settled surface's D-record word 1;
+  // FUN_00227798's DAT_00354D4E: the packed primitive under a point, negative
+  // for none.
+  using GroundPrimitiveProbe = std::function<std::int16_t(float x, float y, float z)>;
+
+  // FUN_00255d88:0x00255DB0-0x00255DF4, the word the material comes out of: the
+  // record +0x0A names, or with +0x0A negative the one a point query at the
+  // entity finds. Whether the entity is grounded is not asked, which matters to
+  // the jump cue: it plays after bit 0 is cleared.
+  std::optional<std::uint32_t> FUN_00255d88_terrain_word(const OriginalEntity &entity,
+                                                         const orphen::ported::psm2::Psm2RuntimeState *map,
+                                                         const GroundPrimitiveProbe &FUN_00227798_probe);
+
+  // FUN_00255d88. `terrainFlags` is FUN_00255d88_terrain_word's answer;
   // nullopt is the original's FUN_00227798-failed path, material 7. `carrying`
   // is entity +0x68 being non-zero, which forces material 2.
   std::uint16_t FUN_00255d88_surface_cue(std::int16_t typeId,

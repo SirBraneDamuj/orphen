@@ -294,6 +294,12 @@ namespace orphen::ported::player
     // groups' dirty bytes from. Null skips the block.
     void setMovingFloorMap(const orphen::ported::psm2::Psm2RuntimeState *map) { movingFloorMap_ = map; }
 
+    // FUN_00227798, for a surface cue played while +0x0A names no primitive.
+    void setGroundPrimitiveProbe(orphen::ported::entity::GroundPrimitiveProbe probe)
+    {
+      FUN_00227798_probe_ = std::move(probe);
+    }
+
     void FUN_002261e0_step_physics(std::uint32_t frameTicks,
                                    const OriginalTerrainSampler &terrainSampler);
 
@@ -400,6 +406,7 @@ namespace orphen::ported::player
     orphen::ported::entity::OriginalEntity ownedEntity_;
     orphen::ported::entity::OriginalEntity *entityStorage_ = &ownedEntity_;
     const orphen::ported::psm2::Psm2RuntimeState *movingFloorMap_ = nullptr;
+    orphen::ported::entity::GroundPrimitiveProbe FUN_00227798_probe_;
     orphen::ported::entity::EntityPool *entityPool_ = nullptr;
     std::size_t entityPoolSlot_ = 0;
     const std::uint32_t *DAT_003555b4_frameCounter_ = nullptr;
@@ -441,11 +448,8 @@ namespace orphen::ported::player
     // facing through FUN_0023a320; every other path assigns it outright.
     bool input0x1dTurnSmoothing_ = false;
 
-    // The D-record word FUN_00255d88 reads the material out of. The original
-    // looks it up through the cached primitive index at entity +0x0A; the port
-    // keeps the settled surface's own word in +0x6C, which is the same word.
-    // Nullopt when the player is not standing on anything, which is the
-    // original's FUN_00227798-failed path.
+    // The D-record word FUN_00255d88 reads the material out of. Nullopt when
+    // there is no ground under the player.
     std::optional<std::uint32_t> currentSurfaceTerrainFlags() const;
 
     void FUN_00225bf0_set_entity_state(std::uint16_t state, std::uint16_t substate);

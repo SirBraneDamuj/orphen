@@ -36,8 +36,9 @@ run on 4 and 9 of ten. `0x200` alongside it distinguishes the two feet, and
 picks the dust effect rather than the sound.
 
 The cue then comes from the **surface**: `FUN_00255d88` takes the top nibble of
-the collision record's word 1 -- the `terrainFlags` the ground query already
-returns -- as a material, indexes `DAT_0031E028[material][kind]`, and
+word 1 of the collision record entity `+0x0A` names as a material (not of
+`+0x6C`, which ORs level corners: astride s09_e011's 2821 and 2891, materials 2
+and 4, that reads 6), indexes `DAT_0031E028[material][kind]`, and
 `FUN_00251c80` offsets that by the character's class. Orphen is class 0, base
 `0x3F`, so on material 0 he walks with cue 63 and runs with 67 -- 0.14 s and
 0.13 s of waveform. Walking around `s01_e024` reaches materials 0 and 3.

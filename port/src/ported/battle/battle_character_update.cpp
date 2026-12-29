@@ -1094,8 +1094,9 @@ namespace orphen::ported::battle
           (entity.flags06 & 8) != 0 && context.environment->FUN_00267d38_play_at_entity)
       {
         const std::optional<std::uint32_t> terrain =
-            (entity.collisionFlags0c & 1u) != 0 ? std::optional<std::uint32_t>(entity.flagWord6c)
-                                                : std::nullopt;
+            context.environment->FUN_00255d88_terrain_word
+                ? context.environment->FUN_00255d88_terrain_word(context.entitySlot)
+                : std::nullopt;
         context.environment->FUN_00267d38_play_at_entity(
             orphen::ported::entity::FUN_00255d88_surface_cue(
                 entity.typeId00, terrain, entity.interactTarget68 >= 0,
