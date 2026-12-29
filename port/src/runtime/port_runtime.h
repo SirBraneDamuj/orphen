@@ -1102,7 +1102,8 @@ namespace orphen::port
     // the prompt (or the wait after Yes) plus FUN_00224218, the mode-0 frame:
     // physics, the draw half and the effect pools, and no simulation besides.
     orphen::ported::scene::SavePrompt savePrompt_;
-    void FUN_00224ba8_step_save_prompt(const InputSnapshot &input, std::uint32_t frameTicks);
+    // True when the handler ends in FUN_00224218, the field's own tail.
+    bool FUN_00224ba8_step_save_prompt(const InputSnapshot &input, std::uint32_t frameTicks);
     // FUN_002298D0's availability sweep, reduced to what the port can answer.
     std::uint16_t FUN_00231a98_availability() const;
 

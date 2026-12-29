@@ -122,6 +122,16 @@ namespace orphen::ported::resource
                                                            std::int32_t entry,
                                                            bool groupE) const;
 
+    // The same descriptor's +0x0E, the event flag that remembers its arrival
+    // save prompt was shown. Only meaningful with +0x0C bit 0x1000 up.
+    std::uint16_t FUN_0022a418_savePromptFlag0e(std::int32_t section,
+                                                std::int32_t entry,
+                                                bool groupE) const;
+
+    // `*(int *)(FUN_00267F90(DAT_00354D50) + 8)`, this resource's third dword:
+    // the script body FUN_0025D380 installs to run the arrival fade-in.
+    std::span<const std::uint8_t> FUN_0025d380_fadeInBody() const;
+
     // FUN_0022A238(section) walked the way FUN_0022A300 counts it: every
     // descriptor's +0x00 up to the zero that ends the list. This is what the
     // debug menu's MAP SELECT (FUN_00268E20) lists, one line per id, with

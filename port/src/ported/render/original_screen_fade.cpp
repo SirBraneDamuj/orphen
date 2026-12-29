@@ -81,10 +81,8 @@ namespace orphen::ported::render
     DAT_0025d0e0_applied_.alpha = alpha;
   }
 
-  void ScreenFade::reset()
+  void ScreenFade::clearOverlay()
   {
-    DAT_00571dc0_fadeIn_ = Block{};
-    DAT_00571dd0_fadeOut_ = Block{};
     DAT_0025d0e0_applied_ = Overlay{};
   }
 

@@ -1,5 +1,6 @@
 #include "ported/resource/item_database.h"
 
+#include <algorithm>
 #include <cstring>
 
 namespace orphen::ported::resource
@@ -269,6 +270,26 @@ namespace orphen::ported::resource
       return std::nullopt;
     }
     return u16At(blob_, at + 0x0C);
+  }
+
+  std::uint16_t ItemDatabase::FUN_0022a418_savePromptFlag0e(std::int32_t section,
+                                                            std::int32_t entry,
+                                                            bool groupE) const
+  {
+    const std::uint32_t at = sceneDescriptorOffset(section, entry, groupE);
+    return at == 0 ? std::uint16_t{0} : u16At(blob_, at + 0x0E);
+  }
+
+  std::span<const std::uint8_t> ItemDatabase::FUN_0025d380_fadeInBody() const
+  {
+    const std::uint32_t at = u32At(blob_, 8);
+    if (at == 0 || at >= blob_.size())
+    {
+      return {};
+    }
+    // The body ends itself; 0x18 bytes hold all of it.
+    return std::span<const std::uint8_t>(blob_.data() + at,
+                                         std::min<std::size_t>(0x18, blob_.size() - at));
   }
 
   std::int16_t ItemDatabase::FUN_0022cde8_backgroundResource(std::int32_t section,

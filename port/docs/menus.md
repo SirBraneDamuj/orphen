@@ -532,3 +532,25 @@ WASD pans, `J` and `L` are L1/R1 and turn, and the camera stick is the four keys
 framing them: `U` and `O` zoom, `I` and `K` tilt. Return is Cross and closes it,
 as does Left arrow.
 
+
+## The save prompt on arrival: mode `0xF`
+
+`FUN_0022A418` raises the save prompt itself the first time the player enters
+one of 18 scenes. The scene descriptor's +0x0C bit `0x1000` marks them, and its
++0x0E is the event flag that remembers the prompt was shown. s09_e014's flag is
+`0x8DB`, the same one its start entry tests before running `0xE1`, so that
+second prompt never appears.
+
+It differs from the `0x10` prompt in what is behind it:
+
+- Mode `0xF` holds the fade-out block at full and skips the field's draw, so the
+  text sits on solid black. Checked against a paused s09_e014.
+- No starts `FUN_0025D380(8)`: a fade-in, stepped by a short script body from
+  SCR.BIN resource 1 in the first free object-script slot. Flag `0x510` is up
+  until it ends.
+
+`FUN_0025B728` starts the same fade-in at speed `0xC` when the scene request has
+bit 4 and no arrival prompt is up.
+
+To skip the prompt in a direct `--scene` run, set the scene's flag, for example
+`--set-event-flag 2267:0` for s09_e014.

@@ -253,12 +253,13 @@ namespace orphen::ported::script
                                 ScriptTrace &trace,
                                 std::size_t selectedEntity)
   {
-    SceneCommandInterpreter interpreter(blob_, environment, trace);
+    const bool shared = (offset & kSharedBodyBit) != 0;
+    SceneCommandInterpreter interpreter(shared ? sharedBody_ : blob_, environment, trace);
     if (selectedEntity != kNoSelectedEntity)
     {
       interpreter.selectEntity(selectedEntity);
     }
-    const bool completed = interpreter.FUN_0025bc68_run(offset);
+    const bool completed = interpreter.FUN_0025bc68_run(offset & ~kSharedBodyBit);
 
     // A halt is sticky across a tick: once any slot has stopped on an
     // unimplemented opcode, the run is not clean, and reporting only the last
@@ -580,6 +581,25 @@ namespace orphen::ported::script
     // it explicitly refocuses with 0xEB.
     state_.puGpffffb0d8_focusEntity = entitySlot;
     return runAtOffset(static_cast<std::uint32_t>(bodyOffset), environment, trace, entitySlot);
+  }
+
+  void SceneScript::FUN_0022a418_run_arrival_save_script(const ScriptEnvironment &environment,
+                                                         ScriptTrace &trace)
+  {
+    std::array<std::uint8_t, 2> DAT_00354d90_script{0xE1, 0x04};
+    SceneCommandInterpreter interpreter(DAT_00354d90_script, environment, trace);
+    interpreter.FUN_0025bc68_run(0);
+  }
+
+  void SceneScript::FUN_0025d380_start_fade_in(orphen::ported::render::ScreenFade &fade,
+                                               std::uint16_t speed)
+  {
+    if (const std::int32_t slot = state_.findFreeObjectScriptSlot(); slot >= 0 && !sharedBody_.empty())
+    {
+      state_.DAT_00355cf4_objectScriptSlots[static_cast<std::size_t>(slot)] = kSharedBodyBit;
+    }
+    fade.FUN_0025d1c0_arm(false, speed, 0);
+    state_.FUN_002663a0_setEventFlag(0x510);
   }
 
   std::size_t SceneScript::occupiedObjectScriptSlots() const

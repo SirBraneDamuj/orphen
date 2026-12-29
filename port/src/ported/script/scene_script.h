@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ported/render/original_screen_fade.h"
 #include "ported/script/scene_command_interpreter.h"
 #include "ported/script/script_trace.h"
 
@@ -129,6 +130,22 @@ namespace orphen::ported::script
     // shared `Letterbox`.
     bool FUN_0025b778_run_tick(const ScriptEnvironment &environment, ScriptTrace &trace);
 
+    // FUN_0025BC68(0x354D90): a whole script of one opcode, 0xE1, that
+    // FUN_0022A418 keeps in the executable to raise the arrival save prompt.
+    void FUN_0022a418_run_arrival_save_script(const ScriptEnvironment &environment,
+                                              ScriptTrace &trace);
+
+    // FUN_0025D380: put the fade-in body in the first free slot of 0..0x3D, arm
+    // the fade-in at `speed` and raise flag 0x510, which the body clears. The
+    // body is not in the scene's blob, so its slot holds kSharedBodyBit instead
+    // of an offset.
+    static constexpr std::uint32_t kSharedBodyBit = 0x80000000u;
+    void setFUN_0025d380_body(std::span<const std::uint8_t> body)
+    {
+      sharedBody_.assign(body.begin(), body.end());
+    }
+    void FUN_0025d380_start_fade_in(orphen::ported::render::ScreenFade &fade, std::uint16_t speed);
+
     // FUN_0025ce30: the timed event scheduler, run from inside the tick between
     // header word 2 and the slot loop.
     //
@@ -206,6 +223,7 @@ namespace orphen::ported::script
 
   private:
     std::vector<std::uint8_t> blob_;
+    std::vector<std::uint8_t> sharedBody_;
     std::uint32_t headerWords_[kSceneScriptHeaderWordCount]{};
     std::vector<std::uint16_t> texturePageIds_;
     std::vector<std::uint32_t> dialogueRecordOffsets_;

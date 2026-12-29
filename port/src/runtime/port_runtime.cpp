@@ -5630,6 +5630,8 @@ namespace orphen::port
     }
     seedSceneEnvironmentDefaults();
 
+    sceneScript_.setFUN_0025d380_body(itemDatabase_.FUN_0025d380_fadeInBody());
+
     // FUN_0025b2f0 copies the scene's eight music requests out of header word
     // 10, and FUN_0022a418 reaches FUN_00206840 to act on them. Both run before
     // either script entry.
@@ -5707,6 +5709,38 @@ namespace orphen::port
       publishCameraEntity();
     }
 
+    // FUN_0022A418:360-368, the arrival save prompt. One word of the fade is
+    // conditional: with request bit 2 the departing scene has already faded out,
+    // and the block it left at full is what the prompt sits on.
+    if (const auto loadedScene = mapViewer_.loadedDiscScene(); loadedScene.has_value())
+    {
+      namespace scene = orphen::ported::scene;
+      const auto section = static_cast<std::int32_t>(loadedScene->section);
+      const auto entry = static_cast<std::int32_t>(
+          DAT_003555d3_groupEScene_ ? static_cast<std::uint32_t>(DAT_003551f8_groupEntry_)
+                                    : loadedScene->entry);
+      const std::uint16_t descriptorFlags =
+          itemDatabase_.FUN_0022a418_sceneFlags0c(section, entry, DAT_003555d3_groupEScene_)
+              .value_or(0);
+      const std::uint16_t shownFlag =
+          itemDatabase_.FUN_0022a418_savePromptFlag0e(section, entry, DAT_003555d3_groupEScene_);
+      auto &state = sceneScript_.state();
+      if ((descriptorFlags & scene::kSceneArrivalSavePrompt) != 0 && shownFlag != 0 &&
+          !state.FUN_00266368_eventFlag(shownFlag))
+      {
+        state.FUN_002663a0_setEventFlag(shownFlag);
+        sceneScript_.FUN_0022a418_run_arrival_save_script(environment, scriptTrace_);
+        savePrompt_.raiseOnArrival();
+        DAT_00354d2c_gameMode_ = static_cast<std::uint32_t>(scene::kGameModeArrivalSavePrompt);
+        if ((DAT_003551ec_sceneRequest_ & 2u) == 0)
+        {
+          DAT_00571dc0_screenFade_.FUN_0025d1c0_arm(true, scene::kArrivalSavePromptFadeOut, 0);
+        }
+        std::cout << "[save] arrival prompt, event flag 0x" << std::hex << shownFlag << std::dec
+                  << '\n';
+      }
+    }
+
     // FUN_0022A418:369, `(*DAT_0032536c)(3); FUN_0025b728();`. Mode 3 is the
     // hook a scene module builds its opening shot in, and it runs between the
     // two script entries -- after the init entry has filled the work array it
@@ -5715,6 +5749,14 @@ namespace orphen::port
     FUN_0032536c_scene_module(3);
 
     sceneScript_.FUN_0025b728_run_start(environment, scriptTrace_);
+    // FUN_0025B728's tail: request bit 4 asks for a fade-in on arrival, which
+    // the arrival save prompt puts off until it is answered.
+    if ((DAT_003551ec_sceneRequest_ & 4u) != 0 &&
+        DAT_00354d2c_gameMode_ !=
+            static_cast<std::uint32_t>(orphen::ported::scene::kGameModeArrivalSavePrompt))
+    {
+      sceneScript_.FUN_0025d380_start_fade_in(DAT_00571dc0_screenFade_, 0x0C);
+    }
 
     applySceneEnvironment();
     reportSceneEnvironment();
@@ -10663,8 +10705,12 @@ namespace orphen::port
     }
     // And slots 0x10 and 0x11, the save prompt and the wait after its Yes.
     // Both end in FUN_00224218, so -- like the Equip screen -- FUN_002261E0
-    // runs under them, and like the menu the effect pools do too.
+    // runs under them, and like the menu the effect pools do too. Raised on
+    // arrival (slot 0xF) they do not, and nothing runs but the prompt itself;
+    // saveFieldTail below is that difference.
     const bool saveFrame =
+        DAT_00354d2c_gameMode_ ==
+            static_cast<std::uint32_t>(orphen::ported::scene::kGameModeArrivalSavePrompt) ||
         DAT_00354d2c_gameMode_ == static_cast<std::uint32_t>(orphen::ported::scene::kGameModeSavePrompt) ||
         DAT_00354d2c_gameMode_ == static_cast<std::uint32_t>(orphen::ported::scene::kGameModeSaveWait);
     if (!saveFrame)
@@ -10691,6 +10737,7 @@ namespace orphen::port
     // resumes on: FUN_002261E0 and the effect pools run, as under the save
     // prompt.
     bool pauseFieldTail = false;
+    bool saveFieldTail = false;
 
     auto *loadedMap = mapViewer_.loadedMap();
     if (loadedMap != nullptr)
@@ -10901,7 +10948,7 @@ namespace orphen::port
       {
         // 0x00224BA8 / 0x00224E68 ahead of their FUN_00224218 tail. Neither
         // player controller runs; FUN_002261E0 does, from its slot below.
-        FUN_00224ba8_step_save_prompt(input, frameTicks);
+        saveFieldTail = FUN_00224ba8_step_save_prompt(input, frameTicks);
       }
       else if (equipFrame)
       {
@@ -11019,6 +11066,7 @@ namespace orphen::port
           if (sample.found)
           {
             entity.groundHeight4c = sample.height;
+            entity.groundPrimitive0a = sample.packedPrimitive;
             entity.flagWord6c = sample.terrainFlagsWinning;
             entity.flagWord70 = sample.terrainFlagsAll;
           }
@@ -11047,8 +11095,8 @@ namespace orphen::port
       // pools keep stepping while the panel is up even though nothing else
       // does -- rain outside a window goes on falling. FUN_002D3218, the
       // impact-dust pool above it, is *not* in either handler.
-      if (DAT_00354d2c_gameMode_ == orphen::ported::player::kGameModeField || menuFrame || saveFrame ||
-          pauseFieldTail)
+      if (DAT_00354d2c_gameMode_ == orphen::ported::player::kGameModeField || menuFrame ||
+          saveFieldTail || pauseFieldTail)
       {
         if (!uiFrame)
         {
@@ -11066,7 +11114,6 @@ namespace orphen::port
           dust.FUN_0020dc88_bone_point =
               [this](std::size_t bone, const orphen::ported::psm2::Vec3 &localOffset)
           {
-            entity.groundPrimitive0a = sample.packedPrimitive;
             const auto &lead = entityPool_.leadPlayer();
             const orphen::ported::psm2::Vec3 fallback{lead.positionX20, lead.positionZ24,
                                                       lead.positionY28 + lead.height58 * 0.5f};
@@ -11302,7 +11349,7 @@ namespace orphen::port
       // screen's handler does run it, second, right after FUN_0022E910.
       const auto runPhysics = [&]()
       {
-        if (uiFrame && !equipFrame && !saveFrame && !pauseFieldTail)
+        if (uiFrame && !equipFrame && !saveFieldTail && !pauseFieldTail)
         {
           return;
         }
@@ -11361,7 +11408,7 @@ namespace orphen::port
       // the lead's idle loop stopped too. Mode 3 calls it, and on hardware
       // Orphen breathes on the Equip screen. The publish below it is
       // FUN_0020C5A8, which every handler calls.
-      if (!uiFrame || equipFrame || saveFrame || pauseFieldTail)
+      if (!uiFrame || equipFrame || saveFieldTail || pauseFieldTail)
       {
         advanceEntityAnimations(frameTicks);
       }
@@ -11865,7 +11912,7 @@ namespace orphen::port
     DAT_00255ce8_underlayAlpha_ = 0;
     gameOverHandedOff_ = false;
     itemSceneRenderState_ = false;
-    DAT_00571dc0_screenFade_.reset();
+    DAT_00571dc0_screenFade_.clearOverlay();
     // FUN_0022a418:294 clears both smear alphas on a scene load.
     DAT_00343878_frameFeedback_.reset();
     mapViewer_.setFrameFeedbackQuad(std::nullopt);
@@ -12021,7 +12068,7 @@ namespace orphen::port
   // guessed at.
   // PTR_FUN_00318A88[0x10] and [0x11]: the prompt's step or the wait's, and
   // the FUN_0025D0E0(0x50000000, 1) dim both put ahead of FUN_00224218.
-  void PortRuntime::FUN_00224ba8_step_save_prompt(const InputSnapshot &input, std::uint32_t frameTicks)
+  bool PortRuntime::FUN_00224ba8_step_save_prompt(const InputSnapshot &input, std::uint32_t frameTicks)
   {
     namespace scene = orphen::ported::scene;
     auto &lead = entityPool_.leadPlayer();
@@ -12040,7 +12087,8 @@ namespace orphen::port
     };
 
     scene::SavePromptStep step;
-    if (savePrompt_.DAT_00354d2c_mode() == scene::kGameModeSavePrompt)
+    const bool onArrival = savePrompt_.onArrival();
+    if (savePrompt_.DAT_00354d2c_mode() != scene::kGameModeSaveWait)
     {
       auto &flags = sceneScript_.state();
       const bool openLatch = flags.FUN_00266368_eventFlag(scene::kSavePromptOpenFlag);
@@ -12064,6 +12112,13 @@ namespace orphen::port
     {
       soundEngine_.FUN_00267d38_play_flat(static_cast<std::uint16_t>(step.cue));
     }
+    if (onArrival && (step.closed || step.openSaveScreen))
+    {
+      // 0x00224DB4: No in mode 0xF fades the scene in. After a Yes the save
+      // screen would; see the stand-in below.
+      sceneScript_.FUN_0025d380_start_fade_in(DAT_00571dc0_screenFade_,
+                                              scene::kArrivalSavePromptFadeIn);
+    }
     if (step.closed)
     {
       // FUN_002241D8: mode 0 and FUN_0023BAE8's action ring. Then FUN_00252D88.
@@ -12086,17 +12141,28 @@ namespace orphen::port
       releaseLead();
     }
 
-    // The tail: the dim, re-issued every frame the prompt is up.
-    DAT_00571dc0_screenFade_.FUN_0025d0e0_set_overlay(scene::kSavePromptDimColour,
-                                                      scene::kSavePromptDimAlpha);
+    // The tail. On arrival it is the held fade-out block, solid black. The frame
+    // that ends it has the fade-in's own full black up, which the original draws
+    // under its dim: still black, so the port's one overlay keeps it.
+    const bool closing = step.closed || step.openSaveScreen;
+    if (!onArrival)
+    {
+      DAT_00571dc0_screenFade_.FUN_0025d0e0_set_overlay(scene::kSavePromptDimColour,
+                                                        scene::kSavePromptDimAlpha);
+    }
+    else if (!closing)
+    {
+      DAT_00571dc0_screenFade_.FUN_0025d238_step_fade_out(frameTicks);
+    }
 
-    if (step.closed || step.openSaveScreen)
+    if (closing)
     {
       savePrompt_.clear();
       DAT_00354d2c_gameMode_ = orphen::ported::player::kGameModeField;
-      return;
+      return true;
     }
     DAT_00354d2c_gameMode_ = static_cast<std::uint32_t>(savePrompt_.DAT_00354d2c_mode());
+    return !onArrival;
   }
 
   // FUN_00224FF0, the field frame's gate: Start pauses, Up or Down opens the

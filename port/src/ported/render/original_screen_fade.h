@@ -70,9 +70,10 @@ namespace orphen::ported::render
     // FUN_0025d0e0_apply makes.
     void FUN_0025d0e0_set_overlay(std::uint32_t colour, std::uint8_t alpha);
 
-    // Not an original entry point: a map load leaves no fade behind, and the
-    // port has no equivalent of the boot path that clears these.
-    void reset();
+    // Not an original entry point: drops the quad on a map load. The two blocks
+    // stay as they are, because FUN_0022A418 leaves them alone and its arrival
+    // save prompt sits on whatever level the departing fade-out reached.
+    void clearOverlay();
 
     // Diagnostic only. `DAT_00571dc0` / `DAT_00571dd0` +0x00 are one of the two
     // pieces of state that date an EE dump exactly (the other is the event

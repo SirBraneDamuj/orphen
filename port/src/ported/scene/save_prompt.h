@@ -35,8 +35,16 @@
 // draw half of the field frame plus the effect pools. No script tick, no player
 // controller, no actor loop. The closing frame still takes the tail.
 //
-// Mode 0xF shares the handler and swaps the tail for FUN_0025D238, with a
-// FUN_0025D380(8) on No; FUN_0022A418 raises it at scene load. Not ported.
+// == Mode 0xF ==
+//
+// The same handler, raised by FUN_0022A418 on the first arrival in a scene whose
+// descriptor has +0x0C bit 0x1000: +0x0E is the event flag that remembers it.
+// The load runs opcode 0xE1 and then overrides the mode, all before the start
+// entry. The tail is FUN_0025D238 alone, the fade-out block held at full, and
+// there is no FUN_00224218, so nothing but the prompt is drawn: it sits on solid
+// black (read off a paused s09_e014, 2026-12-29). No arms FUN_0025D380(8), the
+// fade-in, and takes the mode-0x10 tail for that one frame because the handler
+// re-reads the mode it has just cleared.
 //
 // == Mode 0x11 ==
 //
@@ -55,9 +63,15 @@
 namespace orphen::ported::scene
 {
 
+  inline constexpr int kGameModeArrivalSavePrompt = 0xF;
   inline constexpr int kGameModeSavePrompt = 0x10;
   inline constexpr int kGameModeSaveWait = 0x11;
   inline constexpr int kGameModeSaveScreen = 8;
+
+  // FUN_0022A418's descriptor bit, and the speeds it and No arm the fades with.
+  inline constexpr std::uint16_t kSceneArrivalSavePrompt = 0x1000;
+  inline constexpr std::uint16_t kArrivalSavePromptFadeOut = 0xFF;
+  inline constexpr std::uint16_t kArrivalSavePromptFadeIn = 8;
 
   // FUN_00265000:9 raises it; 0x00224BD0 tests it and 0x00224BE0 clears it.
   inline constexpr std::uint32_t kSavePromptOpenFlag = 0x8EE;
@@ -108,9 +122,16 @@ namespace orphen::ported::scene
     // The mode the handler leaves in DAT_00354D2C.
     int DAT_00354d2c_mode() const { return mode_; }
     void raise() { mode_ = kGameModeSavePrompt; }
+    // FUN_0022A418:380, the store over opcode 0xE1's mode.
+    void raiseOnArrival() { mode_ = kGameModeArrivalSavePrompt; }
+    // Up in mode 0xF, or in the wait after a Yes given there.
+    bool onArrival() const
+    {
+      return mode_ == kGameModeArrivalSavePrompt ||
+             (mode_ == kGameModeSaveWait && DAT_0031c458_savedMode_ == kGameModeArrivalSavePrompt);
+    }
     // Leaves drawn_ alone: the frame No closes on still drew the prompt.
     void clear() { mode_ = 0; }
-    bool active() const { return mode_ == kGameModeSavePrompt || mode_ == kGameModeSaveWait; }
 
     // The prompt's draw, for the frame its handler last ran.
     bool drawn() const { return drawn_; }
