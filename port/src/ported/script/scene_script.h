@@ -30,7 +30,8 @@ namespace orphen::ported::script
   // defaults block is scaled by 1000, the coordinate opcodes by 100000.
   inline constexpr float kSceneDefaultScale = 1000.0f;
 
-  // Passed to runAtOffset when no entity should be pre-selected.
+  // Passed to runAtOffset when the run selects nobody itself: it then starts
+  // with whatever the last script body left in DAT_00355044.
   constexpr std::size_t kNoSelectedEntity = static_cast<std::size_t>(-1);
 
   // DAT_00355060, cleared as 128 dwords.

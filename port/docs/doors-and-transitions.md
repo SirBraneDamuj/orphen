@@ -480,3 +480,16 @@ Standing on each in turn is how `s01_e014`'s zones were inventoried:
 `OriginalPlayerController` reproduces that. The console line claiming state 10
 was unported was stale and is gone.
 
+
+## Carrying the view through a door (`0xBE` entries 9 and 10)
+
+`FUN_0022A418` starts every load by calling `FUN_002678D8`, which keeps the
+lead's facing and the bearing from the camera to the lead. A start entry can
+then run `0xBE(10, degrees)` (`FUN_00267928`): turn both by that angle, face the
+lead that way and put the camera behind it. The argument is how far the new map
+is rotated against the old one. A dozen scenes use it; without it the lead
+arrives facing 0, and in s09_e014 (from s09_e011) that put the camera inside a
+wall under the save prompt.
+
+A direct `--scene` load has no departure, so the angles come from the reset
+pool. To see the real arrival, walk through the door in the previous scene.

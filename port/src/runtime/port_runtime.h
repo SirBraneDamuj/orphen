@@ -915,6 +915,11 @@ namespace orphen::port
     static std::optional<orphen::ported::psm2::Vec3> FUN_0022b140_floor_centre(
         const orphen::ported::psm2::Psm2RuntimeState &map, std::uint32_t mask);
     void publishCameraEntity(); // DAT_0058C0A8 is slot 1 +0x20
+    // Opcode 0xBE entries 9 and 10: carry the view through a door.
+    void FUN_002678d8_keep_view_angles();
+    void FUN_00267928_restore_view_angles(std::int32_t degrees);
+    float uGpffffbdc4_keptFacing_ = 0.0f;  // 0x00355D34
+    float uGpffffbdc0_keptBearing_ = 0.0f; // 0x00355D30, camera to lead
     void standLeadAt(const orphen::ported::psm2::Psm2RuntimeState &map,
                      const orphen::ported::psm2::Vec3 &position);
     void printScriptReport() const;

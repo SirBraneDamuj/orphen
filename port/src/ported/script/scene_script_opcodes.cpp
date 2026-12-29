@@ -1874,10 +1874,12 @@ namespace orphen::ported::script
   // 0xBE (FUN_00263ee0): two expressions -- an index into PTR_FUN_0031e730 and
   // one argument -- then an indirect call through that table.
   //
-  // Indices 1, 6 and 12 are modelled. 6 is s01_e012's storm, 243 calls with
-  // argument 0; 1 is the camera submode setter s05_e018 uses for its overhead
-  // view; 12 seeds the screen smear's ramp, in s14_e026 and s14_e031. The
-  // remaining twelve entries are read and recorded so --scr-report
+  // Indices 1, 6, 9, 10 and 12 are modelled. 6 is s01_e012's storm, 243 calls
+  // with argument 0; 1 is the camera submode setter s05_e018 uses for its
+  // overhead view; 10 is the arrival a dozen start entries use to carry the
+  // view through a door (s09_e014 from s09_e011), and 9 is its other half; 12
+  // seeds the screen smear's ramp, in s14_e026 and s14_e031. The remaining
+  // entries are read and recorded so --scr-report
   // names what a scene asked for rather than silently dropping it.
   std::uint32_t SceneCommandInterpreter::FUN_00263ee0_call_function_table_entry()
   {
@@ -1892,7 +1894,7 @@ namespace orphen::ported::script
     {
       return 0;
     }
-    const bool modelled = index == 1 || index == 6 || index == 12;
+    const bool modelled = index == 1 || index == 6 || index == 9 || index == 10 || index == 12;
     trace_.recordOpcode(0xBE, entryOffset,
                         modelled ? OpcodeSupport::Modelled : OpcodeSupport::OperandsOnly);
     if (index == 1 && environment_.FUN_00267288_set_camera_submode)
@@ -1902,6 +1904,14 @@ namespace orphen::ported::script
     else if (index == 6)
     {
       FUN_002676d8_roll_sea_and_camera(environment_);
+    }
+    else if (index == 9 && environment_.FUN_002678d8_keep_view_angles)
+    {
+      environment_.FUN_002678d8_keep_view_angles();
+    }
+    else if (index == 10 && environment_.FUN_00267928_restore_view_angles)
+    {
+      environment_.FUN_00267928_restore_view_angles(static_cast<std::int32_t>(argument));
     }
     else if (index == 12 && environment_.DAT_00343878_frameFeedback != nullptr)
     {
@@ -3893,9 +3903,8 @@ namespace orphen::ported::script
     if (index < orphen::ported::entity::kEntitySlotCount)
     {
       currentEntity_ = index;
-      return 1;
     }
-    return 0;
+    return 0; // 0x0025F110, found or not
   }
 
   // 0x5A (FUN_0025f150): select the first live pool object whose +0x4C record
@@ -3933,6 +3942,8 @@ namespace orphen::ported::script
       currentEntity_ = slot;
       return 1;
     }
+    // The scan walks DAT_00355044 itself, so a miss leaves it one past the pool.
+    currentEntity_ = kNoEntity;
     return 0;
   }
 

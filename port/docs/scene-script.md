@@ -492,3 +492,17 @@ interleaved with Dortin's "Ahhhhh!" and Volcan's "Wha-what's that!?" at the end
 of the ship. Six frames of a decaying vertical jolt, about +/-6 cm at the peak.
 `--arm-stream d860:30` reaches it from a standing start.
 
+
+## The selected entity outlives the script body
+
+`DAT_00355044`, the entity a `0x100` selector or a bare register access means,
+is one global. Nothing clears it between script bodies, ticks or scene loads.
+It is written by the opcodes that select, by the entity-bound entries
+(`FUN_0025b978`, `FUN_0025b9a8`, `FUN_0025bf20`) and by the lead-bound slot.
+
+The port used to clear it before every body. s09_e014's lodge cutscene hung on
+that: body `0x45A6` starts Orphen's sigh and then waits for the current entity's
+animation to end without selecting anyone. On hardware the answer is Orphen,
+because slot 0's body `0x3548` reads one of his registers every tick, just
+before. s14_e020 and s14_e055 lean on the same thing when they poll the lead's
+animation; `--scr-report` used to show it as "no object selected".

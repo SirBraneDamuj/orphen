@@ -383,6 +383,21 @@ namespace orphen::ported::script
     static constexpr std::size_t kParameterRampCount = 64;
     ParameterRamp DAT_00571de0_ramps[kParameterRampCount]{};
 
+    // DAT_00355044 (puGpffffb0d4): the entity the last selecting opcode picked,
+    // which every 0x100 selector and bare object-register access means.
+    //
+    // **One global for the whole VM.** Nothing clears it between script bodies
+    // or between ticks: only an opcode that selects, an entity-bound entry
+    // (FUN_0025b978 / FUN_0025b9a8 / FUN_0025bf20) or the lead-bound slot
+    // writes it, so a body may rely on what an earlier one left. s09_e014 does:
+    // its body 0x45A6 waits for the end of "the current entity's" animation and
+    // selects nobody on those frames. What it gets is the lead, because slot
+    // 0's body 0x3548 reads object register 9 of entity 0 every tick. With the
+    // selection dropped between bodies the cutscene waited there forever.
+    //
+    // kEntitySlotCount stands for a pointer outside the pool.
+    std::size_t DAT_00355044_currentEntity = orphen::ported::entity::kEntitySlotCount;
+
     // puGpffffb0d8: the entity the choreography opcodes 0xE9..0xF5 act on.
     // Separate from the general selection (puGpffffb0d4) that 0x76..0x7C use,
     // so a cutscene can hold one actor "in focus" across a whole sequence of
@@ -920,6 +935,14 @@ namespace orphen::ported::script
     // 0xBE(1, 0).
     std::function<void(std::uint8_t subMode)> FUN_00267288_set_camera_submode;
 
+    // FUN_002678D8 and FUN_00267928, PTR_FUN_0031e730[9] and [10] behind opcode
+    // 0xBE. Entry 9 keeps the lead's facing and the bearing from the camera to
+    // the lead; FUN_0022A418 also calls it first thing on every scene load, so
+    // what a start entry finds there is the departed scene's. Entry 10 turns
+    // both by its argument in degrees and puts the lead and the camera on them.
+    std::function<void()> FUN_002678d8_keep_view_angles;
+    std::function<void(std::int32_t degrees)> FUN_00267928_restore_view_angles;
+
     // FUN_002186E0, opcode 0x143: the rigid camera at a distance, yaw and
     // pitch the script names (submode 0x1B). A distance of zero or less puts
     // the follow camera back instead.
@@ -1238,7 +1261,10 @@ namespace orphen::ported::script
     SceneCommandInterpreter(std::span<std::uint8_t> scriptBlob,
                             ScriptEnvironment environment,
                             ScriptTrace &trace)
-        : blob_(scriptBlob), environment_(std::move(environment)), trace_(trace)
+        : blob_(scriptBlob), environment_(std::move(environment)), trace_(trace),
+          currentEntity_(environment_.state != nullptr
+                             ? environment_.state->DAT_00355044_currentEntity
+                             : detachedSelection_)
     {
     }
 
@@ -1291,10 +1317,12 @@ namespace orphen::ported::script
     std::uint16_t currentOpcode_ = 0; // DAT_00355cd8 / uGpffffbd68
     std::uint16_t literalToken_ = 0;  // uGpffffbd64
 
-    // puGpffffb0d4: the entity most recently spawned or selected. kNoEntity when
-    // nothing is selected.
+    // DAT_00355044 itself, not a copy: see
+    // SceneScriptState::DAT_00355044_currentEntity. detachedSelection_ stands
+    // in for a run with no state behind it.
     static constexpr std::size_t kNoEntity = orphen::ported::entity::kEntitySlotCount;
-    std::size_t currentEntity_ = kNoEntity;
+    std::size_t detachedSelection_ = kNoEntity;
+    std::size_t &currentEntity_;
 
     // Shared by 0x4F and 0x51: place a spawned entity from a map placement
     // record and record it in the trace.

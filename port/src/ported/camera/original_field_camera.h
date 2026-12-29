@@ -235,6 +235,7 @@ namespace orphen::ported::camera
     const CameraPose &pose() const { return pose_; }
 
     float yawRadians() const { return fGpffffb6d4_yaw_; }
+    void fGpffffb6d4_setYaw(float yaw) { fGpffffb6d4_yaw_ = yaw; }
     float pitchRadians() const { return fGpffffb6d8_pitch_; }
     float followDistance() const { return fGpffffad28_distance_; }
     // uGpffffad24, the follow *setting* FUN_00216930 seeds at 0.36651909 --

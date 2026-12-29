@@ -106,8 +106,8 @@ namespace orphen::port
     // Not reproduced: FUN_0025BC68 keeps its program counter in the global
     // pbGpffffbd60, so a teardown reached from *inside* a running script --
     // opcode 0x5C on a hooked entity -- leaves the outer run resuming wherever
-    // word 4 ended, still selecting the dead entity. The port's interpreter is
-    // per-run and resumes cleanly. No scene yet tears down a hooked entity
+    // word 4 ended. The port's program counter is per-run, so the outer run
+    // resumes cleanly, though still selecting the dead entity as it should. No scene yet tears down a hooked entity
     // from script.
     entityPool_.setFUN_0025b9a8_teardownHook(
         [this](std::size_t slot)
@@ -2334,6 +2334,9 @@ namespace orphen::port
 
     environment.FUN_00267288_set_camera_submode = [this](std::uint8_t subMode)
     { fieldCamera_.cGpffffb6e1_setSubMode(subMode); };
+    environment.FUN_002678d8_keep_view_angles = [this]() { FUN_002678d8_keep_view_angles(); };
+    environment.FUN_00267928_restore_view_angles = [this](std::int32_t degrees)
+    { FUN_00267928_restore_view_angles(degrees); };
     environment.FUN_002186e0_set_rigid_camera = [this](float distance, float yaw, float pitch)
     { fieldCamera_.FUN_002186e0_setRigidCamera(distance, yaw, pitch); };
     // The remap table is the identity, so the raw pressed word stands in for
@@ -4897,8 +4900,37 @@ namespace orphen::port
     mapViewer_.setBackgroundQuads(std::move(quads));
   }
 
+  // FUN_002678D8.
+  void PortRuntime::FUN_002678d8_keep_view_angles()
+  {
+    const auto &lead = entityPool_.leadPlayer();
+    const auto &eye = fieldCamera_.DAT_0058c0a8_eye();
+    uGpffffbdc4_keptFacing_ = lead.facingRadians5c;
+    uGpffffbdc0_keptBearing_ = std::atan2(lead.positionZ24 - eye.y, lead.positionX20 - eye.x);
+  }
+
+  // FUN_00267928. The last two stores, uGpffffb0a4 and fGpffffb6d4, are the
+  // camera yaw; the port steers by the live yaw and so has only the second.
+  void PortRuntime::FUN_00267928_restore_view_angles(std::int32_t degrees)
+  {
+    constexpr float kfGpffff8d98_turn = 6.28318405f; // 0x00352D08
+    const float turn = (static_cast<float>(degrees) * kfGpffff8d98_turn) / 360.0f;
+    auto &lead = entityPool_.leadPlayer();
+    lead.facingRadians5c =
+        orphen::ported::model::FUN_00216690_wrap_angle(uGpffffbdc4_keptFacing_ + turn);
+    fieldCamera_.FUN_00216a18_place_behind(
+        orphen::ported::model::FUN_00216690_wrap_angle(uGpffffbdc0_keptBearing_ + turn),
+        orphen::ported::psm2::Vec3{lead.positionX20, lead.positionZ24, lead.positionY28});
+    fieldCamera_.fGpffffb6d4_setYaw(orphen::ported::model::FUN_00216690_wrap_angle(
+        fieldCamera_.yawRadians() + turn));
+    publishCameraEntity();
+  }
+
   void PortRuntime::loadSceneForCurrentMap()
   {
+    // FUN_0022A418:29, ahead of everything that moves the lead or the camera.
+    FUN_002678d8_keep_view_angles();
+
     // FUN_0022a418:49 sets DAT_003555d3 from bit 0x20000 of the scene request,
     // which FUN_002610a8 raises for every group-0xE destination -- MCB0
     // section 14, the battle section. A scene reached through the doorway gets
@@ -5437,7 +5469,9 @@ namespace orphen::port
     decltype(orphen::ported::script::SceneScriptState::DAT_003437b8_itemCounts) carriedItems;
     std::copy(std::begin(sceneScript_.state().DAT_003437b8_itemCounts),
               std::end(sceneScript_.state().DAT_003437b8_itemCounts), std::begin(carriedItems));
+    const std::size_t carriedSelection = sceneScript_.state().DAT_00355044_currentEntity;
     sceneScript_ = {};
+    sceneScript_.state().DAT_00355044_currentEntity = carriedSelection;
     std::copy(std::begin(carriedFlags), std::end(carriedFlags),
               std::begin(sceneScript_.state().DAT_00342b70_flags));
     std::copy(std::begin(carriedItems), std::end(carriedItems),

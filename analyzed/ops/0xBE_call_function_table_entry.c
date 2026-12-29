@@ -23,8 +23,8 @@
 //   6: FUN_002676d8 — compute time-based scales; write to DAT_0035564c and [DAT_003556e0+7f0/7f4]; set flag at +0x80e
 //   7: FUN_002677f8 — build UI/menu entry set B from 0x0031e708/0x0031e6e8; triggers FUN_00207de8(0x1004)
 //   8: LAB_002678b0 — debug printf: FUN_0026c088("mp_func(8,%d)\n", arg)
-//   9: FUN_002678d8 — cache base positions and compute global angle uGpffffbdc0 from two globals
-//  10: FUN_00267928 — rotate globals by (param * fGpffff8d98)/360; updates DAT_0058bf0c, calls FUN_00216a18, updates fGpffffb6d4
+//   9: FUN_002678d8 — keep the lead facing (uGpffffbdc4) and the camera-to-lead bearing (uGpffffbdc0); FUN_0022a418 also calls it first on every load
+//  10: FUN_00267928 — turn both kept angles by param degrees, face the lead that way and place the camera behind (FUN_00216a18); carries the view through a door
 //  11: FUN_002679b8 — call FUN_00265f70(0x58beb0) (likely update/apply matrix to object pool)
 //  12: LAB_002679e0 — sh a0, -0x53e8(gp): write low 16 bits of arg to a gp-relative small-data global; returns 0
 //  13: FUN_002679f0 — calls FUN_00205f80(), which enqueues command 5 with color 0xFFFFFF via FUN_00204ca8 (sema-protected);
