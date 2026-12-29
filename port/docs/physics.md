@@ -97,7 +97,7 @@ something, and `+0x84..+0x90` publish the four heights.
 
 `FUN_002281a0` (the dynamic `0x10000` plane resolve) and `FUN_00208450` were
 named as missing here and have since been ported; see Moving collision groups
-below. `FUN_00228cf0` (riding another entity) is still open.
+below. `FUN_00228cf0` is in Standing on another entity.
 
 ### Ceilings, and terrain above the head
 
@@ -404,7 +404,29 @@ the chain (`0x193`, `0x192`) following. `--frames 4000 --actor-report
 
 The four entity-pool clamps are now on the lead's path as well as the actor
 loop's (`FUN_002262c0_clamp_step_against_entities`, run on every rung of the
-retry ladder). `FUN_00228cf0` is still not ported; see Known open below.
+retry ladder).
+
+## Standing on another entity
+
+`FUN_00228CF0` runs at the end of both `FUN_00227390` and `FUN_00227070`. It
+takes the highest top (`+0x28 + +0x58`) of any live entity whose square
+footprint (`+0x54`) overlaps the mover's and whose base is below the mover's
+feet, and that top wins if it is above the map's answer. Entities with `+0x04`
+bit 0 neither stand nor are stood on; a pair sharing bit `0x2000` is skipped.
+
+- `+0x68` holds the entity stood on, and `+0x0C` bit `0x100` says there is one.
+- While that bit is up a body that is not moving asks again every frame, so it
+  follows the entity's top and falls when the entity goes. Otherwise a still
+  body never re-reads the ground.
+- `+0x0A` and the terrain words stay the map's. A footstep on an entity is
+  always surface 2.
+- A lead standing on a party character is slid off along that character's facing
+  (the end of `FUN_00251ED8`, 0.2 a frame).
+
+Checked against s09_e014 on hardware: on crate slot 38 (base 6.0, height 0.82)
+the lead reads `+0x28 = +0x4C = 6.82` and `+0x68` = slot 38, and the port lands
+at 6.82. Ported for both physics steps, the lead's placement and opcode 0x55;
+the boss handlers that call `FUN_00227070` themselves still see only the map.
 
 ## Ice and steep faces
 
@@ -520,10 +542,6 @@ a register question without needing the registers.
 
 ## Known open
 
-- **`FUN_00228cf0`**, the dynamic-support pass `FUN_00227390` runs at
-  `LAB_002276d8`. It can raise the ground answer and sets `+0x0C` bit `0x100`
-  when it does; it is how an actor rides another entity. Not modelled
-  (`src/runtime/psm2_ground_query.h`).
 - **The liquid splash.** `FUN_002262C0` raises `+0x0C` bit `0x400` when an actor
   comes down on a liquid; that branch is unported, so the jump's splash arm
   (above) never fires.

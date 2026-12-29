@@ -11069,6 +11069,15 @@ namespace orphen::port
             entity.groundPrimitive0a = sample.packedPrimitive;
             entity.flagWord6c = sample.terrainFlagsWinning;
             entity.flagWord70 = sample.terrainFlagsAll;
+            const auto support = orphen::ported::entity::FUN_00228cf0_entity_support(
+                entityPool_, static_cast<std::size_t>(placed.slot), entity.positionX20,
+                entity.positionZ24, entity.positionY28, entity.radius54, entity.halfword04);
+            if (support.height > sample.height)
+            {
+              entity.groundHeight4c = support.height;
+              entity.interactTarget68 = support.slot;
+              entity.collisionFlags0c |= 0x0100u;
+            }
           }
         }
       }

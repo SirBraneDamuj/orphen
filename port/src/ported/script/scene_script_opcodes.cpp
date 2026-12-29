@@ -11,6 +11,7 @@
 
 #include "ported/camera/original_camera_path.h"
 #include "ported/entity/actor_frame_update.h"
+#include "ported/entity/entity_collision.h"
 #include "ported/entity/original_battle_logo.h"
 #include "ported/entity/original_entity_sound.h"
 #include "ported/entity/original_hit_test.h"
@@ -4226,6 +4227,20 @@ namespace orphen::ported::script
         entity->flagWord6c = height->terrainFlagsWinning;
         entity->flagWord70 = height->terrainFlagsAll;
         grounded = true;
+
+        // FUN_00227070 ends with FUN_00228CF0: placed over another entity, the
+        // ground is that entity's top.
+        if (environment_.entityPool != nullptr)
+        {
+          const auto support = orphen::ported::entity::FUN_00228cf0_entity_support(
+              *environment_.entityPool, currentEntity_, x, y, z, entity->radius54, entity->halfword04);
+          if (support.height > height->height)
+          {
+            entity->groundHeight4c = support.height;
+            entity->interactTarget68 = support.slot;
+            entity->collisionFlags0c |= 0x0100u;
+          }
+        }
 
         // The placement landed inside something: the query answered above the
         // authored z, so the vertical settle will stand this entity on top of

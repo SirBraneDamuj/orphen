@@ -97,8 +97,9 @@ namespace orphen::port
   // the **highest** answer wins. Ties OR their terrain flags together, and the
   // AND across every sample goes to entity +0x70.
   //
-  // Not modelled: the FUN_00228cf0 pass the original runs afterwards, which can
-  // raise the result and sets entity +0x0C bit 0x100 when it does.
+  // The FUN_00228cf0 pass the original ends with, standing on another entity,
+  // is not in here because it needs the pool: the physics steps and opcode 0x55
+  // apply FUN_00228cf0_entity_support to this answer themselves.
   //
   // `embeddedMask` is FUN_002262c0's workspace +0x162, which FUN_00227390 (the
   // movement loop's copy of this sample) reads: a corner whose bit is set is

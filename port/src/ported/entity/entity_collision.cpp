@@ -411,6 +411,56 @@ namespace orphen::ported::entity
     }
   } // namespace
 
+  EntitySupport FUN_00228cf0_entity_support(const EntityPool &pool, std::size_t selfSlot, float x,
+                                            float z, float feet, float radius,
+                                            std::uint16_t flags04)
+  {
+    EntitySupport best;
+    if ((flags04 & 1) != 0)
+    {
+      return best;
+    }
+    for (std::size_t index = 0; index < EntityPool::slotCount(); ++index)
+    {
+      if (index == selfSlot || !live(pool, index))
+      {
+        continue;
+      }
+      const OriginalEntity &other = pool.slot(index);
+      if ((other.halfword04 & 1) != 0 || (flags04 & other.halfword04 & 0x2000) != 0)
+      {
+        continue;
+      }
+      const float r = other.radius54;
+      if (!(other.positionX20 - r < x + radius && x - radius < other.positionX20 + r &&
+            other.positionZ24 - r < z + radius && z - radius < other.positionZ24 + r))
+      {
+        continue;
+      }
+      const float top = other.positionY28 + other.height58;
+      if (other.positionY28 < feet && best.height < top)
+      {
+        best.height = top;
+        best.slot = static_cast<std::int32_t>(index);
+      }
+    }
+    return best;
+  }
+
+  std::uint32_t FUN_002262c0_rest_on_support(EntityPool &pool, std::int32_t supportSlot)
+  {
+    if (supportSlot < 0 || static_cast<std::size_t>(supportSlot) >= EntityPool::slotCount())
+    {
+      return 0;
+    }
+    OriginalEntity &under = pool.slot(static_cast<std::size_t>(supportSlot));
+    if (under.verticalVelocity44 > 0.0f)
+    {
+      under.verticalVelocity44 = 0.0f;
+    }
+    return 0x0100u;
+  }
+
   void FUN_002262c0_ride_collision_group(OriginalEntity &entity,
                                          const orphen::ported::psm2::Psm2RuntimeState &map,
                                          const std::function<std::optional<float>()> &FUN_00227070_sample)

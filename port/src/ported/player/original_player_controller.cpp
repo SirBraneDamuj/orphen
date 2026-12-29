@@ -216,6 +216,12 @@ namespace orphen::ported::player
         entity().flagWord6c = surface->terrainFlags;
         entity().flagWord70 = surface->terrainFlags;
         entity().groundPrimitive0a = surface->packedPrimitive;
+        if (surface->supportSlot68 >= 0)
+        {
+          entity().interactTarget68 = surface->supportSlot68;
+          entity().collisionFlags0c |= 0x0100u;
+          entity().groundHeight4c = surface->height;
+        }
       }
     }
   }
@@ -445,6 +451,22 @@ namespace orphen::ported::player
       else
       {
         entity().halfword04 = static_cast<std::uint16_t>(entity().halfword04 | 0x10u);
+      }
+    }
+
+    // The end of FUN_00251ED8: standing on a party character slides the lead
+    // forward along that character's facing, 0.2 a frame, until they are off.
+    if (entityPool_ != nullptr && entity().interactTarget68 >= 0 &&
+        (entity().collisionFlags0c & kPhysicsFlagGrounded) != 0)
+    {
+      constexpr float kfGpffff88d8_slideOffPerTick = 0.00625f; // 0x00352848
+      const auto &under = entityPool_->slot(static_cast<std::size_t>(entity().interactTarget68));
+      const std::int16_t type = under.typeId00 == 0x38 ? under.originalType1ce : under.typeId00;
+      if (orphen::ported::entity::FUN_002298d0_character_class(type) < 7)
+      {
+        const float step = static_cast<float>(clampedFrameTicks) * kfGpffff88d8_slideOffPerTick;
+        entity().desiredDeltaX30 += step * std::cos(under.facingRadians5c);
+        entity().desiredDeltaZ34 += step * std::sin(under.facingRadians5c);
       }
     }
 
@@ -1975,6 +1997,20 @@ namespace orphen::ported::player
     }
     highestSample->lowestCornerHeight = lowestHeight;
 
+    // LAB_002276D8, FUN_00228CF0: the top of an entity underneath replaces the
+    // map's answer when it is higher. The terrain words stay the map's.
+    if (entityPool_ != nullptr)
+    {
+      const auto support = orphen::ported::entity::FUN_00228cf0_entity_support(
+          *entityPool_, entityPoolSlot_, originalX, originalZ, bodyBaseHeight, radius,
+          entity().halfword04);
+      if (support.height > highestSample->height)
+      {
+        highestSample->height = support.height;
+        highestSample->supportSlot68 = support.slot;
+      }
+    }
+
     if (applyRequiredMask && entity().requiredTerrainMask78 != 0 &&
         (commonTerrainFlags & entity().requiredTerrainMask78) == 0)
     {
@@ -2026,7 +2062,7 @@ namespace orphen::ported::player
     // The workspace result word (+0x12C), seeded at :39 and stored over +0x0C
     // at :628. +0x0C itself is read mid-solve as *last* frame's word -- bit 0 at
     // :276, bit 0x10000 at :311 and :582 -- so that copy is kept aside.
-    const std::uint32_t previousFlags = entity().collisionFlags0c;
+    std::uint32_t previousFlags = entity().collisionFlags0c;
     std::uint32_t result = 0;
     const bool gravityOn = (entity().halfword04 & 0x0008u) == 0;
 
@@ -2048,8 +2084,16 @@ namespace orphen::ported::player
             entity().flagWord70 = surface->commonFootprintFlags;
             entity().groundPrimitive0a = surface->packedPrimitive;
             entity().flagWord6c = surface->terrainFlags;
+            if (surface->supportSlot68 >= 0)
+            {
+              entity().interactTarget68 = surface->supportSlot68;
+              entity().collisionFlags0c |= 0x0100u;
+            }
             return std::optional<float>{surface->height};
           });
+      // FUN_00227070 may have raised bit 0x100, and the rest of the solve
+      // reads +0x0C after it.
+      previousFlags = entity().collisionFlags0c;
     }
 
     // FUN_002262c0:97-110, gravity. **It runs on the ground as well.** A
@@ -2208,8 +2252,8 @@ namespace orphen::ported::player
     // FUN_002262C0:213-451, the movement loop. Entered only for a non-zero +0x30
     // or +0x34; a body with no horizontal request makes no ground query at all,
     // so +0x4C, +0x6C and +0x70 keep what the last one wrote and the landing
-    // below compares against that +0x4C. (The +0x0C bit 0x100 re-query on that
-    // path is riding an entity, which the port does not model.) Querying anyway
+    // below compares against that +0x4C. Standing on an entity is the exception,
+    // in the else branch. Querying anyway
     // let a climber hanging under a ledge find the ledge and be landed on it.
     //
     // **There is no map-wall query here, and the original does not have one.**
@@ -2246,6 +2290,7 @@ namespace orphen::ported::player
         entity().positionZ24 = z;
         entity().flagWord6c = surface.terrainFlags;
         entity().flagWord70 = surface.commonFootprintFlags;
+        entity().interactTarget68 = surface.supportSlot68;
         // :266 / :352, `+0x0A = workspace +0x20`. **The followers navigate by
         // this.** When the lead is on another level, FUN_00259520 aims a
         // follower at the centre of the lead's +0x0A primitive and lets the
@@ -2428,6 +2473,31 @@ namespace orphen::ported::player
 
       result |= entity().collisionFlags0c & 0x60u;
     }
+    else if ((previousFlags & 0x0100u) == 0)
+    {
+      entity().interactTarget68 = -1;
+    }
+    else
+    {
+      // :442-450, standing still on an entity: ask again, so the lead follows
+      // its top and falls when it goes. The required mask does not matter here,
+      // since the return value is not read. A point over nothing would read
+      // 128 in the original; the port leaves +0x4C alone.
+      const auto here = FUN_00227390_validate_destination(
+          entity().positionX20, entity().positionZ24, entity().positionY28, terrainSampler, false);
+      if (here.has_value())
+      {
+        entity().groundHeight4c = here->height;
+      }
+      entity().interactTarget68 = here.has_value() ? here->supportSlot68 : -1;
+    }
+
+    // LAB_00226C6C, on every path out of the movement loop.
+    if (entityPool_ != nullptr)
+    {
+      result |= orphen::ported::entity::FUN_002262c0_rest_on_support(*entityPool_,
+                                                                     entity().interactTarget68);
+    }
 
     // FUN_002262c0:482. +0x50 takes +0x4C every frame, moved or not.
     entity().previousGroundHeight50 = entity().groundHeight4c;
@@ -2468,6 +2538,10 @@ namespace orphen::ported::player
         entity().positionY28 = entity().groundHeight4c;
         entity().verticalVelocity44 = 0.0f;
         result |= kPhysicsFlagGrounded | 0x0004u;
+        if ((result & 0x0100u) != 0)
+        {
+          result |= 0x0080u;
+        }
       }
     }
 

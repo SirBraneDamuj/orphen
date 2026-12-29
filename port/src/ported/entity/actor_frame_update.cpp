@@ -809,15 +809,34 @@ namespace orphen::ported::entity
       return;
     }
 
+    // LAB_002276D8, the end of FUN_00227390 and FUN_00227070 both: the top of
+    // an entity underneath replaces the map's answer when it is higher.
+    const auto withEntitySupport = [&entity, &environment, slot](
+                                       std::optional<ActorEnvironment::TerrainSurface> at, float x, float z) {
+      if (at.has_value() && environment.entityPool != nullptr)
+      {
+        const EntitySupport support =
+            FUN_00228cf0_entity_support(*environment.entityPool, slot, x, z, entity.positionY28,
+                                        entity.radius54, entity.halfword04);
+        if (support.height > at->height)
+        {
+          at->height = support.height;
+          at->supportSlot68 = support.slot;
+        }
+      }
+      return at;
+    };
+
     // FUN_002262c0:41-91, riding a moving collision group. Ahead of the freeze
     // test, as in the original.
     if (environment.psm2Map != nullptr && environment.terrainSurface)
     {
-      FUN_002262c0_ride_collision_group(entity, *environment.psm2Map, [&entity, &environment]() {
-        const auto surface = environment.terrainSurface(entity.positionX20, entity.positionZ24,
-                                                        entity.positionY28, entity.height58,
-                                                        entity.radius54, entity.halfword04,
-                                                        entity.rejectTerrainMask74);
+      FUN_002262c0_ride_collision_group(entity, *environment.psm2Map, [&entity, &environment, &withEntitySupport]() {
+        const auto surface = withEntitySupport(
+            environment.terrainSurface(entity.positionX20, entity.positionZ24, entity.positionY28,
+                                       entity.height58, entity.radius54, entity.halfword04,
+                                       entity.rejectTerrainMask74),
+            entity.positionX20, entity.positionZ24);
         if (!surface.has_value())
         {
           return std::optional<float>{};
@@ -826,6 +845,11 @@ namespace orphen::ported::entity
         entity.flagWord70 = surface->terrainFlagsAll;
         entity.groundPrimitive0a = static_cast<std::int16_t>(surface->primitiveIndex);
         entity.flagWord6c = surface->terrainFlags;
+        if (surface->supportSlot68 >= 0)
+        {
+          entity.interactTarget68 = surface->supportSlot68;
+          entity.collisionFlags0c |= 0x0100u;
+        }
         if (surface->sampledFourCorners)
         {
           entity.cornerHeight84 = surface->cornerHeights[0];
@@ -856,6 +880,7 @@ namespace orphen::ported::entity
     // been blocked once -- by the walls either side of a cutscene pose, say --
     // the flags never came down again, so it counted to five standing on open
     // floor and stayed in state 6 for the rest of the scene.
+    const bool wasOnEntity = (entity.collisionFlags0c & 0x0100u) != 0;
     entity.collisionFlags0c = 0;
 
     // FUN_002262c0's entity-vs-entity clamps, before the request is spent.
@@ -1115,16 +1140,20 @@ namespace orphen::ported::entity
       // bit 1) takes its own path ahead of the mask test, so the mask only
       // reaches the four-corner sample.
       const bool fourCorner = (entity.halfword04 & 0x0002u) == 0;
-      const auto sampleAt = [&entity, &environment, embeddedMask, fourCorner](float x, float z) {
+      const auto sampleAt = [&entity, &environment, &withEntitySupport, embeddedMask, fourCorner](float x,
+                                                                                                  float z) {
         if (fourCorner && embeddedMask != 0 && environment.terrainSurfaceMasked)
         {
-          return environment.terrainSurfaceMasked(x, z, entity.positionY28, entity.height58,
-                                                  entity.radius54, entity.halfword04,
-                                                  entity.rejectTerrainMask74, embeddedMask);
+          return withEntitySupport(
+              environment.terrainSurfaceMasked(x, z, entity.positionY28, entity.height58,
+                                               entity.radius54, entity.halfword04,
+                                               entity.rejectTerrainMask74, embeddedMask),
+              x, z);
         }
-        return environment.terrainSurface(x, z, entity.positionY28, entity.height58,
-                                          entity.radius54, entity.halfword04,
-                                          entity.rejectTerrainMask74);
+        return withEntitySupport(
+            environment.terrainSurface(x, z, entity.positionY28, entity.height58, entity.radius54,
+                                       entity.halfword04, entity.rejectTerrainMask74),
+            x, z);
       };
       // +0x162 = 0xF: FUN_00227390 returns 1 at once, before the required-mask
       // test, with +0x4C as both heights, terrain word 0 and +0x20 = -1. Its
@@ -1308,6 +1337,7 @@ namespace orphen::ported::entity
           entity.positionX20 = startX + stepX;
           entity.positionZ24 = startZ + stepZ;
           surface = buriedAnswer();
+          entity.interactTarget68 = -1;
           break;
         }
         auto destination = sampleAt(startX + stepX, startZ + stepZ);
@@ -1317,6 +1347,7 @@ namespace orphen::ported::entity
           entity.positionX20 = startX + stepX;
           entity.positionZ24 = startZ + stepZ;
           surface = destination;
+          entity.interactTarget68 = destination->supportSlot68;
           break;
         }
 
@@ -1405,6 +1436,44 @@ namespace orphen::ported::entity
       }
     }
 
+    else if (!movedHorizontally)
+    {
+      // :442-450. A body with no request asks again only while it stands on an
+      // entity, which is how it notices that the entity has moved or gone.
+      if (!wasOnEntity)
+      {
+        entity.interactTarget68 = -1;
+      }
+      else if ((entity.halfword04 & 0x0002u) == 0 && embeddedMask == 0x0Fu)
+      {
+        entity.interactTarget68 = -1;
+      }
+      else if (environment.terrainSurface)
+      {
+        const bool masked = (entity.halfword04 & 0x0002u) == 0 && embeddedMask != 0 &&
+                            environment.terrainSurfaceMasked;
+        const auto here = withEntitySupport(
+            masked ? environment.terrainSurfaceMasked(entity.positionX20, entity.positionZ24,
+                                                      entity.positionY28, entity.height58,
+                                                      entity.radius54, entity.halfword04,
+                                                      entity.rejectTerrainMask74, embeddedMask)
+                   : environment.terrainSurface(entity.positionX20, entity.positionZ24,
+                                                entity.positionY28, entity.height58, entity.radius54,
+                                                entity.halfword04, entity.rejectTerrainMask74),
+            entity.positionX20, entity.positionZ24);
+        if (here.has_value())
+        {
+          entity.groundHeight4c = here->height;
+        }
+        entity.interactTarget68 = here.has_value() ? here->supportSlot68 : -1;
+      }
+    }
+    if (environment.entityPool != nullptr)
+    {
+      entity.collisionFlags0c |=
+          FUN_002262c0_rest_on_support(*environment.entityPool, entity.interactTarget68);
+    }
+
     // FUN_002262c0:481-520, the vertical settle. Rising and falling are not
     // symmetric: a rise has to clear the headroom test and is rolled back
     // whole if it does not, while a fall is simply clamped at the cached
@@ -1428,16 +1497,20 @@ namespace orphen::ported::entity
       }
       else if (fourCorner && embeddedMask != 0 && environment.terrainSurfaceMasked)
       {
-        const auto headroom = environment.terrainSurfaceMasked(
-            entity.positionX20, entity.positionZ24, entity.positionY28, entity.height58,
-            entity.radius54, entity.halfword04, entity.rejectTerrainMask74, embeddedMask);
+        const auto headroom = withEntitySupport(
+            environment.terrainSurfaceMasked(entity.positionX20, entity.positionZ24, entity.positionY28,
+                                             entity.height58, entity.radius54, entity.halfword04,
+                                             entity.rejectTerrainMask74, embeddedMask),
+            entity.positionX20, entity.positionZ24);
         cleared = headroom.has_value() && headroom->height <= entity.positionY28;
       }
       else if (environment.terrainSurface)
       {
-        const auto headroom = environment.terrainSurface(
-            entity.positionX20, entity.positionZ24, entity.positionY28, entity.height58,
-            entity.radius54, entity.halfword04, entity.rejectTerrainMask74);
+        const auto headroom = withEntitySupport(
+            environment.terrainSurface(entity.positionX20, entity.positionZ24, entity.positionY28,
+                                       entity.height58, entity.radius54, entity.halfword04,
+                                       entity.rejectTerrainMask74),
+            entity.positionX20, entity.positionZ24);
         cleared = headroom.has_value() && headroom->height <= entity.positionY28;
       }
       if (!cleared)
@@ -1458,7 +1531,7 @@ namespace orphen::ported::entity
       {
         entity.positionY28 = entity.groundHeight4c;
         entity.verticalVelocity44 = 0.0f;
-        entity.collisionFlags0c |= 0x0005u;
+        entity.collisionFlags0c |= (entity.collisionFlags0c & 0x0100u) != 0 ? 0x0085u : 0x0005u;
       }
     }
 

@@ -118,6 +118,10 @@ namespace orphen::ported::player
     // when it settles. -1 when the corner had none.
     std::int16_t packedPrimitive = -1;
 
+    // Workspace +0x1C: the entity whose top is `height`, when FUN_00228CF0's
+    // answer beat the map's. -1 for none.
+    std::int32_t supportSlot68 = -1;
+
     // The surface's stored slope, record78 +0x70 + subTriangle*4. FUN_00227840
     // stages it in the scan workspace's +0x54, FUN_00227390 copies it to +0x08
     // for whichever corner wins, and FUN_002262c0 tests it against entity +0x80.

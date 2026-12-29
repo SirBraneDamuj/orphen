@@ -109,6 +109,10 @@ namespace orphen::ported::entity
       // whole upward-step branch on it against the entity's +0x80, which is what
       // stops a walker ratcheting up a wall.
       float slopeAngle = 1.570796012878418f;
+
+      // Workspace +0x1C: the entity whose top is `height`, when FUN_00228CF0's
+      // answer beat the map's. Filled by the physics step, not by the sampler.
+      std::int32_t supportSlot68 = -1;
     };
 
     // The arguments FUN_00227070 reads off the entity: the sample centre, the

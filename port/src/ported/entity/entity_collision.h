@@ -47,6 +47,24 @@ namespace orphen::ported::entity
   void FUN_002262c0_clamp_step_against_entities(EntityPool &pool, std::size_t slot, float heading,
                                                 float &stepX, float &stepZ);
 
+  // FUN_00228CF0, standing on another entity: the highest top (`+0x28 + +0x58`)
+  // among the live entities whose footprint overlaps this one's at (x, z) and
+  // whose base is below `feet`. FUN_00227390 and FUN_00227070 end with it, and
+  // it wins only when it is above the map's answer. `slot` is what the original
+  // keeps as a pointer in workspace +0x1C and entity +0x68; -1 for none.
+  struct EntitySupport
+  {
+    float height = -1000.0f;
+    std::int32_t slot = -1;
+  };
+  EntitySupport FUN_00228cf0_entity_support(const EntityPool &pool, std::size_t selfSlot, float x,
+                                            float z, float feet, float radius,
+                                            std::uint16_t flags04);
+
+  // FUN_002262C0's LAB_00226C6C: standing on an entity raises result bit 0x100
+  // and stops that entity rising. Returns the bit, or 0.
+  std::uint32_t FUN_002262c0_rest_on_support(EntityPool &pool, std::int32_t supportSlot);
+
   // Counters so a run can say whether any of this executed. Dead collision code
   // and correct collision code look identical from the outside when nothing in
   // the scene happens to be in anyone's way.
