@@ -447,6 +447,32 @@ namespace orphen::ported::entity
     return best;
   }
 
+  std::uint32_t FUN_002262c0_ease_drawn_height(OriginalEntity &entity, std::uint32_t result)
+  {
+    constexpr float kDAT_00352454_easeWindow = 0.26f;
+    constexpr float kDAT_00352458_easeStep = 0.04f;
+
+    const float y = entity.positionY28;
+    float &drawn = entity.previousY2c;
+    if (y == drawn)
+    {
+      return result;
+    }
+    if ((result & 0x0001u) != 0 && drawn < y && y - kDAT_00352454_easeWindow < drawn)
+    {
+      const float eased = drawn + kDAT_00352458_easeStep;
+      drawn = eased <= y ? eased : y;
+      return result | 0x20000u;
+    }
+    drawn = y;
+    return result;
+  }
+
+  float FUN_0020cdc0_drawn_height(const OriginalEntity &entity)
+  {
+    return (entity.collisionFlags0c & 0x20000u) != 0 ? entity.previousY2c : entity.positionY28;
+  }
+
   std::uint32_t FUN_002262c0_rest_on_support(EntityPool &pool, std::int32_t supportSlot)
   {
     if (supportSlot < 0 || static_cast<std::size_t>(supportSlot) >= EntityPool::slotCount())

@@ -65,6 +65,15 @@ namespace orphen::ported::entity
   // and stops that entity rising. Returns the bit, or 0.
   std::uint32_t FUN_002262c0_rest_on_support(EntityPool &pool, std::int32_t supportSlot);
 
+  // FUN_002262C0:534-555, the end of the vertical settle. +0x2C is the height
+  // the body is *drawn* at: a step up of less than 0.26 moves +0x28 at once and
+  // +0x2C after it at 0.04 a frame, with result bit 0x20000 up on the way.
+  // Any other change copies +0x28 straight across. Returns the updated flags.
+  std::uint32_t FUN_002262c0_ease_drawn_height(OriginalEntity &entity, std::uint32_t result);
+
+  // FUN_0020CDC0's choice of height for an unattached body's root matrix.
+  float FUN_0020cdc0_drawn_height(const OriginalEntity &entity);
+
   // Counters so a run can say whether any of this executed. Dead collision code
   // and correct collision code look identical from the outside when nothing in
   // the scene happens to be in anyone's way.

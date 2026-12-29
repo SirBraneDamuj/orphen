@@ -49,7 +49,7 @@ namespace orphen::ported::entity
     float positionX20 = 0.0f;                // +0x20: world X.
     float positionZ24 = 0.0f;                // +0x24: world Z, mapped to PSM2 horizontal Y in the port.
     float positionY28 = 0.0f;                // +0x28: vertical position.
-    float previousY2c = 0.0f;                // +0x2C: previous/smoothed vertical position.
+    float previousY2c = 0.0f;                // +0x2C: drawn height, eased up steps; read while +0x0C bit 0x20000 is up.
     float desiredDeltaX30 = 0.0f;            // +0x30: per-frame X movement request consumed by physics.
     float desiredDeltaZ34 = 0.0f;            // +0x34: per-frame Z movement request consumed by physics.
     float desiredDeltaY38 = 0.0f;            // +0x38: per-frame vertical delta accumulated by physics.

@@ -138,7 +138,13 @@ namespace orphen::port
                 << static_cast<std::int16_t>(entity.staggerTimer12a) << '/'
                 << static_cast<std::int16_t>(entity.maxHitPoints128) << " pos " << std::fixed
                 << std::setprecision(3) << entity.positionX20 << ' ' << entity.positionZ24 << ' '
-                << entity.positionY28 << " facing " << entity.facingRadians5c << std::defaultfloat
+                << entity.positionY28 << " facing " << entity.facingRadians5c;
+      // +0x2C, only while the body is easing up a step.
+      if ((entity.collisionFlags0c & 0x20000u) != 0)
+      {
+        std::cout << " drawn " << entity.previousY2c;
+      }
+      std::cout << std::defaultfloat
                 << std::setprecision(6) << '\n';
     }
   }

@@ -1535,6 +1535,9 @@ namespace orphen::ported::entity
       }
     }
 
+    // :534-555, +0x2C, the drawn height.
+    entity.collisionFlags0c = FUN_002262c0_ease_drawn_height(entity, entity.collisionFlags0c);
+
     entity.desiredDeltaX30 = 0.0f;
     entity.desiredDeltaZ34 = 0.0f;
     entity.desiredDeltaY38 = 0.0f;

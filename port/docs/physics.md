@@ -428,6 +428,16 @@ the lead reads `+0x28 = +0x4C = 6.82` and `+0x68` = slot 38, and the port lands
 at 6.82. Ported for both physics steps, the lead's placement and opcode 0x55;
 the boss handlers that call `FUN_00227070` themselves still see only the map.
 
+## Climbing steps: the drawn height
+
+A step up moves `+0x28` in one frame. What eases is `+0x2C`, the drawn height:
+grounded, and less than 0.26 behind, it follows at 0.04 a frame with `+0x0C` bit
+`0x20000` up (`FUN_002262C0:534-555`). `FUN_0020CDC0` builds the root matrix of
+an unattached entity from `+0x2C` while that bit is up and from `+0x28`
+otherwise, and is its only reader. Collision stays on `+0x28`. Going down needs
+no easing: the body falls off the edge under gravity. `print entities` adds
+`drawn` while a body is easing.
+
 ## Ice and steep faces
 
 `original_player_slide.cpp`. Two passes around the lead's state dispatch in

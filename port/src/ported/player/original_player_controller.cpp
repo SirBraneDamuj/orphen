@@ -143,8 +143,6 @@ namespace orphen::ported::player
     constexpr float kDAT_00352448_narrowTurnBack = 0.3490658f;
     constexpr float kDAT_0035244c_wideTurn = 1.0471973f;     // 60 degrees
     constexpr float kDAT_00352450_wideTurnBack = 1.0471973f;
-    constexpr float kDAT_00352454_easeWindow = 0.26f;        // +0x2C eases up steps smaller than this
-    constexpr float kDAT_00352458_easeStep = 0.04f;
 
   } // namespace
 
@@ -2553,22 +2551,8 @@ namespace orphen::ported::player
       result |= kPhysicsFlagGrounded;
     }
 
-    // :534-555, +0x2C: the height eased up a step at 0.04 a frame while
-    // grounded, and equal to +0x28 otherwise.
-    if (y != entity().previousY2c)
-    {
-      if ((result & kPhysicsFlagGrounded) != 0 && entity().previousY2c < y &&
-          y - kDAT_00352454_easeWindow < entity().previousY2c)
-      {
-        const float eased = entity().previousY2c + kDAT_00352458_easeStep;
-        result |= 0x20000u;
-        entity().previousY2c = eased <= y ? eased : y;
-      }
-      else
-      {
-        entity().previousY2c = y;
-      }
-    }
+    // :534-555, +0x2C, the drawn height.
+    result = orphen::ported::entity::FUN_002262c0_ease_drawn_height(entity(), result);
 
     // FUN_002262C0:576-601, immediately before +0x0C is written -- the dust a
     // fall throws up on touchdown. **This is the plume under the game over**:

@@ -751,7 +751,8 @@ namespace orphen::port
             entity.rotationX154, entity.rotationY158, entity.scale14c, entity.scaleZ150);
       }
       return orphen::ported::model::FUN_0020cdc0_entity_root(
-          position, entity.facingRadians5c, entity.rotationX154, entity.rotationY158,
+          {position.x, position.y, orphen::ported::entity::FUN_0020cdc0_drawn_height(entity)},
+          entity.facingRadians5c, entity.rotationX154, entity.rotationY158,
           entity.scale14c, entity.scaleZ150);
     };
 
@@ -6070,8 +6071,11 @@ namespace orphen::port
     }
     else
     {
+      // The first branch. A body easing up a step is drawn from +0x2C, not +0x28.
       root = orphen::ported::model::FUN_0020cdc0_entity_root(
-          {view.position.x, view.position.y, view.position.z}, view.facingRadians,
+          {view.position.x, view.position.y,
+           orphen::ported::entity::FUN_0020cdc0_drawn_height(entity)},
+          view.facingRadians,
           view.rotationX154, view.rotationY158, view.scale, view.scaleZ150);
     }
 
