@@ -3980,6 +3980,7 @@ namespace orphen::ported::script
       }
 
       std::int32_t typeId = 0;
+      std::uint8_t spawnParam = 0; // FUN_00266240's last argument, 0 for group 3
       if (group == 3)
       {
         typeId = kGroup3TypeId;
@@ -3999,6 +4000,7 @@ namespace orphen::ported::script
             break; // a marker, deliberately not spawned
           }
           typeId = static_cast<std::int32_t>(state.DAT_00571d00_lookup[entry].value3);
+          spawnParam = static_cast<std::uint8_t>(state.DAT_00571d00_lookup[entry].value2);
           matched = true;
           break;
         }
@@ -4020,6 +4022,14 @@ namespace orphen::ported::script
       }
       currentEntity_ = slot;
       placeFromRecord(slot, recordIndex, record, spawnRecord);
+
+      // This path places through FUN_00266240, which FUN_0025e7c0 does not: it
+      // is FUN_002662e0 and then FUN_00227070 into +0x4C, so what it spawns
+      // falls to the floor when gravity is on. s14_e037's type 0x8B is authored
+      // 0.58 above the ground and stood there until its first step without this.
+      spawnRecord.grounded =
+          FUN_00227070_ground_current_entity(record.position.x, record.position.y, record.position.z);
+      environment_.entityPool->slot(slot).spawnParam94 = spawnParam;
 
       if (group != 3)
       {
@@ -4176,6 +4186,59 @@ namespace orphen::ported::script
     return 1;
   }
 
+  // FUN_00227070 and the store its callers follow it with: the floor under the
+  // current entity goes into +0x4C, with the primitive and flags behind it.
+  // False when nothing answered, and then +0x4C keeps the authored z.
+  bool SceneCommandInterpreter::FUN_00227070_ground_current_entity(float x, float y, float z)
+  {
+    if (!environment_.FUN_00227070_sample_ground || environment_.entityPool == nullptr)
+    {
+      return false;
+    }
+    auto &entity = environment_.entityPool->slot(currentEntity_);
+
+    // It is handed the entity, and reads +0x28 / +0x58 off it for the scan band
+    // -- plus +0x54 and +0x04, which decide whether it samples one point or the
+    // four corners of the collision radius. So the sample is the floor *under
+    // this entity*, not the nearest surface to sea level.
+    const auto height = environment_.FUN_00227070_sample_ground(
+        x, y, z, entity.height58, entity.radius54, entity.halfword04, entity.rejectTerrainMask74);
+    if (!height.has_value())
+    {
+      return false;
+    }
+    entity.groundHeight4c = height->height;
+    entity.groundPrimitive0a = height->packedPrimitive;
+    entity.flagWord6c = height->terrainFlagsWinning;
+    entity.flagWord70 = height->terrainFlagsAll;
+
+    // FUN_00227070 ends with FUN_00228CF0: placed over another entity, the
+    // ground is that entity's top.
+    const auto support = orphen::ported::entity::FUN_00228cf0_entity_support(
+        *environment_.entityPool, currentEntity_, x, y, z, entity.radius54, entity.halfword04);
+    if (support.height > height->height)
+    {
+      entity.groundHeight4c = support.height;
+      entity.interactTarget68 = support.slot;
+      entity.collisionFlags0c |= 0x0100u;
+    }
+
+    // The placement landed inside something: the query answered above the
+    // authored z, so the vertical settle will stand this entity on top of it
+    // this very frame. FUN_002262c0's embedded-corner push-out is the only
+    // thing that undoes it, and it needs DAT_003555d0 up on *this* frame -- one
+    // frame later is already too late. Report both so a missed ejection can be
+    // told from a mis-timed one.
+    if (height->height > z + 0.001f)
+    {
+      std::cout << "[embed] frame " << environment_.frameNumber << " slot " << currentEntity_
+                << " placed at (" << x << ", " << y << ", " << z << ") but the floor there is "
+                << height->height << " -- DAT_003555d0="
+                << (environment_.DAT_003555d0_collisionGroupMoved ? 1 : 0) << '\n';
+    }
+    return true;
+  }
+
   // 0x54 / 0x55 (FUN_0025eeb0): entity index then x, y, z, each divided by the
   // script coordinate scale. Index 0x100 means "the current entity". 0x55 also
   // resamples terrain into +0x4C.
@@ -4209,54 +4272,7 @@ namespace orphen::ported::script
     entity->positionY28 = z;
     entity->groundHeight4c = z;
 
-    bool grounded = false;
-    if (sampleTerrain && environment_.FUN_00227070_sample_ground)
-    {
-      // FUN_00227070 is handed the entity, and reads +0x28 / +0x58 off it for
-      // the scan band -- plus +0x54 and +0x04, which decide whether it samples
-      // one point or the four corners of the collision radius. Those are the
-      // position just written and the entity's own body, so the sample is the
-      // floor *under this entity*, not the nearest surface to sea level.
-      const auto height = environment_.FUN_00227070_sample_ground(
-          x, y, z, entity->height58, entity->radius54, entity->halfword04,
-          entity->rejectTerrainMask74);
-      if (height.has_value())
-      {
-        entity->groundHeight4c = height->height;
-        entity->groundPrimitive0a = height->packedPrimitive;
-        entity->flagWord6c = height->terrainFlagsWinning;
-        entity->flagWord70 = height->terrainFlagsAll;
-        grounded = true;
-
-        // FUN_00227070 ends with FUN_00228CF0: placed over another entity, the
-        // ground is that entity's top.
-        if (environment_.entityPool != nullptr)
-        {
-          const auto support = orphen::ported::entity::FUN_00228cf0_entity_support(
-              *environment_.entityPool, currentEntity_, x, y, z, entity->radius54, entity->halfword04);
-          if (support.height > height->height)
-          {
-            entity->groundHeight4c = support.height;
-            entity->interactTarget68 = support.slot;
-            entity->collisionFlags0c |= 0x0100u;
-          }
-        }
-
-        // The placement landed inside something: the query answered above the
-        // authored z, so the vertical settle will stand this entity on top of
-        // it this very frame. FUN_002262c0's embedded-corner push-out is the
-        // only thing that undoes it, and it needs DAT_003555d0 up on *this*
-        // frame -- one frame later is already too late. Report both so a
-        // missed ejection can be told from a mis-timed one.
-        if (height->height > z + 0.001f)
-        {
-          std::cout << "[embed] frame " << environment_.frameNumber << " slot "
-                    << currentEntity_ << " placed at (" << x << ", " << y << ", " << z
-                    << ") but the floor there is " << height->height << " -- DAT_003555d0="
-                    << (environment_.DAT_003555d0_collisionGroupMoved ? 1 : 0) << '\n';
-        }
-      }
-    }
+    const bool grounded = sampleTerrain && FUN_00227070_ground_current_entity(x, y, z);
 
     if (SpawnRecord *spawnRecord = trace_.lastSpawn();
         spawnRecord != nullptr && spawnRecord->allocated && spawnRecord->slot == currentEntity_)

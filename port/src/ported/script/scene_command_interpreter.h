@@ -1326,6 +1326,7 @@ namespace orphen::ported::script
 
     // Shared by 0x4F and 0x51: place a spawned entity from a map placement
     // record and record it in the trace.
+    bool FUN_00227070_ground_current_entity(float x, float y, float z);
     void placeFromRecord(std::size_t slot,
                          std::size_t recordIndex,
                          const orphen::ported::psm2::ObjectPlacementRecord &record,

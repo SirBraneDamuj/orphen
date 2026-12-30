@@ -455,6 +455,11 @@ namespace orphen::ported::entity
     // spent and put themselves back when they reappear.
     std::function<void(std::uint8_t id, bool untargetable)> FUN_0023ee20_set_untargetable;
 
+    // FUN_002f0bc8's walk over the battle party: the pool slots of the members
+    // still standing. Also counts the use (FUN_0023f620(6, 1)) and cuts each
+    // one's status aura (DAT_0031DA7C[member] +0x62) down to its last tick.
+    std::function<std::vector<std::size_t>()> FUN_002f0bc8_party_to_heal;
+
     // DAT_0058B970, the per-type damage rows the element objects hit with
     // (original_element_object.h). Null in a harness without one, which makes
     // a burst hit with an empty row.

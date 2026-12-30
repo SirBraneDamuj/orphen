@@ -112,6 +112,27 @@ namespace orphen::ported::entity
                             const ActorEnvironment &environment,
                             ActorTrace &trace);
 
+  // == Type 0x73, the Healing Element ==
+  //
+  //   0x002F1208          its primary-table entry, `j FUN_002F0860`
+  //   src/FUN_002f0860.c  +0x94 == 100: a glow, gone when its animation ends.
+  //                       Otherwise PTR_FUN_00326F08[state]
+  //   src/FUN_002f0bc8.c  state 0: standing
+  //   0x002F0EB8, 0x002F0F50  states 1 and 2, the ones above
+  //
+  // Hitting it spends one hit point like the others, but when animation 1 ends
+  // it gives every living party member +0x12C hit points, up to their maximum,
+  // cuts short whatever status aura they wear, and leaves a glow on them: a
+  // copy of its own prop on animation 3, which is this same type with +0x94 at
+  // 100. FUN_002F0BC8 then does the same for three entity pointers at
+  // DAT_00326F50; they are zero in the ELF and no instruction writes them, so
+  // that loop is left out.
+  inline constexpr std::uint32_t kFUN_002f0860_healingElement = 0x002F0860;
+  void FUN_002f0860_healing_element(OriginalEntity &entity,
+                                    std::size_t slot,
+                                    const ActorEnvironment &environment,
+                                    ActorTrace &trace);
+
   // == Type 0x74, the elemental field effects ==
   //
   //   0x002F1210              its primary-table entry, `j FUN_002F08B8`

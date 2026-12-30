@@ -1100,6 +1100,34 @@ namespace orphen::port
     { return battleEncounter_.FUN_00266ce8_sample_path(record, t); };
     environment.FUN_002d8948_attach_cursor = [this](std::size_t slot)
     { battleParty_.FUN_002d8948_attach_cursor(battleEnvironment(), battleEncounter_, slot); };
+    environment.FUN_002f0bc8_party_to_heal = [this]()
+    {
+      std::vector<std::size_t> members;
+      battleParty_.FUN_0023f620_count(6, 1);
+      for (std::int16_t member = 0; member < battleParty_.DAT_00354ebc_memberCount(); ++member)
+      {
+        const auto index = static_cast<std::uint32_t>(member);
+        const std::int32_t slot = battleParty_.entitySlotAt(
+            orphen::ported::battle::BattleTables::controlBlock(index) + orphen::ported::battle::control::kEntity08);
+        if (slot < 0 || static_cast<std::int16_t>(
+                            entityPool_.slot(static_cast<std::size_t>(slot)).staggerTimer12a) < 1)
+        {
+          continue;
+        }
+        const std::int32_t auraSlot =
+            battleParty_.entitySlotAt(orphen::ported::battle::kDAT_0031da7c_auraEntity + index * 4u);
+        if (auraSlot >= 0)
+        {
+          auto &aura = entityPool_.slot(static_cast<std::size_t>(auraSlot));
+          if (static_cast<std::int16_t>(aura.fadeRamp62) > 0)
+          {
+            aura.fadeRamp62 = 1;
+          }
+        }
+        members.push_back(static_cast<std::size_t>(slot));
+      }
+      return members;
+    };
     environment.FUN_0023ee20_set_untargetable = [this](std::uint8_t id, bool untargetable)
     {
       // FUN_0023EE20 / FUN_0023EE88: record +0x38 bit 0x40, and the +0x0D

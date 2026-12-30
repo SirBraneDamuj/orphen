@@ -509,6 +509,7 @@ namespace orphen::ported::entity
     inline constexpr std::int32_t kRespawnUnit = 0x780;
     inline constexpr float kElementReach = 1.5f;
     inline constexpr float kElementBurstScale = 0.5f;
+    inline constexpr std::uint8_t kHealingGlow = 100; // 'd'
 
     std::int16_t stepFade(OriginalEntity &entity, std::uint32_t frameTicks)
     {
@@ -645,6 +646,77 @@ namespace orphen::ported::entity
       }
     }
 
+    // FUN_002F0BC8, the Healing Element's state 0.
+    void FUN_002f0bc8_healing_standing(OriginalEntity &entity,
+                                       std::size_t slot,
+                                       const ActorEnvironment &environment)
+    {
+      if (entity.pendingDamageBe != 0)
+      {
+        FUN_00225bc8_set_animation(entity, 1);
+        const auto hitPoints = static_cast<std::int16_t>(entity.staggerTimer12a);
+        entity.descriptorFlags02 =
+            static_cast<std::uint16_t>((entity.descriptorFlags02 & 0xFFF7u) | 0x1000u);
+        entity.pendingDamageBe = 0;
+        entity.staggerTimer12a = static_cast<std::uint16_t>(hitPoints - 1);
+        if (environment.DAT_00354ec0_markerTable == 0 && hitPoints != 1 &&
+            environment.FUN_0023ee20_set_untargetable)
+        {
+          environment.FUN_0023ee20_set_untargetable(entity.byte95, true);
+        }
+        FUN_00215e48_clear_hit_set(entity);
+        return;
+      }
+      if (entity.animationA0 != 1 || (entity.flags06 & 1u) == 0)
+      {
+        return;
+      }
+
+      entity.halfword04 = static_cast<std::uint16_t>(entity.halfword04 | 0x10u);
+      FUN_00225bc8_set_animation(entity, 0);
+      entity.state60 = 1;
+      entity.elementFade19c = kFadeStart;
+      entity.elementTimer198 =
+          static_cast<std::int32_t>(static_cast<std::int16_t>(entity.fadeRamp62)) * kRespawnUnit;
+
+      if (environment.FUN_002f0bc8_party_to_heal && environment.entityPool != nullptr &&
+          environment.descriptors != nullptr)
+      {
+        EntityPool &pool = *environment.entityPool;
+        const auto heal = static_cast<std::int16_t>(entity.attackPower12c);
+        for (const std::size_t memberSlot : environment.FUN_002f0bc8_party_to_heal())
+        {
+          OriginalEntity &member = pool.slot(memberSlot);
+          const int healed = static_cast<std::int16_t>(member.staggerTimer12a) + heal;
+          const int most = static_cast<std::int16_t>(member.maxHitPoints128);
+          member.staggerTimer12a = static_cast<std::uint16_t>(most < healed ? most : healed);
+
+          const std::size_t glowSlot = pool.FUN_00265e28_allocate_and_initialize(
+              entity.elementOriginalType19e, *environment.descriptors);
+          if (glowSlot >= kEntitySlotCount)
+          {
+            continue;
+          }
+          OriginalEntity &glow = pool.slot(glowSlot);
+          glow.groundHeight4c = member.groundHeight4c;
+          glow.previousGroundHeight50 = member.previousGroundHeight50;
+          glow.facingRadians5c = member.facingRadians5c;
+          glow.positionX20 = member.positionX20;
+          glow.positionZ24 = member.positionZ24;
+          FUN_00225bc8_set_animation(glow, 3);
+          glow.flags06 = 0;
+          glow.spawnParam94 = kHealingGlow;
+          // Retyped after the spawn, so it keeps the element's own model.
+          glow.modelTypeId15c = glow.typeId00;
+          glow.typeId00 = entity.typeId00;
+        }
+      }
+      if (static_cast<std::int16_t>(entity.staggerTimer12a) < 1)
+      {
+        FUN_00265ec0_destroy_entity(slot, environment);
+      }
+    }
+
     // 0x002F0F50, state 2.
     void LAB_002f0f50_return(OriginalEntity &entity, const ActorEnvironment &environment)
     {
@@ -704,6 +776,46 @@ namespace orphen::ported::entity
     }
     trace.recordStateDispatch(entity.typeId00, state, handlerAddress, implemented);
     entity.pendingDamageBe = 0;
+  }
+
+  void FUN_002f0860_healing_element(OriginalEntity &entity,
+                                    std::size_t slot,
+                                    const ActorEnvironment &environment,
+                                    ActorTrace &trace)
+  {
+    if (entity.spawnParam94 == kHealingGlow)
+    {
+      if ((entity.flags06 & 1u) != 0)
+      {
+        FUN_00265ec0_destroy_entity(slot, environment);
+      }
+      return;
+    }
+    if (environment.dispatchTable == nullptr)
+    {
+      return;
+    }
+    const std::uint16_t state = entity.state60;
+    const std::uint32_t handlerAddress =
+        environment.dispatchTable->stateHandler(kPTR_FUN_00326f08_healingStates, kElementStateCount, state);
+    bool implemented = true;
+    switch (state)
+    {
+    case 0:
+      FUN_002f0bc8_healing_standing(entity, slot, environment);
+      break;
+    case 1:
+      LAB_002f0eb8_spent(entity, environment.frameTicks);
+      break;
+    case 2:
+      LAB_002f0f50_return(entity, environment);
+      break;
+    default:
+      implemented = false;
+      break;
+    }
+    // Slot-typed 0x73 whatever happened above: a last hit destroys the entity.
+    trace.recordStateDispatch(0x73, state, handlerAddress, implemented);
   }
 
   void FUN_002f08b8_field_effect(OriginalEntity &entity,

@@ -9124,6 +9124,7 @@ namespace orphen::ported::entity
     case 0x002F11F0u:
     case 0x002F11F8u:
     case 0x002F1200u:
+    case 0x002F1208u:              // type 0x73, `j FUN_002f0860`
     case 0x002F1210u:              // type 0x74, `j FUN_002f08b8`
       return true;
     default:
@@ -9367,6 +9368,8 @@ namespace orphen::ported::entity
     case 0x002F11F8u:
     case 0x002F1200u:
       return "FUN_002f0810 (element object 0x6e-0x72)";
+    case 0x002F1208u:
+      return "FUN_002f0860 (healing element 0x73)";
     case 0x002F1210u:
       return "FUN_002f08b8 (field effect 0x74)";
     default:
@@ -9807,6 +9810,9 @@ namespace orphen::ported::entity
       case 0x002F11F8u:
       case 0x002F1200u:
         FUN_002f0810_element(entity, slot, slotEnvironment, trace);
+        break;
+      case 0x002F1208u:
+        FUN_002f0860_healing_element(entity, slot, slotEnvironment, trace);
         break;
       case 0x002F1210u:
         FUN_002f08b8_field_effect(entity, slot, slotEnvironment, trace);

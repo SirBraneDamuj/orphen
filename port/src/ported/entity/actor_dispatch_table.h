@@ -107,6 +107,7 @@ namespace orphen::ported::entity
   // and PTR_LAB_00326F18 for type 0x74 (FUN_002F08B8). Three handlers each;
   // the fourth word of both is null.
   constexpr std::uint32_t kPTR_FUN_00326ef8_elementStates = 0x00326EF8;
+  constexpr std::uint32_t kPTR_FUN_00326f08_healingStates = 0x00326F08;
   constexpr std::uint32_t kPTR_LAB_00326f18_fieldEffectStates = 0x00326F18;
   constexpr std::size_t kElementStateCount = 3;
 
