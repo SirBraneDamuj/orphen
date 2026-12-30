@@ -301,6 +301,8 @@ target_sources(orphen_port
     src/ported/entity/original_ice_spikes.h
     src/ported/entity/original_crusher.cpp
     src/ported/entity/original_crusher.h
+    src/ported/entity/original_dart.cpp
+    src/ported/entity/original_dart.h
     src/ported/entity/original_pendulum.cpp
     src/ported/entity/original_pendulum.h
     src/ported/entity/original_ship_fire.cpp

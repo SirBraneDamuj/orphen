@@ -574,6 +574,10 @@ namespace orphen::ported::entity
     std::uint32_t crusherRecord1a4 = 0;       // +0x1A4: attack record, a blob offset
     float crusherHome1a8 = 0.0f;              // +0x1A8: the height it drops from
 
+    // Type 0x61, a trap's dart (original_dart.h).
+    float dartSpeed1a8 = 0.0f;                // +0x1A8
+    std::uint32_t dartRecord1ac = 0;          // +0x1AC: attack record, a blob offset
+
     // Type 0x6C, the brazier: the ten flames round it, 0 for none.
     std::array<std::uint8_t, 10> brazierFlames19a{};
 

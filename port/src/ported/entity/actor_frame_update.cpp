@@ -21,6 +21,7 @@
 #include "ported/entity/original_mimic.h"
 #include "ported/entity/original_ice_spikes.h"
 #include "ported/entity/original_crusher.h"
+#include "ported/entity/original_dart.h"
 #include "ported/entity/original_pendulum.h"
 #include "ported/entity/original_element_object.h"
 #include "ported/entity/original_ship_fire.h"
@@ -9117,6 +9118,7 @@ namespace orphen::ported::entity
     case kFUN_0026e078_iceSpike67: // type 0x67, a hanging one
     case kFUN_002d1050_pendulum:   // type 0x5F, s08_e012's swinging blades
     case kFUN_002d1290_crusher:    // type 0x60, s10_e012's dropping blocks
+    case kFUN_002d1570_dart:       // type 0x61, s10_e014's darts
     case kFUN_00283830_enemy83:    // type 0x83, the s14_e032 ice cross
     case kFUN_00284ca0_iceShard:   // type 0xDC, the shard it fires
     case kFUN_0028d560_enemy8d:    // type 0x8D, the s14_e032 grabber
@@ -9358,6 +9360,8 @@ namespace orphen::ported::entity
       return "FUN_002d1050 (pendulum 0x5F)";
     case kFUN_002d1290_crusher:
       return "FUN_002d1290 (crusher 0x60)";
+    case kFUN_002d1570_dart:
+      return "FUN_002d1570 (dart 0x61)";
     case kFUN_00283830_enemy83:
       return "FUN_00283830 (ice cross 0x83)";
     case kFUN_00284ca0_iceShard:
@@ -9644,6 +9648,9 @@ namespace orphen::ported::entity
         break;
       case kFUN_002d1290_crusher:
         FUN_002d1290_crusher(entity, slot, slotEnvironment);
+        break;
+      case kFUN_002d1570_dart:
+        FUN_002d1570_dart(entity, slot, slotEnvironment);
         break;
       case 0x002D9C88u:
         FUN_002d9c88_cast_marker(entity, slot, slotEnvironment);
