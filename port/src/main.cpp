@@ -3,6 +3,7 @@
 #include "harness/battle_scenario.h"
 #include "harness/control_script.h"
 #include "harness/control_server.h"
+#include "harness/story_routes.h"
 #include "harness/audio_device.h"
 #include "harness/movie_player.h"
 #include "runtime/port_runtime.h"
@@ -55,6 +56,12 @@ namespace
                  "                  load the scene as a warp (opcode 0x8C) into it\n"
                  "                  would: the lead is placed at that point, height\n"
                  "                  kept, instead of at the scene's defaults block.\n"
+                 "  --route <route>[:<moment>]\n"
+                 "                  load a story moment with the flags, departure\n"
+                 "                  scene and arrival point it has in play. With no\n"
+                 "                  moment, the first one in --scene. `--route list`\n"
+                 "                  prints them. --from-scene and --arrive-at win\n"
+                 "                  over the route's own.\n"
                  "  --scr-report    print the scene script inventory after loading.\n"
                  "  --glyph-report  print the dialogue window's 300 glyph slots read\n"
                  "                  back as text whenever they change, next to what\n"
@@ -202,9 +209,34 @@ namespace
     config.hasDiscScene = true;
   }
 
+  // --route, once every other argument is in: what was given outright wins.
+  void applyRoute(orphen::port::PortRuntimeConfig &config, const std::string &spec)
+  {
+    const auto start = orphen::harness::resolveStoryStart(
+        spec, config.hasDiscScene ? std::optional{config.discScene} : std::nullopt);
+    config.discScene = orphen::harness::parseSceneName(start.moment->scene);
+    config.hasDiscScene = true;
+    if (!config.hasFromScene)
+    {
+      config.fromScene = orphen::harness::parseSceneName(start.moment->from);
+      config.hasFromScene = true;
+    }
+    if (!config.arriveAt.has_value())
+    {
+      config.arriveAt = start.moment->arrival;
+    }
+    for (const std::uint32_t flag : start.flags)
+    {
+      config.setEventFlags.emplace_back(flag, 0u);
+    }
+    std::cout << "[route] " << start.route->id << ':' << start.moment->id << " -- "
+              << start.moment->scene << ", " << start.moment->label << '\n';
+  }
+
   orphen::port::PortRuntimeConfig parseArgs(int argc, char **argv)
   {
     orphen::port::PortRuntimeConfig config;
+    std::string routeSpec;
 
     for (int argumentIndex = 1; argumentIndex < argc; ++argumentIndex)
     {
@@ -260,6 +292,21 @@ namespace
         }
         config.fromScene = orphen::harness::parseSceneName(argv[++argumentIndex]);
         config.hasFromScene = true;
+        continue;
+      }
+      if (argument == "--route")
+      {
+        if (argumentIndex + 1 >= argc)
+        {
+          throw std::runtime_error("--route requires <route>[:<moment>], or list");
+        }
+        routeSpec = argv[++argumentIndex];
+        if (routeSpec == "list")
+        {
+          std::cout << orphen::harness::describeStoryRoutes();
+          config.exitAfterUsage = true;
+          return config;
+        }
         continue;
       }
       if (argument == "--no-scr-tick")
@@ -680,11 +727,32 @@ namespace
         }
         const std::string value{argv[++argumentIndex]};
         const std::size_t colon = value.find(':');
+        // Decimal or 0x hex. stoul's default base reads "0x784" as flag 0, so
+        // the whole of each part has to be used up or it is an error. With no
+        // frame the flag stands before the scene's init entry, as one carried in
+        // from the scene before would; init is where a scene picks its party.
+        const auto number = [&value](const std::string &text)
+        {
+          const bool hex = text.rfind("0x", 0) == 0 || text.rfind("0X", 0) == 0;
+          std::size_t used = 0;
+          unsigned long parsed = 0;
+          try
+          {
+            parsed = std::stoul(text, &used, hex ? 16 : 10);
+          }
+          catch (const std::exception &)
+          {
+            used = 0;
+          }
+          if (used == 0 || used != text.size())
+          {
+            throw std::runtime_error("--set-event-flag needs <id>[:<frame>], got " + value);
+          }
+          return static_cast<std::uint32_t>(parsed);
+        };
         config.setEventFlags.emplace_back(
-            static_cast<std::uint32_t>(std::stoul(value.substr(0, colon))),
-            colon == std::string::npos
-                ? 1u
-                : static_cast<std::uint32_t>(std::stoul(value.substr(colon + 1))));
+            number(value.substr(0, colon)),
+            colon == std::string::npos ? 0u : number(value.substr(colon + 1)));
         continue;
       }
       if (argument == "--arm-stream")
@@ -1194,6 +1262,10 @@ namespace
       throw std::runtime_error("unknown argument: " + std::string(argument));
     }
 
+    if (!routeSpec.empty())
+    {
+      applyRoute(config, routeSpec);
+    }
     applyDefaultScene(config);
     return config;
   }

@@ -102,6 +102,34 @@ moving -- the stick has to travel almost halfway first. The keyboard follows
 FUN_0023b5d8's digital branch instead, which writes 128.0 outright, so a held
 key always runs.
 
+## Starting at a story moment: `--route`
+
+A scene picks its party and its cutscene from event flags other scenes raised
+and from the scene the player came from. Loaded on its own it takes the default
+arm of all that. `--route` supplies the state instead:
+
+```
+--route sephy:corridor             a named moment
+--route sephy --scene s08_e017     the first moment on the route in that scene
+--route list                       what there is
+```
+
+The table is `src/harness/story_routes.cpp`: the story in order, each moment
+with its scene, departure scene, arrival point and the flags that changed since
+the one before. It holds only flags that another scene, or a later visit, reads.
+Items, spells and hit points are not covered.
+
+- `--from-scene` and `--arrive-at` win over the route's own values.
+- A departure scene is never an s14 battle. `FUN_0022B2C0` copies
+  `DAT_003551F4/F0`, which a battle leaves on the field scene, so after the
+  s14_e024 boss the tomb is told s08_e011.
+- Only Sephy's route is in, from Gaia's tomb on. The tomb has a copy per route:
+  s09_e012/e014 for hers, s09_e022/e024 and s09_e032/e034 for the other two.
+
+Checked by starting at one moment and letting the scripts run to the next:
+`tomb` to `bridge`, `corridor` to `after-corridor` and `bridge-2` to `lodge-2`
+leave the flags the table says. The rest is read from the scripts only.
+
 ## Controls
 
 Game inputs -- these reach the ported code as raw pad bits and nothing else:

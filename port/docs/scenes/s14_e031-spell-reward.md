@@ -4,8 +4,8 @@
 
 One scene plays the "you learned a spell" cutscene for all eleven learnable
 spells. Event flags **850..860** (BFLG 50..60) pick which; the ladder is in the
-*init* entry, so `--set-event-flag <id>:0` is the only form that works -- a flag
-raised on frame 1 is already too late.
+*init* entry, so the flag has to stand before it -- frame 0, which is what
+`--set-event-flag <id>` does by default.
 
 ```
 port\build\msvc-Release\orphen_port.exe --disc-root disc --scene s14_e031 \

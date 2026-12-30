@@ -110,6 +110,8 @@ target_sources(orphen_port
     src/harness/battle_scenario.h
     src/harness/control_script.cpp
     src/harness/control_script.h
+    src/harness/story_routes.cpp
+    src/harness/story_routes.h
     src/harness/control_server.cpp
     src/harness/control_server.h
     src/harness/debug_text.cpp

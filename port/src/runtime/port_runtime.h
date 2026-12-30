@@ -133,7 +133,8 @@ namespace orphen::port
     // square that no constant stick input will reliably find. This reaches them
     // without solving navigation, which is the only way to exercise the second
     // half of a scene's choreography headlessly.
-    // --set-event-flag <id>[:<frame>]: raise one event flag from the harness.
+    // --set-event-flag <id>[:<frame>]: raise one event flag from the harness. The
+    // id is decimal or 0x hex; frame 0, the default, is before the init entry.
     // A probe, not a ported behaviour: it exists so a path the port cannot yet
     // reach on its own -- s14_e001's post-victory chain, which waits on flag
     // 820 -- can be walked and checked against hardware.
