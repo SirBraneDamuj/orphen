@@ -3,6 +3,7 @@
 #include "harness/battle_scenario.h"
 #include "harness/control_script.h"
 #include "harness/control_server.h"
+#include "harness/story_map.h"
 #include "harness/story_routes.h"
 #include "harness/audio_device.h"
 #include "harness/movie_player.h"
@@ -62,6 +63,9 @@ namespace
                  "                  moment, the first one in --scene. `--route list`\n"
                  "                  prints them. --from-scene and --arrive-at win\n"
                  "                  over the route's own.\n"
+                 "  --story-map     open on the story map: every moment --route knows,\n"
+                 "                  joined up in story order. Click one to start\n"
+                 "                  there. F6 opens it at any time.\n"
                  "  --scr-report    print the scene script inventory after loading.\n"
                  "  --glyph-report  print the dialogue window's 300 glyph slots read\n"
                  "                  back as text whenever they change, next to what\n"
@@ -216,21 +220,58 @@ namespace
         spec, config.hasDiscScene ? std::optional{config.discScene} : std::nullopt);
     config.discScene = orphen::harness::parseSceneName(start.moment->scene);
     config.hasDiscScene = true;
-    if (!config.hasFromScene)
+    if (!config.hasFromScene && !start.moment->from.empty())
     {
       config.fromScene = orphen::harness::parseSceneName(start.moment->from);
       config.hasFromScene = true;
     }
     if (!config.arriveAt.has_value())
     {
-      config.arriveAt = start.moment->arrival;
+      config.arriveAt = start.moment->arrival.point;
+      config.arriveFloorMask = config.arriveAt.has_value() ? 0u : start.moment->arrival.floorMask;
     }
+    config.storyPosition = start.at;
     for (const std::uint32_t flag : start.flags)
     {
       config.setEventFlags.emplace_back(flag, 0u);
     }
     std::cout << "[route] " << start.route->id << ':' << start.moment->id << " -- "
               << start.moment->scene << ", " << start.moment->label << '\n';
+  }
+
+  // The story map's click: what `--route` on a fresh launch would have been
+  // given, keeping how this one was set up (paths, reports, drawing switches)
+  // and dropping what only made sense for the scene it started in.
+  orphen::port::PortRuntimeConfig configForMoment(const orphen::port::PortRuntimeConfig &launch,
+                                                  orphen::harness::StoryPosition position)
+  {
+    orphen::port::PortRuntimeConfig config = launch;
+    config.decodedPsm2Path.clear();
+    config.hasDiscScene = false;
+    config.hasFromScene = false;
+    config.arriveAt.reset();
+    config.arriveFloorMask = 0;
+    config.spawnOverride.reset();
+    config.setEventFlags.clear();
+    config.enemyHp.clear();
+    config.placedSlots.clear();
+    config.hasSetWork = false;
+    config.hasArmStream = false;
+    config.debugMovie = 0;
+    const auto &route = orphen::harness::storyRoutes()[position.route];
+    applyRoute(config, route.id + ':' + route.moments[position.moment].id);
+    return config;
+  }
+
+  // Starts the game over in the same object, which the sound device, the
+  // window loop and a script all hold on to. Nothing may be mixing from it.
+  void restartRuntime(orphen::port::PortRuntime &runtime, const orphen::port::PortRuntimeConfig &config)
+  {
+    const int volume = runtime.outputVolumePercent();
+    std::destroy_at(&runtime);
+    std::construct_at(&runtime);
+    runtime.initialize(config);
+    runtime.setOutputVolumePercent(volume);
   }
 
   orphen::port::PortRuntimeConfig parseArgs(int argc, char **argv)
@@ -292,6 +333,11 @@ namespace
         }
         config.fromScene = orphen::harness::parseSceneName(argv[++argumentIndex]);
         config.hasFromScene = true;
+        continue;
+      }
+      if (argument == "--story-map")
+      {
+        config.storyMap = true;
         continue;
       }
       if (argument == "--route")
@@ -1444,7 +1490,9 @@ int main(int argc, char **argv)
 
       orphen::port::InputSnapshot input;
       // No window, so no screenshot: a script that holds one never gets here.
-      const orphen::harness::ControlHost scriptHost;
+      orphen::harness::ControlHost scriptHost;
+      scriptHost.startAt = [&](orphen::harness::StoryPosition position)
+      { restartRuntime(runtime, configForMoment(config, position)); };
       // A script runs until it ends, with --frames as an optional cap.
       // Counted at the bottom, by hand: a pass that ran no step is not a frame.
       for (std::uint32_t frameIndex = 0;
@@ -1533,12 +1581,16 @@ int main(int argc, char **argv)
     // do open one, so the same command that checks a frame also exercises the
     // mixer; the audio thread cannot reach anything the capture compares.
     orphen::harness::AudioDevice audio;
-    if (config.audio)
+    const auto openAudio = [&]
     {
-      std::cout << (audio.open(&runtime.soundEngine())
-                        ? "[snd] audio device open at 48 kHz\n"
-                        : "[snd] no audio device; the port runs silent\n");
-    }
+      if (config.audio)
+      {
+        std::cout << (audio.open(&runtime.soundEngine())
+                          ? "[snd] audio device open at 48 kHz\n"
+                          : "[snd] no audio device; the port runs silent\n");
+      }
+    };
+    openAudio();
 
     // FUN_002F1808's picture and sound. Not under --screenshot, which promises
     // one simulation step per presented frame; a film would present hundreds
@@ -1547,10 +1599,44 @@ int main(int argc, char **argv)
     orphen::harness::MoviePlayer moviePlayer(window, audio);
     // Nor under a script, for the same reason; a live session is someone at
     // the window as well, and gets its films.
-    if (config.movies && config.screenshotPath.empty() && (!script.has_value() || live))
+    const auto connectMovies = [&]
     {
-      runtime.setMovieHost([&moviePlayer](const orphen::port::MovieRequest &request)
-                           { return moviePlayer.play(request); });
+      if (config.movies && config.screenshotPath.empty() && (!script.has_value() || live))
+      {
+        runtime.setMovieHost([&moviePlayer](const orphen::port::MovieRequest &request)
+                             { return moviePlayer.play(request); });
+      }
+    };
+    connectMovies();
+
+    // --story-map, F6 and the SCENE menu. The game stands still under it, and
+    // a click starts it over at that moment.
+    orphen::harness::StoryMap storyMap;
+    if (config.storyPosition.has_value())
+    {
+      storyMap.startAt(*config.storyPosition, orphen::harness::sceneName(config.discScene));
+    }
+    const auto startAtMoment = [&](orphen::harness::StoryPosition position)
+    {
+      const auto next = configForMoment(config, position);
+      audio.close();
+      restartRuntime(runtime, next);
+      connectMovies();
+      openAudio();
+      storyMap.startAt(position, orphen::harness::sceneName(next.discScene));
+    };
+    const auto openStoryMap = [&]
+    {
+      if (config.discRoot.empty())
+      {
+        std::cout << "[story] the map needs --disc-root to load scenes from\n";
+        return;
+      }
+      storyMap.setOpen(true);
+    };
+    if (config.storyMap)
+    {
+      openStoryMap();
     }
 
     // The original is a 60 Hz title and every ported constant is per-frame, so
@@ -1604,6 +1690,11 @@ int main(int argc, char **argv)
       }
       return window.captureFramebuffer(path.c_str());
     };
+    scriptHost.startAt = [&](orphen::harness::StoryPosition position)
+    {
+      startAtMoment(position);
+      bufferCurrent = false;
+    };
     std::uint32_t renderedFrames = 0;
     bool fastForwarding = false;
     auto fastForwardStart = previousTick;
@@ -1646,8 +1737,10 @@ int main(int argc, char **argv)
       // placed, whose matrices the first click is aimed through. Injected
       // here, so the routing below treats them as it would a real click. The
       // pointer stays on the last one, so a capture shows its hover.
-      if (flyFirstFrame.has_value() && pixelClicks < config.pickPixels.size() &&
-          renderedFrames >= *flyFirstFrame + 2)
+      // The story map takes them too, once it has been drawn.
+      if (pixelClicks < config.pickPixels.size() &&
+          (storyMap.isOpen() ? renderedFrames >= 2
+                             : flyFirstFrame.has_value() && renderedFrames >= *flyFirstFrame + 2))
       {
         const auto &click = config.pickPixels[pixelClicks++];
         input.probeRequested = true;
@@ -1660,6 +1753,41 @@ int main(int argc, char **argv)
         input.pointerX = config.pickPixels[pixelClicks - 1][0];
         input.pointerY = config.pickPixels[pixelClicks - 1][1];
       }
+
+      if (const auto scene = runtime.loadedScene(); scene.has_value())
+      {
+        storyMap.followScene(orphen::harness::sceneName(*scene));
+      }
+      const bool menuAsked = runtime.takeStoryMapRequest();
+      if (storyMap.isOpen())
+      {
+        storyMap.setPointer(input.pointerInWindow, input.pointerX, input.pointerY);
+        storyMap.scroll(input.storyMapScrollSteps);
+        const auto picked = input.probeRequested ? storyMap.momentAt(input.probeX, input.probeY) : std::nullopt;
+        if (picked.has_value())
+        {
+          // One frame that says so: the load holds the window for a moment.
+          window.beginFrame(0.025f, 0.03f, 0.035f);
+          runtime.render(window.width(), window.height());
+          storyMap.draw(runtime.debugFont(), window.width(), window.height(), picked);
+          window.swapBuffers();
+          startAtMoment(*picked);
+          storyMap.setOpen(false);
+          accumulatedSeconds = 0.0f;
+          previousTick = std::chrono::steady_clock::now();
+        }
+        else if (input.storyMapCloseRequested || input.toggleStoryMapRequested)
+        {
+          storyMap.setOpen(false);
+        }
+        // None of this frame's input is the game's.
+        input = orphen::port::InputSnapshot{};
+      }
+      else if (menuAsked || input.toggleStoryMapRequested)
+      {
+        openStoryMap();
+      }
+      window.setStoryMapActive(storyMap.isOpen());
 
       // A click on the fly view's own UI -- the menu bar, an open menu, a panel,
       // the entity tree -- is the UI's, not a probe ray through it. Moved
@@ -1753,6 +1881,11 @@ int main(int argc, char **argv)
         }
       }
 
+      if (storyMap.isOpen())
+      {
+        accumulatedSeconds = 0.0f;
+      }
+
       // Never while capturing: --screenshot promises one step per frame at a
       // named frame number, and a held key must not be able to move it. Nor
       // while a script has the game.
@@ -1778,8 +1911,8 @@ int main(int argc, char **argv)
         fastForwarding = fastForward;
         // The mixer still runs at 1x, so every cue the sprinting simulation
         // fires would key on over the top of the last one.
-        audio.setMuted(fastForward);
       }
+      audio.setMuted(fastForward || storyMap.isOpen());
       audio.setVolume(runtime.outputVolume());
 
       const auto simStart = std::chrono::steady_clock::now();
@@ -1905,6 +2038,10 @@ int main(int argc, char **argv)
         for (std::uint32_t repeat = 0; repeat < config.rendersPerFrame; ++repeat)
         {
           runtime.render(window.width(), window.height());
+        }
+        if (storyMap.isOpen())
+        {
+          storyMap.draw(runtime.debugFont(), window.width(), window.height());
         }
         loopStats.renderMicros += microsSince(renderStart);
 

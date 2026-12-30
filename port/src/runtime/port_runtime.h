@@ -6,6 +6,7 @@
 #include "harness/map_viewer.h"
 #include "harness/battle_scenario.h"
 #include "harness/control_script.h"
+#include "harness/story_routes.h"
 #include "runtime/original_lead_player.h"
 #include "ported/camera/original_field_camera.h"
 #include "ported/original_random.h"
@@ -391,6 +392,13 @@ namespace orphen::port
     // -- so FUN_0022a418 places the lead at that point, height and all, instead
     // of the scene's defaults block.
     std::optional<orphen::ported::psm2::Vec3> arriveAt;
+    // The same for opcode 0x8A, which names a marked floor instead: request bit
+    // 0x10 and DAT_00355210. Zero for neither. Only a story moment sets it.
+    std::uint32_t arriveFloorMask = 0;
+    // The story moment --route or the story map started from, for the map.
+    std::optional<orphen::harness::StoryPosition> storyPosition;
+    // --story-map: open the map over the first frame.
+    bool storyMap = false;
     // --place-slot: park one pool entity at a fixed world point every frame, so
     // a behaviour that depends on two entities being next to each other can be
     // exercised without waiting for the scene to arrange it. Debug scaffolding,
@@ -429,6 +437,12 @@ namespace orphen::port
     void updateFlyCamera(float deltaSeconds, const InputSnapshot &input);
     bool flyCameraActive() const { return mapViewer_.flyCameraActive(); }
     float outputVolume() const { return mapViewer_.outputVolume(); }
+    int outputVolumePercent() const { return mapViewer_.outputVolumePercent(); }
+    void setOutputVolumePercent(int percent) { mapViewer_.setOutputVolumePercent(percent); }
+    bool takeStoryMapRequest() { return mapViewer_.takeStoryMapRequest(); }
+    // For main()'s own overlay, the story map.
+    orphen::harness::DebugFont debugFont() const { return mapViewer_.debugFont(); }
+    std::optional<orphen::harness::McbSceneSelection> loadedScene() const { return mapViewer_.loadedDiscScene(); }
     // A harness text box has the keyboard, for the window to route keys to it.
     bool harnessTextEntryActive() const { return mapViewer_.textEntryActive(); }
     bool harnessUiCovers(int pixelX, int pixelY) const { return mapViewer_.harnessUiCovers(pixelX, pixelY); }

@@ -122,13 +122,40 @@ Items, spells and hit points are not covered.
 - `--from-scene` and `--arrive-at` win over the route's own values.
 - A departure scene is never an s14 battle. `FUN_0022B2C0` copies
   `DAT_003551F4/F0`, which a battle leaves on the field scene, so after the
-  s14_e024 boss the tomb is told s08_e011.
-- Only Sephy's route is in, from Gaia's tomb on. The tomb has a copy per route:
-  s09_e012/e014 for hers, s09_e022/e024 and s09_e032/e034 for the other two.
+  s14_e024 boss the tomb is told s08_e011. Starting in a battle sets that pair
+  from the moment's departure scene, for the same reason.
+- An arrival is a point (opcode 0x8C) or a marked floor (0x8A). A battle has
+  neither.
+- The routes are `start`, `sephy`, `zeus`, `mar` and `finale`. Each carries on
+  from the state of the one it follows; the finale adds the three "route
+  finished" flags. The tomb has a copy per route: s09_e012/e014,
+  s09_e022/e024 and s09_e032/e034.
+- Not every scene is a moment. Fights between two field scenes are left out.
 
 Checked by starting at one moment and letting the scripts run to the next:
 `tomb` to `bridge`, `corridor` to `after-corridor` and `bridge-2` to `lodge-2`
 leave the flags the table says. The rest is read from the scripts only.
+
+### The story map: `--story-map`
+
+The same table as a chart: the prologue, the three routes side by side, and the
+finale they join into, with boss fights in red. `--story-map` opens it at
+launch; `F6`, or STORY MAP in the fly view's SCENE menu, opens it at any time.
+The game is paused and silent under it.
+
+- Click a moment to start there. Hover for what happens in it, its scene code
+  and the matching `--route` argument.
+- The wheel scrolls when it does not fit. Escape or `F6` closes it.
+- The lit moment is where the game is. It follows the scenes as they load; when
+  a scene is visited more than once and nothing says which visit this is, all
+  of them light up.
+
+A click is not a warp. It rebuilds the runtime in place, as if the port had been
+launched with that `--route`, so nothing of the old scene is left. Items, levels
+and progress in the running game are lost. The control script's
+`route <route>:<moment>` does the same thing headless: after 400 frames, all 140
+moments started one after another in one process had the same entities as 140
+separate launches.
 
 ## Controls
 

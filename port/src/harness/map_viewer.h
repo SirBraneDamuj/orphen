@@ -32,6 +32,7 @@
 #include <optional>
 #include <iosfwd>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace orphen::harness
@@ -263,6 +264,12 @@ namespace orphen::harness
     // The Settings panel's volume as a gain, for main() to hand the audio
     // device each frame.
     float outputVolume() const { return static_cast<float>(settings_.volumePercent) / 100.0f; }
+    void setOutputVolumePercent(int percent) { settings_.volumePercent = percent; }
+    int outputVolumePercent() const { return settings_.volumePercent; }
+    // Texture slot 0x30, the game's debug font, when it is resident.
+    DebugFont debugFont() const;
+    // The SCENE menu's Story Map item, once per pick. main() owns the map.
+    bool takeStoryMapRequest() { return std::exchange(storyMapRequested_, false); }
     // The slot the inspector window should show, while there is one to show:
     // flying, and something selected.
     std::optional<std::size_t> inspectedEntitySlot() const;
@@ -533,6 +540,7 @@ namespace orphen::harness
     int voiceCheckVoiceId_ = 1;
     std::optional<std::string> voiceCheckTyped_;
     bool mapSelectVisible_ = false;
+    bool storyMapRequested_ = false;
     MapSelectView mapSelect_;
     // uGpffffbdd4, FUN_00268E20's section. Kept across closing the panel, as
     // the original keeps it across closing the menu; -1 until first opened,
@@ -608,8 +616,6 @@ namespace orphen::harness
     // The map list the fly view draws: the game's culled one, or F3's whole map.
     const std::vector<orphen::ported::render::MapDrawItem> &flyViewMapDrawList() const;
     EntityTreeLayout entityTreeLayout(int framebufferWidth, int framebufferHeight) const;
-    // Texture slot 0x30, the game's debug font, when it is resident.
-    DebugFont debugFont() const;
     void snapFlyCameraToGame();
     // One full frame. render() runs it once, or twice while flying with the
     // inset up -- the game's frame, then the fly camera's.
@@ -704,6 +710,7 @@ namespace orphen::harness
     void loadDiscSceneAtIndex(std::size_t sceneIndex);
     void setTexturePages(std::vector<LoadedDiscTexturePage> texturePages);
     void releaseUploadedTextures() const;
+    void releaseSlotTextures() const;
     void ensureTexturesUploaded() const;
     void ensureSlotTexturesUploaded() const;
     // The 4:3 box the game's picture occupies inside the window.

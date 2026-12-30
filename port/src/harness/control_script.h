@@ -52,6 +52,8 @@
 //   arm_stream <offset>        --arm-stream, now
 //   damage [kind]              --damage on the next frame (kind 1..5, default 2)
 //   snapshot                   the 'G' diagnostic snapshot on the next frame
+//   route <route>:<moment>     start the game over at a story moment, as a
+//                              click on the story map does
 //
 //   screenshot <path>          photograph the state as it stands. A script
 //                              holding one opens a window; without one the
@@ -80,6 +82,7 @@
 // <op>       == != < <= > >=
 
 #include "harness/battle_scenario.h"
+#include "harness/story_routes.h"
 #include "runtime/input_state.h"
 
 #include <cstdint>
@@ -168,6 +171,7 @@ namespace orphen::harness
       Damage,
       Snapshot,
       Screenshot,
+      Route,
       Render,
     };
     Kind kind = Kind::Step;
@@ -181,6 +185,7 @@ namespace orphen::harness
     std::uint32_t value = 0;      // work value, hp
     bool on = false;              // Render
     std::string path;             // Screenshot
+    StoryPosition story;          // Route
   };
 
   // What a script needs from the loop that is running it.
@@ -188,6 +193,8 @@ namespace orphen::harness
   {
     // Photograph the current state. Empty in a headless run.
     std::function<bool(const std::string &path)> screenshot;
+    // Rebuild the runtime, in place, at a story moment.
+    std::function<void(StoryPosition position)> startAt;
   };
 
   // What the frame loop should do with this pass.

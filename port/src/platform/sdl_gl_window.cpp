@@ -248,7 +248,7 @@ namespace orphen::port
           input.probeX = event.button.x;
           input.probeY = event.button.y;
         }
-        if (event.button.button == SDL_BUTTON_RIGHT && flyCameraActive_)
+        if (event.button.button == SDL_BUTTON_RIGHT && flyCameraActive_ && !storyMapActive_)
         {
           mouseLookHeld_ = true;
           SDL_SetRelativeMouseMode(SDL_TRUE);
@@ -275,6 +275,11 @@ namespace orphen::port
                                                   ? -event.wheel.y
                                                   : event.wheel.y;
         }
+        else if (storyMapActive_)
+        {
+          input.storyMapScrollSteps += event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -event.wheel.y
+                                                                                      : event.wheel.y;
+        }
         else if (flyCameraActive_)
         {
           input.flySpeedSteps += event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -event.wheel.y
@@ -282,6 +287,18 @@ namespace orphen::port
         }
         break;
       case SDL_KEYDOWN:
+        if (event.key.repeat == 0 && event.key.keysym.sym == SDLK_F6)
+        {
+          input.toggleStoryMapRequested = true;
+        }
+        if (storyMapActive_)
+        {
+          if (event.key.repeat == 0 && event.key.keysym.sym == SDLK_ESCAPE)
+          {
+            input.storyMapCloseRequested = true;
+          }
+          break;
+        }
         if (textEntryActive_)
         {
           const SDL_Keycode key = event.key.keysym.sym;

@@ -2905,9 +2905,20 @@ namespace orphen::harness
 
   } // namespace
 
+  // The story map starts the game over under one GL context, so what is left
+  // here would pile up.
   MapViewer::~MapViewer()
   {
     releaseUploadedTextures();
+    releaseSlotTextures();
+    releaseGalleryTextures();
+    for (const unsigned int texture : {frameFeedbackTexture_, depthBlurTexture_})
+    {
+      if (texture != 0)
+      {
+        glDeleteTextures(1, &texture);
+      }
+    }
   }
 
   void MapViewer::loadDecodedPsm2(const std::filesystem::path &path)
@@ -3975,6 +3986,22 @@ namespace orphen::harness
     return written;
   }
 
+  void MapViewer::releaseSlotTextures() const
+  {
+    if (!slotTextureIds_.empty())
+    {
+      glDeleteTextures(static_cast<GLsizei>(slotTextureIds_.size()), slotTextureIds_.data());
+      slotTextureIds_.clear();
+    }
+    // The bank views are the same sheets read 4-bit, so they go stale together.
+    for (const auto &entry : clutBankTextureIds_)
+    {
+      const GLuint id = entry.second;
+      glDeleteTextures(1, &id);
+    }
+    clutBankTextureIds_.clear();
+  }
+
   void MapViewer::releaseUploadedTextures() const
   {
     if (!uploadedTextureIds_.empty())
@@ -4010,18 +4037,7 @@ namespace orphen::harness
     slotTextureUploadDirty_ = false;
     uploadedSlotGeneration_ = cacheGeneration;
 
-    if (!slotTextureIds_.empty())
-    {
-      glDeleteTextures(static_cast<GLsizei>(slotTextureIds_.size()), slotTextureIds_.data());
-      slotTextureIds_.clear();
-    }
-    // The bank views are the same sheets read 4-bit, so they go stale together.
-    for (const auto &entry : clutBankTextureIds_)
-    {
-      const GLuint id = entry.second;
-      glDeleteTextures(1, &id);
-    }
-    clutBankTextureIds_.clear();
+    releaseSlotTextures();
     if (textureSlots_ == nullptr)
     {
       return;
@@ -4588,7 +4604,8 @@ void main()
               item("HEAL", "0", MenuCommand::Heal), item("HIT: SCRATCH", "1", MenuCommand::HitScratch),
               item("HIT: HIT", "2", MenuCommand::HitHit), item("HIT: KNOCKBACK", "3", MenuCommand::HitKnockback),
               item("HIT: FLATTEN", "4", MenuCommand::HitFlatten), item("HIT: LETHAL", "5", MenuCommand::HitLethal)}},
-        Menu{"SCENE", {check("MAP SELECT", "", MenuCommand::ToggleMapSelect, mapSelectVisible_)}},
+        Menu{"SCENE", {check("MAP SELECT", "", MenuCommand::ToggleMapSelect, mapSelectVisible_),
+                      item("STORY MAP", "F6", MenuCommand::OpenStoryMap)}},
         Menu{"GALLERY", {check("OBJECT GALLERY", "", MenuCommand::ToggleGallery, galleryActive_)}},
         Menu{"SOUND", {check("VOICE CHECK", "", MenuCommand::ToggleVoiceCheck, voiceCheckVisible_)}},
         Menu{"SETTINGS", {check("SETTINGS", "", MenuCommand::ToggleSettings, settingsVisible_)}},
@@ -4643,6 +4660,9 @@ void main()
         mapSelectSection_ =
             scene.has_value() && scene->section < kMapSelectSectionCount ? static_cast<int>(scene->section) : 0;
       }
+      break;
+    case MenuCommand::OpenStoryMap:
+      storyMapRequested_ = true;
       break;
     case MenuCommand::ToggleGallery:
     {

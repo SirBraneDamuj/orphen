@@ -430,6 +430,19 @@ namespace orphen::harness
         command.kind = Kind::Screenshot;
         command.path = word[1];
       }
+      else if (verb == "route")
+      {
+        arity(2, 2, "route <route>:<moment>");
+        command.kind = Kind::Route;
+        try
+        {
+          command.story = resolveStoryStart(word[1], std::nullopt).at;
+        }
+        catch (const std::exception &error)
+        {
+          fail(path, line, error.what());
+        }
+      }
       else if (verb == "render")
       {
         arity(2, 2, "render on | off");
@@ -575,6 +588,9 @@ namespace orphen::harness
       return true;
     case Kind::Snapshot:
       snapshot_ = true;
+      return true;
+    case Kind::Route:
+      host.startAt(command.story);
       return true;
     case Kind::Screenshot:
     {

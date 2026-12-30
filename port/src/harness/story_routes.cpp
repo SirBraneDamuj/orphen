@@ -6,47 +6,321 @@
 
 namespace orphen::harness
 {
+  namespace
+  {
+    StoryArrival at(float x, float y, float z) { return {orphen::ported::psm2::Vec3{x, y, z}, 0}; }
+    StoryArrival floor(std::uint32_t mask) { return {std::nullopt, mask}; }
+    StoryArrival usual() { return {}; }
+  } // namespace
+
   const std::vector<StoryRoute> &storyRoutes()
   {
-    // Gaia's tomb has one copy per route: s09_e012 and s09_e014 are Sephy's.
-    // 0x784, 0x785 and 0x786 say who is with Orphen there: Sephy and Magnus,
-    // Cleo and Zeus, or Cleo and Mar.
+    // Who Orphen takes off the sinking ship (s01_e013) decides the route: it
+    // raises 0x561, 0x562 or 0x563, and s14_e002 sends him to s03_e001,
+    // s05_e051 or s07_e011 by it. Gaia's tomb has one copy per route, s09_e012,
+    // s09_e022 and s09_e032. In it 0x784, 0x785 and 0x786 say who is with him:
+    // Sephy and Magnus, Cleo and Zeus, or Cleo and Mar.
+    //
+    // A route's end raises 0x759, 0x763 or 0x76D and offers another game with
+    // the flags kept. With all three up the ship leads to the finale instead.
+    //
+    // Fights between two field scenes are left out: s05_e058, for one, goes to
+    // s05_e052 by way of s14_e053.
     static const std::vector<StoryRoute> routes{
-        {"sephy",
-         "Sephy's route, from Gaia's tomb on",
+        {"start", "The voyage", "", {},
          {
-             {"tomb", "Gaia's tomb, after the s14_e024 boss", "s09_e012", "s08_e011",
-              {0.0f, 0.0f, 0.0f}, {0x572, 0x7BF, 0x7E7}, {}},
-             {"bridge", "the bridge to the lodge", "s09_e011", "s09_e012",
-              {0.0f, 29.0f, 6.0f}, {0x690, 0x784}, {}},
-             {"lodge", "the lodge, first visit", "s09_e014", "s09_e011",
-              {0.0f, 3.5f, 0.0f}, {}, {}},
-             {"tomb-sephy", "back in the tomb after talking to everyone; Sephy asks for help",
-              "s09_e012", "s09_e011", {0.749f, -13.75f, 4.0f},
-              {0x697, 0x698, 0x699, 0x69B, 0x69C, 0x69E, 0x8DB}, {0x784}},
-             {"corridor", "through the first door with Sephy and Magnus", "s08_e017", "s09_e012",
-              {0.0f, 17.0f, 0.0f}, {0x691, 0x695, 0x780, 0x784}, {}},
-             {"after-corridor", "where the corridor drops them", "s09_e015", "s08_e017",
-              {1.0f, 0.0f, 18.0f}, {0x696}, {0x784}},
-             {"s09_e016", "s09_e016", "s09_e016", "s09_e015", {-1.0f, 9.0f, 4.0f}, {0x58C}, {}},
-             {"s09_e017", "s09_e017", "s09_e017", "s09_e016", {20.343f, -3.045f, 17.747f}, {}, {}},
-             {"s10_e012", "s10_e012", "s10_e012", "s09_e017", {4.0f, 18.0f, 9.0f}, {}, {}},
-             {"s10_e013", "s10_e013", "s10_e013", "s10_e012", {28.0f, 10.0f, 8.0f}, {}, {}},
-             {"s10_e014", "s10_e014", "s10_e014", "s10_e013", {1.0f, 21.0f, 1.8f}, {}, {}},
-             {"s11_e011", "s11_e011", "s11_e011", "s10_e014", {-18.0f, 0.0f, 21.0f}, {}, {}},
-             {"bridge-2", "the bridge again, after the s14_e013 boss", "s09_e011", "s11_e011",
-              {-0.745f, 16.117f, 6.0f}, {0x7C2}, {}},
-             {"lodge-2", "the lodge, second visit", "s09_e014", "s09_e011",
-              {0.0f, 3.5f, 0.0f}, {0x6F5}, {}},
-             {"tomb-2", "back in the tomb after the second round of talks", "s09_e012",
-              "s09_e011", {0.749f, -13.75f, 4.0f}, {0x6FA, 0x6FB, 0x6FC, 0x6FD, 0x6FF}, {}},
-             {"corridor-2", "through the second door with Sephy and Magnus", "s08_e018",
-              "s09_e012", {0.0f, 7.0f, 0.0f}, {0x6F9, 0x782, 0x784}, {}},
-             {"tower", "the gear tower again", "s05_e012", "s08_e018",
-              {-0.711f, -5.406f, 0.0f}, {}, {}},
-             {"s05_e021", "s05_e021", "s05_e021", "s05_e012", {5.112f, -3.923f, 0.0f}, {0x5AA}, {}},
-             {"s04_e031", "s04_e031, after the s14_e046 battle", "s04_e031", "s05_e027",
-              {-17.994f, 0.039f, 1.0f}, {0x5AB, 0x5AD, 0x7FD}, {}},
+             {"title", "Title Screen", "the title screen",
+              "s12_e010", "", usual(), {}, {}},
+             {"storm", "The Storm", "aboard the ship, before the attack",
+              "s01_e012", "s12_e010", usual(), {}, {}},
+             {"crab", "Giant Crab", "the crab boss",
+              "s14_e001", "s01_e012", usual(), {}, {}},
+             {"hold", "Flooded Hold", "the ship is sinking: left or right?",
+              "s01_e014", "s01_e012", at(9.0f, 0.5f, 0.0f), {}, {}},
+             {"deck", "On Deck", "who comes along? Sephy, Zeus, or a last look at the cabins",
+              "s01_e013", "s01_e014", at(7.75f, -2.5f, 2.75f), {0x52F, 0x530}, {}},
+         }},
+        {"sephy", "Sephy's route", "start", {},
+         {
+             {"mast", "Burning Mast", "the mast boss, having taken Sephy and Magnus along",
+              "s14_e002", "s01_e013", usual(), {0x524, 0x527, 0x561}, {}},
+             {"forest", "Stormy Woods", "ashore with Magnus and Sephy, looking for shelter",
+              "s03_e001", "s01_e013", at(0.0f, -22.0f, 2.0f), {0x7CC}, {}},
+             {"ruins", "Old Tower", "inside the tower, out of the rain",
+              "s05_e011", "s03_e001", at(0.0f, -6.6f, 1.0f), {}, {}},
+             {"lifts", "Tower Lifts", "the second floor",
+              "s05_e013", "s05_e011", at(5.0f, 0.5f, 0.5f), {}, {}},
+             {"blocks", "Block Puzzle", "the turning blocks",
+              "s05_e018", "s05_e013", at(-6.5f, 0.0f, -2.5f), {}, {}},
+             {"upper-floor", "Upper Floor", "the floor below the gears",
+              "s05_e019", "s05_e018", at(6.5f, 0.0f, -3.0f), {}, {}},
+             {"gears", "Gear Room", "the gear room fight",
+              "s14_e004", "s05_e019", usual(), {}, {}},
+             {"tower-top", "Tower Top", "the top floor and the first Crystal Egg",
+              "s05_e012", "s05_e019", at(5.0f, 0.0f, 0.0f), {}, {}},
+             {"drawbridge", "Drawbridge", "the storm is gone, and so is the water",
+              "s03_e005", "s05_e012", at(-0.052f, -16.132f, 4.049f), {0x572}, {}},
+             {"blossoms", "Blossoms", "the path towards the Thousand Year Tree",
+              "s03_e002", "s03_e005", at(-0.75f, 7.75f, 0.5f), {}, {}},
+             {"ice", "Frozen Path", "a jump into winter",
+              "s03_e006", "s03_e002", at(-23.937f, 4.499f, 2.674f), {}, {}},
+             {"maze", "Night Maze", "a jump into the middle of the night",
+              "s03_e003", "s03_e006", at(-9.249f, 4.25f, 2.5f), {}, {}},
+             {"rufus", "Rufus' Story", "Sephy tells Magnus about Rufus",
+              "s08_e015", "s03_e003", floor(0x1), {}, {}},
+             {"pit", "Volcan's Pit", "Volcan, Dortin and the keyhole",
+              "s08_e011", "s08_e015", at(14.5f, 25.5f, 15.0f), {}, {}},
+             {"traps", "Trap Room", "the swinging traps",
+              "s08_e012", "s08_e011", at(-2.535f, 6.612f, 15.0f), {0x585}, {}},
+             {"corridor-boss", "Horned Beast", "the boss at the end of the corridor",
+              "s14_e024", "s08_e011", usual(), {}, {}},
+             {"tomb", "Gaia's Tomb", "Gaia's tomb, after the s14_e024 boss",
+              "s09_e012", "s08_e011", at(0.0f, 0.0f, 0.0f), {0x7BF, 0x7E7, 0x884}, {}},
+             {"bridge", "The Bridge", "the bridge to the lodge",
+              "s09_e011", "s09_e012", at(0.0f, 29.0f, 6.0f), {0x690, 0x784}, {}},
+             {"lodge", "The Lodge", "the lodge, first visit",
+              "s09_e014", "s09_e011", at(0.0f, 3.5f, 0.0f), {}, {}},
+             {"tomb-sephy", "Sephy's Plea", "back in the tomb after talking to everyone; Sephy asks for help",
+              "s09_e012", "s09_e011", at(0.749f, -13.75f, 4.0f), {0x697, 0x698, 0x699, 0x69B, 0x69C, 0x69E, 0x8DB}, {0x784}},
+             {"corridor", "First Door", "through the first door with Sephy and Magnus",
+              "s08_e017", "s09_e012", at(0.0f, 17.0f, 0.0f), {0x691, 0x695, 0x780, 0x784}, {}},
+             {"after-corridor", "The Cell", "locked up, and accused by Jado",
+              "s09_e015", "s08_e017", at(1.0f, 0.0f, 18.0f), {0x696}, {0x784}},
+             {"passage", "Secret Way", "the two flickering torches",
+              "s09_e016", "s09_e015", at(-1.0f, 9.0f, 4.0f), {0x58C}, {}},
+             {"cleo", "Cleo & Jado", "Cleo is back, with Jado in tow",
+              "s09_e017", "s09_e016", at(20.343f, -3.045f, 17.747f), {}, {}},
+             {"trap-halls", "Trap Halls", "the party goes one at a time",
+              "s10_e012", "s09_e017", at(4.0f, 18.0f, 9.0f), {}, {}},
+             {"cages", "Linked Cages", "the cages on the big chains",
+              "s10_e013", "s10_e012", at(28.0f, 10.0f, 8.0f), {}, {}},
+             {"rani", "Finding Rani", "Rani, Jado and what Quaris did",
+              "s10_e014", "s10_e013", at(1.0f, 21.0f, 1.8f), {}, {}},
+             {"staircase", "Treasure Gate", "outside again, looking for the treasure chamber",
+              "s11_e011", "s10_e014", at(-18.0f, 0.0f, 21.0f), {}, {}},
+             {"treasure", "Treasury", "the treasure chamber, and Quaris",
+              "s14_e013", "s11_e011", usual(), {0x5A7}, {}},
+             {"bridge-2", "Bridge Again", "the bridge again, after the s14_e013 boss",
+              "s09_e011", "s11_e011", at(-0.745f, 16.117f, 6.0f), {0x7C2}, {}},
+             {"lodge-2", "Lodge Again", "the lodge, second visit",
+              "s09_e014", "s09_e011", at(0.0f, 3.5f, 0.0f), {0x6F5}, {}},
+             {"tomb-2", "Tomb Again", "back in the tomb after the second round of talks",
+              "s09_e012", "s09_e011", at(0.749f, -13.75f, 4.0f), {0x6FA, 0x6FB, 0x6FC, 0x6FD, 0x6FF}, {}},
+             {"corridor-2", "Second Door", "through the second door with Sephy and Magnus",
+              "s08_e018", "s09_e012", at(0.0f, 7.0f, 0.0f), {0x6F9, 0x782, 0x784}, {}},
+             {"tower", "Gear Tower", "the gear tower again",
+              "s05_e012", "s08_e018", at(-0.711f, -5.406f, 0.0f), {}, {}},
+             {"desert", "Desert", "the egg is whole and there is sand everywhere",
+              "s05_e021", "s05_e012", at(5.112f, -3.923f, 0.0f), {0x5AA}, {}},
+             {"desert-interlude", "Interlude", "a scene away from the party",
+              "s12_e002", "s05_e021", at(0.0f, 0.0f, 0.0f), {}, {}},
+             {"magnus", "Magnus' Turn", "Magnus is sent to work the switches",
+              "s05_e021", "s12_e002", at(0.0f, 0.0f, 0.0f), {}, {}},
+             {"climb", "The Climb", "up through the sand floors",
+              "s05_e022", "s05_e021", at(6.5f, 0.0f, 2.5f), {0x5AB}, {}},
+             {"switches", "Sand Switches", "which one is it?",
+              "s05_e027", "s05_e026", at(-6.5f, 0.0f, 20.0f), {}, {}},
+             {"search", "Lost Magnus", "Magnus has not come back",
+              "s05_e021", "s05_e027", at(3.319f, -4.326f, 0.0f), {0x5AD}, {}},
+             {"buried", "Dug Out", "s04_e031, after the s14_e046 battle",
+              "s04_e031", "s05_e027", at(-17.994f, 0.039f, 1.0f), {0x7FD}, {}},
+             {"final", "Quaris", "the last boss of this route",
+              "s14_e027", "s04_e031", usual(), {0x5B6}, {}},
+             {"epilogue", "Epilogue", "back at the lodge with the egg",
+              "s09_e052", "s04_e031", at(0.0f, 0.0f, 1.0f), {0x7EA}, {}},
+             {"home", "Voyage Home", "on the ship again; the route counts as finished",
+              "s01_e015", "s09_e052", at(0.0f, 0.0f, 0.0f), {0x776}, {}},
+         }},
+        {"zeus", "Zeus' route", "start", {},
+         {
+             {"mast", "Burning Mast", "the mast boss, having taken Zeus and Cleo along",
+              "s14_e002", "s01_e013", usual(), {0x525, 0x527, 0x562}, {}},
+             {"shore", "Washed Ashore", "Cleo wakes Orphen up; Zeus is looking for his daughter",
+              "s05_e051", "s01_e013", at(4.655f, 3.539f, 0.0f), {0x7CC}, {}},
+             {"library", "Tower Library", "the Tower of Wisdom and the book about the egg",
+              "s05_e058", "s05_e051", at(7.0f, 0.0f, 1.0f), {0x5C8, 0x5CC}, {}},
+             {"statues", "Stone Eyes", "the statues that must not see you",
+              "s05_e052", "s05_e058", at(-7.0f, 0.0f, 1.0f), {0x5CA}, {}},
+             {"wheel", "Roulette Wheel", "lining up the gates",
+              "s05_e053", "s05_e052", at(-7.0f, 0.0f, 0.0f), {}, {}},
+             {"flooded", "Flooded Floor", "the library is under water",
+              "s05_e054", "s05_e053", at(6.929f, 0.0f, 1.0f), {}, {}},
+             {"map-interlude", "Interlude", "where does your daughter live?",
+              "s12_e002", "s05_e054", at(0.0f, 0.0f, 0.0f), {0x5CB}, {}},
+             {"way-out", "Way Out", "Cleo finds a way to leave",
+              "s05_e054", "s12_e002", at(4.776f, 0.029f, 0.0f), {}, {}},
+             {"graveyard", "Ship Graves", "the ship graveyard",
+              "s01_e021", "s05_e054", at(-6.0f, 13.5f, 2.5f), {0x5CF}, {}},
+             {"loot", "Haunted Ship", "look at all this loot",
+              "s01_e022", "s01_e021", at(-7.692f, 2.796f, -13.13f), {0x5D2}, {}},
+             {"same-ship", "The Same Ship", "the ship Orphen came on, aged",
+              "s01_e023", "s01_e022", at(11.499f, 6.099f, 0.449f), {0x5D4}, {}},
+             {"azel", "Azel's Grave", "was that a ghost?",
+              "s08_e016", "s01_e023", at(-4.25f, -14.5f, -0.25f), {0x5D5, 0x5D6}, {}},
+             {"right-time", "Back in Time", "the grave is gone again",
+              "s08_e013", "s08_e016", at(0.0f, 0.0f, 0.0f), {0x5DC, 0x5E1}, {}},
+             {"grave-interlude", "Interlude", "a scene away from the party",
+              "s12_e002", "s08_e013", at(0.0f, 0.0f, 0.0f), {0x5DF}, {}},
+             {"webs", "Spider Webs", "the way to the spider",
+              "s08_e013", "s12_e002", at(0.0f, 0.0f, 0.0f), {}, {}},
+             {"spider", "The Spider", "the boss in the web",
+              "s14_e025", "s08_e013", usual(), {0x5E0, 0x7F0}, {}},
+             {"jado", "Jado", "under the tomb: an old woman and a witch",
+              "s09_e013", "s08_e013", at(-2.4f, -11.6f, 2.75f), {0x7C0, 0x7E8, 0x886}, {}},
+             {"tomb", "Gaia's Tomb", "Jado explains; Magnus turns up",
+              "s09_e022", "s09_e013", at(0.0f, 0.0f, 0.561f), {}, {}},
+             {"lodge", "The Lodge", "the lodge, first visit",
+              "s09_e024", "s09_e011", at(0.0f, 3.5f, 0.0f), {0x69F, 0x6A1}, {}},
+             {"tomb-magnus", "Magnus Joins", "back in the tomb; Magnus has found a guide",
+              "s09_e022", "s09_e011", at(0.749f, -15.25f, 4.0f), {0x6A2, 0x6A3, 0x6A4, 0x6A5, 0x6A6}, {}},
+             {"boat", "The Boat", "Rani's boat, under the bridge",
+              "s09_e011", "s09_e022", at(-5.185f, -4.37f, -5.75f), {0x6AC, 0x781, 0x785}, {}},
+             {"cemetery", "Cemetery", "where Rani looks after the graves",
+              "s03_e004", "s09_e011", at(-3.0f, -7.0f, 1.0f), {0x6AD}, {}},
+             {"wall", "Along the Wall", "Rani goes no further",
+              "s05_e015", "s03_e004", at(-0.663f, 5.504f, 0.0f), {0x5E6, 0x5E7, 0x5E8}, {}},
+             {"three-doors", "Three Doors", "the doors that need all three of them",
+              "s04_e011", "s05_e015", floor(0x1), {0x5EA}, {}},
+             {"lab", "The Lab", "Quaris' laboratory",
+              "s05_e055", "s04_e011", floor(0x1), {}, {}},
+             {"iron-balls", "Iron Balls", "one at a time past the iron balls",
+              "s10_e021", "s05_e055", floor(0x1), {0x5F0, 0x5F1}, {}},
+             {"switch", "Zeus' Switch", "Zeus goes to stop the iron balls",
+              "s10_e022", "s10_e021", at(-5.0f, -11.0f, 0.0f), {0x5FB}, {}},
+             {"witch", "Witch's Trail", "they have her now",
+              "s10_e023", "s10_e022", floor(0x1), {0x5FC}, {}},
+             {"two-zeuses", "Two Zeuses", "which one is the real one?",
+              "s14_e045", "s10_e023", usual(), {0x5FA, 0x5FD}, {}},
+             {"tomb-collapse", "Zeus Falls", "back in the tomb without Azel",
+              "s09_e022", "s10_e023", at(0.0f, 0.0f, 0.0f), {0x7FC}, {0x785}},
+             {"tomb-night", "Afterwards", "the tomb after the film",
+              "s09_e022", "s09_e022", at(0.0f, 0.0f, 1.0f), {0x701, 0x7C3}, {}},
+             {"lodge-2", "Lodge Again", "the lodge, second visit",
+              "s09_e024", "s09_e011", at(0.0f, 3.5f, 0.0f), {0x702}, {}},
+             {"tomb-3", "Tomb Again", "setting out again, with Cleo and Rani",
+              "s09_e022", "s09_e011", at(0.749f, -15.25f, 4.0f), {0x703, 0x704, 0x705, 0x706, 0x707}, {}},
+             {"hunt-interlude", "Interlude", "a scene away from the party",
+              "s12_e002", "s09_e022", at(0.0f, 0.0f, 0.0f), {0x70D, 0x785}, {}},
+             {"chase", "The Chase", "there she is!",
+              "s05_e061", "s12_e002", at(-0.135f, -6.033f, 0.75f), {}, {}},
+             {"quicksand", "Moving Sand", "the sand is moving",
+              "s05_e065", "s05_e061", at(6.417f, -0.057f, 2.862f), {0x606}, {}},
+             {"sand-floor", "Sand Floor", "the floor above it",
+              "s05_e064", "s05_e065", at(-6.5f, 0.0f, 5.0f), {}, {}},
+             {"sand-puzzle", "Sand Puzzle", "one more device in the way",
+              "s05_e066", "s05_e064", at(6.5f, 0.0f, 5.0f), {0x5AC}, {}},
+             {"truth", "The Truth", "who Azel is, and who Jado is",
+              "s05_e062", "s05_e066", at(-6.5f, 0.0f, 5.0f), {}, {}},
+             {"jado-interlude", "Interlude", "a scene away from the party",
+              "s12_e002", "s05_e062", at(0.0f, 0.0f, 0.0f), {0x605}, {}},
+             {"after-jado", "After Jado", "across the water",
+              "s06_e031", "s12_e002", at(0.0f, 0.0f, 0.0f), {}, {0x780, 0x781, 0x782, 0x784, 0x785}},
+             {"jado-den", "Jado's Den", "nowhere left to run",
+              "s06_e041", "s06_e031", floor(0x1), {0x60E, 0x60F, 0x610}, {}},
+             {"final", "Hell Beast", "the last boss of this route",
+              "s14_e028", "s06_e041", usual(), {0x618, 0x619}, {}},
+             {"epilogue", "Epilogue", "back at the lodge",
+              "s09_e052", "s06_e041", at(0.0f, 0.0f, 1.0f), {0x7EB}, {}},
+             {"home", "Voyage Home", "on the ship again; the route counts as finished",
+              "s01_e015", "s09_e052", at(0.0f, 0.0f, 0.0f), {0x777}, {}},
+         }},
+        {"mar", "Mar's route", "start", {},
+         {
+             {"mast", "Burning Mast", "the mast boss, having gone back to the cabins",
+              "s14_e002", "s01_e013", usual(), {0x527, 0x563}, {}},
+             {"cliffs", "The Cliffs", "ashore with Cleo; a boy with a flute",
+              "s07_e011", "s01_e013", at(-4.0f, 13.6f, -2.0f), {0x7CC}, {}},
+             {"music-machine", "Music Machine", "the thing that was making the music",
+              "s06_e011", "s07_e011", at(0.0f, -51.0f, 0.05f), {}, {}},
+             {"riverbed", "Boulder River", "crossing the river, and somebody in the dark",
+              "s07_e021", "s06_e011", at(11.0f, -5.5f, 29.8f), {}, {}},
+             {"song", "The Song", "the song from far away",
+              "s04_e021", "s07_e021", at(-14.885f, 1.031f, 15.0f), {0x640, 0x641, 0x642}, {}},
+             {"calling", "It Calls Me", "Mar has to go",
+              "s07_e021", "s04_e021", at(8.025f, 5.78f, 6.0f), {}, {}},
+             {"tomb", "Gaia's Tomb", "Magnus, Volcan and Dortin; how to make it winter",
+              "s09_e032", "s07_e021", at(0.0f, 0.0f, 10.0f), {0x643, 0x786}, {}},
+             {"stairs", "Endless Stairs", "looking for a piece of the egg",
+              "s06_e021", "s09_e032", at(39.125f, 9.0f, 12.062f), {0x6AE}, {}},
+             {"quake", "Earthquake", "the island is acting up",
+              "s06_e051", "s06_e021", floor(0x8), {0x64C}, {}},
+             {"egg", "Egg Guardian", "the boss guarding the Crystal Egg",
+              "s14_e026", "s06_e051", usual(), {0x64A, 0x64B}, {}},
+             {"tomb-egg", "Got the Egg", "back in the tomb, looking for the halflings",
+              "s09_e032", "s06_e051", at(0.0f, 0.0f, 1.0f), {0x7C1, 0x7E9, 0x885}, {}},
+             {"lodge", "The Lodge", "the lodge, first visit",
+              "s09_e034", "s09_e011", at(0.0f, 3.5f, 0.0f), {0x6AF}, {0x786}},
+             {"tomb-2", "Tomb Again", "back in the tomb after talking to everyone",
+              "s09_e032", "s09_e011", at(0.749f, -13.75f, 4.0f), {0x6B3, 0x6B4, 0x6B5, 0x6B6, 0x6B7}, {}},
+             {"corridor", "First Door", "through the first door with Cleo and Mar",
+              "s08_e021", "s09_e032", at(0.0f, 7.0f, 0.0f), {0x782, 0x786}, {}},
+             {"frozen-lake", "Frozen Lake", "winter at last",
+              "s02_e001", "s08_e021", at(-0.009f, -57.107f, 9.5f), {}, {}},
+             {"thin-ice", "Thin Ice", "only Mar is light enough",
+              "s02_e003", "s02_e001", at(-24.75f, -9.75f, 1.399f), {0x657}, {0x786}},
+             {"frozen-gate", "Frozen Gate", "the drawbridge is frozen solid",
+              "s02_e002", "s02_e003", at(21.75f, -11.25f, 1.0f), {0x658}, {}},
+             {"jump-back", "Jump Back", "out of winter again",
+              "s02_e004", "s02_e002", at(-0.061f, -15.791f, 4.0f), {}, {}},
+             {"music-tower", "Music Tower", "playing the phrases in order",
+              "s05_e041", "s02_e004", at(0.0f, 7.964f, 2.0f), {0x655}, {}},
+             {"tower-2", "Second Floor", "up the music tower",
+              "s05_e045", "s05_e041", floor(0x2), {0x65E, 0x660}, {}},
+             {"slow-maze", "Slow Maze", "the music runs away; walk slowly",
+              "s05_e042", "s05_e045", floor(0x1), {}, {}},
+             {"follow-me", "Follow Me", "the thing that shows the order",
+              "s05_e043", "s05_e042", floor(0x1), {0x662}, {}},
+             {"tower-5", "Fifth Floor", "further up the music tower",
+              "s05_e046", "s05_e043", floor(0x2), {0x663, 0x664}, {}},
+             {"jado-song", "Jado's Song", "Jado, and what the song keeps asleep",
+              "s05_e044", "s05_e046", floor(0x1), {}, {}},
+             {"crossing", "The Crossing", "back where the song was heard",
+              "s04_e021", "s05_e044", floor(0x1), {0x65F}, {}},
+             {"mother", "Mother's Song", "Quaris, and the evil spirit",
+              "s05_e016", "s04_e021", floor(0x1), {}, {}},
+             {"tomb-tremors", "Tremors", "the tomb; the music machine has to be mended",
+              "s09_e032", "s05_e016", at(-10.61f, -6.125f, 0.25f), {0x673, 0x674, 0x7C4}, {}},
+             {"lodge-2", "Lodge Again", "the lodge, second visit",
+              "s09_e034", "s09_e011", at(0.0f, 3.5f, 0.0f), {0x70F}, {}},
+             {"tomb-4", "Last Visit", "back in the tomb after the second round of talks",
+              "s09_e032", "s09_e011", at(0.749f, -13.75f, 4.0f), {0x716, 0x717, 0x718}, {}},
+             {"corridor-2", "Second Door", "through the second door with Cleo and Mar",
+              "s08_e022", "s09_e032", at(0.0f, 7.0f, 0.0f), {0x780, 0x786}, {}},
+             {"tunnel", "Monster Tunnel", "Mar plays; Jado's family curse",
+              "s06_e061", "s08_e022", at(-32.436f, -29.993f, 4.0f), {}, {}},
+             {"darkness", "In the Dark", "nobody can see a thing",
+              "s10_e011", "s06_e061", at(1.0f, 2.0f, 11.0f), {0x675, 0x676, 0x677}, {0x780, 0x782, 0x784, 0x785, 0x786}},
+             {"torch", "The Torch", "there is a big torch over here",
+              "s10_e031", "s10_e011", at(-9.0f, -12.0f, 0.0f), {0x67E}, {}},
+             {"final", "The Demon", "the last boss of this route",
+              "s14_e029", "s10_e031", usual(), {0x682}, {}},
+             {"epilogue", "Epilogue", "back at the lodge",
+              "s09_e052", "s10_e031", at(0.0f, 0.0f, 1.0f), {0x7EC}, {}},
+             {"home", "Voyage Home", "on the ship again; the route counts as finished",
+              "s01_e015", "s09_e052", at(0.0f, 0.0f, 0.0f), {0x778}, {}},
+         }},
+        {"finale", "The finale, once all three routes are finished", "start", {"sephy", "zeus", "mar"},
+         {
+             {"souls", "Three Souls", "Rani asks for one last thing",
+              "s12_e020", "s01_e015", at(0.0f, 0.0f, 0.0f), {0x55B, 0x759, 0x763, 0x76D, 0x7E7, 0x7E8, 0x7E9}, {}},
+             {"awake", "Trapped", "everyone in one place, and nobody knows why",
+              "s09_e042", "s12_e020", at(0.0f, -14.0f, -6.75f), {}, {}},
+             {"below", "Below the Tomb", "where the map was pointing",
+              "s09_e020", "s09_e042", at(1.213f, -38.5f, 2.5f), {0x7C5}, {}},
+             {"dragon-eye", "Dragon Eye", "the ship once more",
+              "s01_e013", "s09_e020", at(-12.099f, 0.0f, 3.419f), {}, {}},
+             {"machine", "The Machine", "what the Dragon Eyes were for",
+              "s09_e020", "s01_e013", at(9.666f, -1.342f, -6.761f), {0x794}, {}},
+             {"gaia", "Gaia", "the true last boss",
+              "s14_e030", "s09_e020", usual(), {0x88D}, {}},
+             {"freed", "Set Free", "after Gaia",
+              "s09_e020", "s09_e020", at(0.0f, 0.0f, 0.0f), {0x7ED}, {}},
+             {"last-interlude", "Interlude", "a scene away from the party",
+              "s12_e002", "s09_e020", at(0.0f, 0.0f, 0.0f), {}, {}},
+             {"farewell", "Farewell", "the voyage home, for good",
+              "s01_e015", "s12_e002", at(0.0f, 0.0f, 0.0f), {}, {}},
+             {"credits", "The End", "the credits",
+              "s12_e023", "s01_e015", at(0.0f, 0.0f, 0.0f), {}, {}},
          }},
     };
     return routes;
@@ -61,15 +335,12 @@ namespace orphen::harness
       for (const auto &moment : route.moments)
       {
         out << "  " << route.id << ':' << moment.id;
-        for (std::size_t width = moment.id.size(); width < 16; ++width)
+        for (std::size_t width = moment.id.size(); width < 18; ++width)
         {
           out << ' ';
         }
         out << moment.scene;
-        if (moment.label != moment.scene)
-        {
-          out << "  " << moment.label;
-        }
+        out << "  " << moment.title << ": " << moment.label;
         out << '\n';
       }
     }
@@ -127,17 +398,48 @@ namespace orphen::harness
       }
     }
 
+    return storyStartAt({static_cast<std::size_t>(route - routes.begin()),
+                         static_cast<std::size_t>(moment - route->moments.begin())});
+  }
+
+  StoryStart storyStartAt(StoryPosition position)
+  {
+    const auto &routes = storyRoutes();
     StoryStart start;
-    start.route = &*route;
-    start.moment = &*moment;
-    for (auto step = route->moments.begin(); step <= moment; ++step)
+    start.at = position;
+    start.route = &routes.at(position.route);
+    start.moment = &start.route->moments.at(position.moment);
+
+    const auto apply = [&start](const StoryRoute &route, std::size_t count)
     {
-      for (const std::uint32_t flag : step->cleared)
+      for (std::size_t index = 0; index < count; ++index)
       {
-        std::erase(start.flags, flag);
+        for (const std::uint32_t flag : route.moments[index].cleared)
+        {
+          std::erase(start.flags, flag);
+        }
+        for (const std::uint32_t flag : route.moments[index].raised)
+        {
+          if (std::find(start.flags.begin(), start.flags.end(), flag) == start.flags.end())
+          {
+            start.flags.push_back(flag);
+          }
+        }
       }
-      start.flags.insert(start.flags.end(), step->raised.begin(), step->raised.end());
+    };
+    // Oldest route first, then this one up to the moment itself.
+    std::vector<const StoryRoute *> before;
+    for (const StoryRoute *route = start.route; !route->follows.empty();)
+    {
+      route = &*std::find_if(routes.begin(), routes.end(),
+                             [&](const StoryRoute &other) { return other.id == route->follows; });
+      before.push_back(route);
     }
+    for (auto route = before.rbegin(); route != before.rend(); ++route)
+    {
+      apply(**route, (*route)->moments.size());
+    }
+    apply(*start.route, position.moment + 1);
     return start;
   }
 

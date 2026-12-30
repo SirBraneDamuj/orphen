@@ -89,6 +89,12 @@ namespace orphen::port
     int harnessUiClickX = 0;
     int harnessUiClickY = 0;
     // The inspector window's own: its close button, and its wheel.
+    // F6: the story map (harness/story_map.h). While it is up the window sends
+    // Escape here instead of quitting, the wheel to the scroll, and no other
+    // key anywhere.
+    bool toggleStoryMapRequested = false;
+    bool storyMapCloseRequested = false;
+    int storyMapScrollSteps = 0;
     bool entityInspectorCloseRequested = false;
     int entityInspectorScrollSteps = 0;
     // A harness text box with the keyboard (SdlGlWindow::setTextEntryActive).

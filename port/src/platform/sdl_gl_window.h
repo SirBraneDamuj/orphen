@@ -39,6 +39,10 @@ namespace orphen::port
     // Return and Escape land in InputSnapshot's textEntry fields and nowhere
     // else, and every other key binding is skipped.
     void setTextEntryActive(bool active) { textEntryActive_ = active; }
+    // While on, the story map has the window: see InputSnapshot's story map
+    // fields. The game's keys and pad are still sampled; the caller is not
+    // stepping it.
+    void setStoryMapActive(bool active) { storyMapActive_ = active; }
     void beginFrame(float red, float green, float blue);
     void swapBuffers();
 
@@ -86,6 +90,7 @@ namespace orphen::port
     std::uint16_t previousRawStickDirection_ = 0;
     bool flyCameraActive_ = false;
     bool textEntryActive_ = false;
+    bool storyMapActive_ = false;
     // Return committed a text box. It is also Cross, read as a held key, so it
     // stays masked until it is let go -- otherwise the commit would press
     // Cross into the game on the very next frame.

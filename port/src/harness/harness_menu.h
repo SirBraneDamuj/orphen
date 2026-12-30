@@ -31,6 +31,7 @@ namespace orphen::harness
     ToggleSettings,
     ToggleVoiceCheck,
     ToggleMapSelect,
+    OpenStoryMap,       // F6
     ToggleGallery,
     Heal,               // 0
     HitScratch,         // 1

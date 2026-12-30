@@ -455,6 +455,14 @@ namespace orphen::port
     {
       DAT_00354d80_backupSection_ = static_cast<int>(config.fromScene.section);
       DAT_00354d84_backupEntry_ = static_cast<int>(config.fromScene.entry);
+      // A battle is entered with DAT_003551F4/F0 still naming the field scene
+      // (FUN_002610A8 writes DAT_003551F8 only). The prop bank comes from that
+      // pair, and it is what the scene after the battle is told it came from.
+      if (config.discScene.section == kGroupEScene)
+      {
+        DAT_003551f4_sceneSection_ = static_cast<int>(config.fromScene.section);
+        DAT_003551f0_sceneEntry_ = static_cast<int>(config.fromScene.entry);
+      }
     }
 
     discRoot_ = config.discRoot;
@@ -505,6 +513,11 @@ namespace orphen::port
         DAT_00325340_requestedSpawn_ = config.arriveAt;
         requestedSpawnFromSceneDefaults_ = false;
         DAT_003551ec_sceneRequest_ = 1;
+      }
+      else if (config.arriveFloorMask != 0)
+      {
+        DAT_00355210_arriveFloorMask_ = config.arriveFloorMask;
+        DAT_003551ec_sceneRequest_ = 0x10;
       }
       loadSceneForCurrentMap();
       DAT_003551ec_sceneRequest_ = 0;
