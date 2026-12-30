@@ -473,6 +473,12 @@ namespace orphen::ported::entity
            t * t * points[2];
   }
 
+  // 0x354518..0x354520 and 0x354538..0x354544, the type 0x62's bite.
+  constexpr float kDAT_0035451c_attackCone = 0.785398006439209f; // 45 degrees, and 0x354544
+  constexpr float kDAT_00354520_attackNear = 0.6000000238418579f;
+  constexpr float kDAT_00354538_diveTurnRate = 0.005454152822494507f;
+  constexpr float kDAT_0035453c_diveSpeed = 0.0012499999720603228f;
+
   // FUN_002cd3a0: type 0x62's state 3, the one it spends its life in. A hover
   // and chase, not a walk -- it picks a point near its target, turns toward it,
   // drives forward at a fixed speed and holds a height above the floor.
@@ -481,15 +487,17 @@ namespace orphen::ported::entity
     EntityPool &pool = *environment.entityPool;
     const std::uint32_t frameTicks = environment.frameTicks;
 
-    // +0x1C4 == 1 hands off to state 2. Nothing in the port sets it.
+    // +0x1C4 == 1 hands off to state 2, transfixed by a lure. Nothing in the
+    // port sets it (original_field_walker.h).
     if (entity.alertState1c4 == 1)
     {
       entity.state60 = 2;
       return;
     }
 
-    const auto randomValue = [&environment]() -> std::int32_t {
-      return environment.random ? static_cast<std::int32_t>(environment.random() & 0x7FFFFFFF) : 0;
+    // Every roll here is a `divu` on the whole word.
+    const auto roll = [&environment](std::uint32_t n) -> std::int32_t {
+      return environment.random ? static_cast<std::int32_t>(environment.random() % n) : 0;
     };
 
     // +0x62 is the repath countdown. While it is running the target point is
@@ -503,9 +511,9 @@ namespace orphen::ported::entity
     {
       // A random offset around the target: +/-1.0 horizontally and +/-0.25
       // vertically, all in hundredths.
-      const float offsetX = static_cast<float>(randomValue() % 200 - 100) / 100.0f;
-      const float offsetZ = static_cast<float>(randomValue() % 200 - 100) / 100.0f;
-      const float offsetY = static_cast<float>(randomValue() % 0x32 - 0x19) / 100.0f;
+      const float offsetX = static_cast<float>(roll(200u) - 100) / 100.0f;
+      const float offsetZ = static_cast<float>(roll(200u) - 100) / 100.0f;
+      const float offsetY = static_cast<float>(roll(0x32u) - 0x19) / 100.0f;
 
       // 0x780 ticks between repaths, halved to 0x3C0 when +0x1C8 is clear.
       entity.fadeRamp62 = entity.enemyFlags1c8 != 0 ? 0x780 : 0x3C0;
@@ -542,7 +550,7 @@ namespace orphen::ported::entity
       // Never pick a point below the floor under us: re-roll upward instead.
       if (goalY < entity.groundHeight4c)
       {
-        goalY = entity.groundHeight4c + static_cast<float>(randomValue() % 0x32 + 0x19) / 100.0f;
+        goalY = entity.groundHeight4c + static_cast<float>(roll(0x32u) + 0x19) / 100.0f;
       }
 
       entity.desiredFacing1a8 = std::atan2(goalZ - entity.positionZ24, goalX - entity.positionX20);
@@ -553,7 +561,7 @@ namespace orphen::ported::entity
     // about 63 degrees so a stuck actor works its way loose.
     if ((entity.collisionFlags0c & 0x202u) != 0)
     {
-      const float scatter = static_cast<float>(randomValue() % 0x274) / 10.0f;
+      const float scatter = static_cast<float>(roll(0x274u)) / 10.0f;
       const float wrapped = orphen::ported::script::FUN_00216690_wrapAngle(entity.desiredFacing1a8 + scatter);
       entity.facingRadians5c = wrapped;
       entity.desiredFacing1a8 = wrapped;
@@ -562,10 +570,34 @@ namespace orphen::ported::entity
     entity.facingRadians5c += FUN_0023a320_approach_angle(
         entity.facingRadians5c, entity.desiredFacing1a8, static_cast<float>(frameTicks) * kDAT_00354514_turnRate);
 
-    // The attack roll. Aligned within 45 degrees, in range, and at a similar
-    // height, then a 1-in-1000 style roll against +0x1C0 hands off to state 4.
-    // State 4 is not ported, so this is left out rather than sending the entity
-    // into a state that would do nothing; the condition is kept for the record.
+    // The attack roll, out of 1000 against +0x1C0: every frame for a leader and
+    // every other one for a clone. Then aligned within 45 degrees, between 0.6
+    // and 1.5 away, and level with a point half a unit above the target's feet.
+    // +0x1C2 doubles as the hit flash and the time until the next attack.
+    if (entity.alertState1c4 == 0 && entity.hitFlash1c2 == 0 && entity.targetSlot1a0 >= 0 &&
+        static_cast<std::size_t>(entity.targetSlot1a0) < kEntitySlotCount)
+    {
+      const OriginalEntity &target = pool.slot(static_cast<std::size_t>(entity.targetSlot1a0));
+      if (static_cast<std::int16_t>(target.staggerTimer12a) > 0 && (target.halfword04 & 0x10u) == 0 &&
+          roll(1000u) < entity.attackChance1c0)
+      {
+        const float dx = target.positionX20 - entity.positionX20;
+        const float dz = target.positionZ24 - entity.positionZ24;
+        const float bearing = std::atan2(dz, dx);
+        const float offset =
+            orphen::ported::script::FUN_00216690_wrapAngle(bearing - entity.facingRadians5c);
+        const float distance = std::sqrt(dx * dx + dz * dz);
+        const float rise = entity.positionY28 - (target.positionY28 + 0.5f);
+        if (-kDAT_0035451c_attackCone < offset && offset < kDAT_0035451c_attackCone &&
+            kDAT_00354520_attackNear < distance && distance < 1.5f && -0.5f < rise && rise < 0.5f)
+        {
+          FUN_00225bf0_set_state_and_animation(entity, 4, 0);
+          entity.desiredFacing1a8 = bearing;
+          entity.fadeRamp62 = 0x5A0;
+          return;
+        }
+      }
+    }
 
     // Drive forward along the facing, always.
     const float step = static_cast<float>(frameTicks) * kDAT_00354524_moveSpeed;
@@ -583,6 +615,72 @@ namespace orphen::ported::entity
     {
       entity.desiredDeltaY38 += kDAT_00354534_hoverUp;
     }
+  }
+
+  // 0x002CD880, type 0x62's state 4: turn to where the target was, then dive
+  // straight along that heading. It bites when it is within half its own scale,
+  // and gives up after 45 frames, on a wall, or if the target slips to one side.
+  void LAB_002cd880_enemy62_dive(OriginalEntity &entity, const ActorEnvironment &environment)
+  {
+    const float ticks = static_cast<float>(environment.frameTicks);
+    const float turn = FUN_0023a320_approach_angle(entity.facingRadians5c, entity.desiredFacing1a8,
+                                                   ticks * kDAT_00354538_diveTurnRate);
+    if (turn != 0.0f)
+    {
+      entity.facingRadians5c =
+          orphen::ported::script::FUN_00216690_wrapAngle(entity.facingRadians5c + turn);
+      return;
+    }
+
+    entity.fadeRamp62 = static_cast<std::uint16_t>(entity.fadeRamp62 - environment.frameTicks);
+    if (static_cast<std::int16_t>(entity.fadeRamp62) >= 0 && (entity.collisionFlags0c & 0x202u) == 0 &&
+        entity.targetSlot1a0 >= 0 && static_cast<std::size_t>(entity.targetSlot1a0) < kEntitySlotCount)
+    {
+      const OriginalEntity &target =
+          environment.entityPool->slot(static_cast<std::size_t>(entity.targetSlot1a0));
+      const float dx = target.positionX20 - entity.positionX20;
+      const float dz = target.positionZ24 - entity.positionZ24;
+      if (entity.scale14c * 0.5f < std::sqrt(dx * dx + dz * dz))
+      {
+        const float step = ticks * kDAT_0035453c_diveSpeed;
+        entity.desiredDeltaX30 += step * std::cos(entity.facingRadians5c);
+        entity.desiredDeltaZ34 += step * std::sin(entity.facingRadians5c);
+        return;
+      }
+      const float offset = orphen::ported::script::FUN_00216690_wrapAngle(
+          std::atan2(dz, dx) - entity.facingRadians5c);
+      if (-kDAT_0035451c_attackCone < offset && offset < kDAT_0035451c_attackCone)
+      {
+        FUN_00225bf0_set_state_and_animation(entity, 5, 7);
+        return;
+      }
+    }
+    FUN_00225bf0_set_state_and_animation(entity, 3, 2);
+    entity.fadeRamp62 = 0;
+    entity.hitFlash1c2 = 0x1E0;
+  }
+
+  // FUN_002cda00, type 0x62's state 5: the bite. Sweeps the animated hit volume
+  // until the clip ends, then 30 frames before the next attack.
+  void FUN_002cda00_enemy62_bite(OriginalEntity &entity, const ActorEnvironment &environment)
+  {
+    if ((entity.flags06 & 1u) == 0)
+    {
+      // 0x355E00, the one record state 0 loads for the type.
+      const auto record = environment.DAT_00354d6c_hitParameters != nullptr
+                              ? environment.DAT_00354d6c_hitParameters->FUN_00216078_record(
+                                    static_cast<std::int16_t>(entity.typeId00), 0)
+                              : std::nullopt;
+      if (record.has_value() && environment.hitTest != nullptr)
+      {
+        FUN_002148a8_swept_hit_test(entity, environment.currentSlot, *record, *environment.hitTest);
+      }
+      return;
+    }
+    FUN_00225bf0_set_state_and_animation(entity, 3, 2);
+    entity.fadeRamp62 = 0;
+    entity.hitFlash1c2 = 0x3C0;
+    FUN_00215e48_clear_hit_set(entity);
   }
 
   // FUN_002cdb28: the type 0x62 wing flap, driven straight onto four bones
@@ -743,8 +841,7 @@ namespace orphen::ported::entity
     const std::uint32_t handler = environment.dispatchTable->stateHandler(
         kPTR_FUN_00326660_enemy62States, kEnemy62StateCount, entity.state60);
 
-    const bool implemented =
-        entity.state60 == 0 || entity.state60 == 3 || entity.state60 == 6;
+    const bool implemented = entity.state60 <= 6;
     trace.recordStateDispatch(entity.typeId00, entity.state60, handler, implemented);
     if (entity.state60 == 0)
     {
@@ -753,6 +850,22 @@ namespace orphen::ported::entity
     else if (entity.state60 == 3)
     {
       FUN_002cd3a0_enemy62_chase(entity, environment);
+    }
+    else if (entity.state60 == 2)
+    {
+      // 0x002CD380: transfixed until the lure is gone. State 1 is a bare `jr ra`.
+      if (entity.alertState1c4 != 1)
+      {
+        entity.state60 = 3;
+      }
+    }
+    else if (entity.state60 == 4)
+    {
+      LAB_002cd880_enemy62_dive(entity, environment);
+    }
+    else if (entity.state60 == 5)
+    {
+      FUN_002cda00_enemy62_bite(entity, environment);
     }
     else if (entity.state60 == 6)
     {
@@ -881,7 +994,8 @@ namespace orphen::ported::entity
     // been blocked once -- by the walls either side of a cutscene pose, say --
     // the flags never came down again, so it counted to five standing on open
     // floor and stayed in state 6 for the rest of the scene.
-    const bool wasOnEntity = (entity.collisionFlags0c & 0x0100u) != 0;
+    const std::uint32_t previousFlags0c = entity.collisionFlags0c;
+    const bool wasOnEntity = (previousFlags0c & 0x0100u) != 0;
     entity.collisionFlags0c = 0;
 
     // FUN_002262c0's entity-vs-entity clamps, before the request is spent.
@@ -1483,6 +1597,8 @@ namespace orphen::ported::entity
     // wrote -1.200 into +0x4C while leaving him at the -1.500 the script
     // authored, and the next frame snaps him up.
     const float verticalDelta = entity.desiredDeltaY38;
+    // The workspace's own copy of +0x44, which the clamps below do not zero.
+    const float impactVelocity = entity.verticalVelocity44;
     if (verticalDelta > 0.0f)
     {
       const float before = entity.positionY28;
@@ -1538,6 +1654,28 @@ namespace orphen::ported::entity
 
     // :534-555, +0x2C, the drawn height.
     entity.collisionFlags0c = FUN_002262c0_ease_drawn_height(entity, entity.collisionFlags0c);
+
+    // :576-601, touchdown: +0x0C bit 0x800 for the one frame, and dust on
+    // surface kinds 0 and 3. The player's copy, with the notes on the speed
+    // gate, is at the end of OriginalPlayerController's physics. Scripts wait
+    // on the bit: s09_e015 hung on Sephy's drop into the tunnel without it.
+    if (static_cast<int>(impactVelocity * 128.0f) < -4 &&
+        (entity.collisionFlags0c & 0x10001u) != 0 && (previousFlags0c & 0x10001u) == 0 &&
+        (entity.flagWord6c & 0x01000000u) == 0)
+    {
+      const std::uint32_t surfaceKind = entity.flagWord6c >> 28;
+      if ((surfaceKind == 0 || surfaceKind == 3) && environment.DAT_00355a9c_dust != nullptr &&
+          environment.random)
+      {
+        constexpr float kDAT_0035246c_dustDrop = 0.15000000596046448f;
+        constexpr float kDAT_00352470_dustSize = 0.4000000059604645f;
+        environment.DAT_00355a9c_dust->FUN_00219af0_spawn_impact(
+            entity.positionX20, entity.positionZ24, entity.positionY28 - kDAT_0035246c_dustDrop,
+            kDAT_00352470_dustSize, entity.radius54, 0.0f, entity.radius54, 0x1E, 1, 5, 0,
+            surfaceKind != 0, environment.random);
+      }
+      entity.collisionFlags0c |= 0x0800u;
+    }
 
     entity.desiredDeltaX30 = 0.0f;
     entity.desiredDeltaZ34 = 0.0f;

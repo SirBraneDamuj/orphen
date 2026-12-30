@@ -550,6 +550,14 @@ workspace in `Scratchpad.bin`. `DAT_70000000` (scratchpad +0) minus `0x170` is
 corner heights and `ws+0x162` is the mask. A save state at a breakpoint answers
 a register question without needing the registers.
 
+## Touchdown: `+0x0C` bit `0x800`
+
+`FUN_002262C0:576-601` raises it for the one frame any entity comes down at
+5/128 or faster, was not grounded the frame before, and is not on a killing
+surface. Surface kinds 0 and 3 also get a ring of dust. Scripts wait on the bit
+(register 2 & `0x800`) for the player and for others: s09_e015, s09_e016,
+s01_e023, s05_e043, s05_e054, s11_e014. Both copies of the physics have it.
+
 ## Known open
 
 - **The liquid splash.** `FUN_002262C0` raises `+0x0C` bit `0x400` when an actor
