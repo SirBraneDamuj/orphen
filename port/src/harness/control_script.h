@@ -47,6 +47,9 @@
 //   set flag <id>              --set-event-flag, now
 //   set work <index> <value>   --set-work, now
 //   set hp <who> <n>           --enemy-hp, now (<who> is lead or slot:N)
+//   strike slot:N <n> [flags]  leave <n> damage on it (+0xBE; 0xFFFF is a
+//                              guarded hit) with the hit flags (+0xC2), for
+//                              the enemy's own code to take next frame
 //   place <slot> <x> <z> <h>   --place-slot from now on: +0x20, +0x24, +0x28
 //   unplace <slot>
 //   arm_stream <offset>        --arm-stream, now
@@ -165,6 +168,7 @@ namespace orphen::harness
       SetFlag,
       SetWork,
       SetHp,
+      Strike,
       Place,
       Unplace,
       ArmStream,

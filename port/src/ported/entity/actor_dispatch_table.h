@@ -120,6 +120,9 @@ namespace orphen::ported::entity
   constexpr std::uint32_t kPTR_FUN_003259e8_mimic82States = 0x003259E8;
   constexpr std::size_t kMimic82StateCount = 12;
 
+  // Type 0x85, s14_e038's leaper. Eleven handlers, then a null.
+  constexpr std::uint32_t kPTR_FUN_00325a68_leaper85States = 0x00325A68;
+  constexpr std::size_t kLeaper85StateCount = 11;
   // Type 0xA5, s14_e006's charger: eight handlers, then floats.
   constexpr std::uint32_t kPTR_FUN_00326620_chargerA5States = 0x00326620;
   constexpr std::size_t kChargerA5StateCount = 8;

@@ -2369,54 +2369,6 @@ namespace orphen::ported::entity
     // state 1 does, and is deferred with it: the original falls straight
     // through when the roll misses, publishing nothing, which is what this
     // does unconditionally.
-    // FUN_002F1420: spawn the type 0x11E marker on `owner`. A zero argument
-    // takes the default: `forward` half the owner's radius, `scale` 1.0,
-    // `lift` three quarters of its height. `watchState` is the owner state the
-    // marker stays up for.
-    void FUN_002f1420_spawn_guard_marker(const OriginalEntity &owner,
-                                         std::size_t ownerSlot,
-                                         const ActorEnvironment &environment,
-                                         float forward,
-                                         float scale,
-                                         float lift,
-                                         std::uint16_t watchState)
-    {
-      if (environment.entityPool == nullptr || environment.descriptors == nullptr)
-      {
-        return;
-      }
-      const std::size_t markerSlot =
-          environment.entityPool->FUN_00265e28_allocate_and_initialize(0x11E, *environment.descriptors);
-      if (markerSlot >= kEntitySlotCount)
-      {
-        return;
-      }
-      OriginalEntity &marker = environment.entityPool->slot(markerSlot);
-      marker.facingRadians5c = owner.facingRadians5c;
-      marker.halfword08 = static_cast<std::uint16_t>(marker.halfword08 | 0x4000u);
-      if (forward == 0.0f)
-      {
-        forward = owner.radius54 * 0.5f;
-      }
-      marker.positionX20 = forward * std::cos(owner.facingRadians5c) + owner.positionX20;
-      marker.positionZ24 = forward * std::sin(owner.facingRadians5c) + owner.positionZ24;
-      if (scale == 0.0f)
-      {
-        scale = 1.0f;
-      }
-      marker.scaleZ150 = scale;
-      marker.scale14c = scale;
-      if (lift == 0.0f)
-      {
-        lift = owner.height58 * 0.75f;
-      }
-      marker.positionY28 = owner.positionY28 + lift;
-      FUN_00225bc8_set_animation(marker, 1);
-      marker.state60 = watchState;
-      marker.guardMarkerTicks19c = 0x3C0;
-      marker.guardMarkerOwner198 = static_cast<std::int32_t>(ownerSlot);
-    }
-
     void FUN_0028bbe0_dummy8b_action(OriginalEntity &entity,
                                      std::size_t slot,
                                      const ActorEnvironment &environment,
@@ -2526,6 +2478,54 @@ namespace orphen::ported::entity
       view.currentAction0f = static_cast<std::uint8_t>(action);
     }
   } // namespace
+
+  // FUN_002F1420: spawn the type 0x11E marker on `owner`. A zero argument
+  // takes the default: `forward` half the owner's radius, `scale` 1.0,
+  // `lift` three quarters of its height. `watchState` is the owner state the
+  // marker stays up for.
+  void FUN_002f1420_spawn_guard_marker(const OriginalEntity &owner,
+                                       std::size_t ownerSlot,
+                                       const ActorEnvironment &environment,
+                                       float forward,
+                                       float scale,
+                                       float lift,
+                                       std::uint16_t watchState)
+  {
+    if (environment.entityPool == nullptr || environment.descriptors == nullptr)
+    {
+      return;
+    }
+    const std::size_t markerSlot =
+        environment.entityPool->FUN_00265e28_allocate_and_initialize(0x11E, *environment.descriptors);
+    if (markerSlot >= kEntitySlotCount)
+    {
+      return;
+    }
+    OriginalEntity &marker = environment.entityPool->slot(markerSlot);
+    marker.facingRadians5c = owner.facingRadians5c;
+    marker.halfword08 = static_cast<std::uint16_t>(marker.halfword08 | 0x4000u);
+    if (forward == 0.0f)
+    {
+      forward = owner.radius54 * 0.5f;
+    }
+    marker.positionX20 = forward * std::cos(owner.facingRadians5c) + owner.positionX20;
+    marker.positionZ24 = forward * std::sin(owner.facingRadians5c) + owner.positionZ24;
+    if (scale == 0.0f)
+    {
+      scale = 1.0f;
+    }
+    marker.scaleZ150 = scale;
+    marker.scale14c = scale;
+    if (lift == 0.0f)
+    {
+      lift = owner.height58 * 0.75f;
+    }
+    marker.positionY28 = owner.positionY28 + lift;
+    FUN_00225bc8_set_animation(marker, 1);
+    marker.state60 = watchState;
+    marker.guardMarkerTicks19c = 0x3C0;
+    marker.guardMarkerOwner198 = static_cast<std::int32_t>(ownerSlot);
+  }
 
   // FUN_0028b848 (0x0028b848), type 0x8B. Same shape as the other two
   // wrappers, with three cues of its own in front and a wider damage reaction

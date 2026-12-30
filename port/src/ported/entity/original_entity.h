@@ -542,6 +542,23 @@ namespace orphen::ported::entity
     std::int16_t chargerDustLife198 = 0;
     std::int8_t chargerDustKind19a = 0;
 
+    // Type 0x85 and its two effects (original_leaper.h).
+    std::int32_t leaperTarget19c = -1;        // +0x19C: whoever it is after, as a pool slot
+    float leaperAim1a0 = 0.0f;                // +0x1A0: the facing it turns toward
+    float leaperWord1a4 = 0.0f;               // +0x1A4: 0.03 from its first frame, never read
+    float leaperHomeX1a8 = 0.0f;              // +0x1A8/+0x1AC: where it goes back to
+    float leaperHomeZ1ac = 0.0f;
+    float leaperGoalX1b0 = 0.0f;              // +0x1B0/+0x1B4: where it is going now
+    float leaperGoalZ1b4 = 0.0f;
+    std::int16_t leaperGuardTicks1b8 = 0;
+    std::uint8_t leaperClosing1ba = 0;        // +0x1BA: on its way to bite
+    // Type 0x1B8, the ice burst: its reach and its light.
+    float iceBurstReach198 = 0.0f;
+    std::int16_t iceBurstLight1a4 = 0;
+    // Type 0x1B9, the shot.
+    float leaperShotSpeed19c = 0.0f;          // +0x19C: units per tick
+    float leaperShotPitch1a0 = 0.0f;
+
     // Type 0x192 as a swarm's rider (original_bug_swarm.h). +0x19A, its own
     // slot, is cursorTarget19a: that is what tells a rider from a cursor.
     std::array<float, 3> riderStep1a0{};      // +0x1A0/4/8: x, z, height per tick

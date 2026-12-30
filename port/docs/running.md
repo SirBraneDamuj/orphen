@@ -130,7 +130,10 @@ Items, spells and hit points are not covered.
   from the state of the one it follows; the finale adds the three "route
   finished" flags. The tomb has a copy per route: s09_e012/e014,
   s09_e022/e024 and s09_e032/e034.
-- Not every scene is a moment. Fights between two field scenes are left out.
+- Fights are moments too, each after the scene that starts it (`sephy:rani`,
+  then `sephy:sephy-alone`). A won fight raises `0x7CF + N` for s14_eN, which is
+  up at every later moment but not in the fight itself. Where a fight sits
+  between two moments is read from the scripts, not played.
 
 Checked by starting at one moment and letting the scripts run to the next:
 `tomb` to `bridge`, `corridor` to `after-corridor` and `bridge-2` to `lodge-2`
@@ -139,7 +142,7 @@ leave the flags the table says. The rest is read from the scripts only.
 ### The story map: `--story-map`
 
 The same table as a chart: the prologue, the three routes side by side, and the
-finale they join into, with boss fights in red. `--story-map` opens it at
+finale they join into, with fights in red. `--story-map` opens it at
 launch; `F6`, or STORY MAP in the fly view's SCENE menu, opens it at any time.
 The game is paused and silent under it.
 
@@ -154,8 +157,8 @@ A click is not a warp. It rebuilds the runtime in place, as if the port had been
 launched with that `--route`, so nothing of the old scene is left. Items, levels
 and progress in the running game are lost. The control script's
 `route <route>:<moment>` does the same thing headless: after 400 frames, all 140
-moments started one after another in one process had the same entities as 140
-separate launches.
+moments there were then, started one after another in one process, had the same
+entities as 140 separate launches.
 
 ## Controls
 

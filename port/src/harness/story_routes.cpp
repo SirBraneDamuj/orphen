@@ -24,8 +24,14 @@ namespace orphen::harness
     // A route's end raises 0x759, 0x763 or 0x76D and offers another game with
     // the flags kept. With all three up the ship leads to the finale instead.
     //
-    // Fights between two field scenes are left out: s05_e058, for one, goes to
-    // s05_e052 by way of s14_e053.
+    // A field scene starts a fight with opcode 0x8E, scene_change(N), and the
+    // fight's own script raises 0x7CF + N when it is won, then goes back. Two
+    // raise another's: s14_e037 has s14_e011's and s14_e051 has s14_e050's. The
+    // bosses that lead to the spell scene (s14_e031) raise none.
+    //
+    // Left out because no route leads to them: the second lines to s14_e019
+    // (s04_e012), s14_e024..e026 (s09_e020, a rematch) and s14_e025 (s10_e012,
+    // s10_e021, behind 0x50E), and s01_e024's s14_e045.
     static const std::vector<StoryRoute> routes{
         {"start", "The voyage", "", {},
          {
@@ -46,6 +52,8 @@ namespace orphen::harness
               "s14_e002", "s01_e013", usual(), {0x524, 0x527, 0x561}, {}},
              {"forest", "Stormy Woods", "ashore with Magnus and Sephy, looking for shelter",
               "s03_e001", "s01_e013", at(0.0f, -22.0f, 2.0f), {0x7CC}, {}},
+             {"gate-guards", "Gate Guards", "Sephy and the statues at the gate",
+              "s14_e003", "s03_e001", usual(), {0x564, 0x565, 0x566, 0x567}, {}, {0x7D2}},
              {"ruins", "Old Tower", "inside the tower, out of the rain",
               "s05_e011", "s03_e001", at(0.0f, -6.6f, 1.0f), {}, {}},
              {"lifts", "Tower Lifts", "the second floor",
@@ -55,21 +63,27 @@ namespace orphen::harness
              {"upper-floor", "Upper Floor", "the floor below the gears",
               "s05_e019", "s05_e018", at(6.5f, 0.0f, -3.0f), {}, {}},
              {"gears", "Gear Room", "the gear room fight",
-              "s14_e004", "s05_e019", usual(), {}, {}},
+              "s14_e004", "s05_e019", usual(), {}, {}, {0x7D3}},
              {"tower-top", "Tower Top", "the top floor and the first Crystal Egg",
               "s05_e012", "s05_e019", at(5.0f, 0.0f, 0.0f), {}, {}},
              {"drawbridge", "Drawbridge", "the storm is gone, and so is the water",
               "s03_e005", "s05_e012", at(-0.052f, -16.132f, 4.049f), {0x572}, {}},
              {"blossoms", "Blossoms", "the path towards the Thousand Year Tree",
               "s03_e002", "s03_e005", at(-0.75f, 7.75f, 0.5f), {}, {}},
+             {"flock", "The Flock", "a flock over the water",
+              "s14_e005", "s03_e002", usual(), {}, {}, {0x7D4}},
              {"ice", "Frozen Path", "a jump into winter",
               "s03_e006", "s03_e002", at(-23.937f, 4.499f, 2.674f), {}, {}},
+             {"frozen-floor", "Frozen Floor", "the fight on the ice",
+              "s14_e032", "s03_e006", usual(), {0x88F}, {}, {0x7EF}},
              {"maze", "Night Maze", "a jump into the middle of the night",
               "s03_e003", "s03_e006", at(-9.249f, 4.25f, 2.5f), {}, {}},
              {"rufus", "Rufus' Story", "Sephy tells Magnus about Rufus",
               "s08_e015", "s03_e003", floor(0x1), {}, {}},
              {"pit", "Volcan's Pit", "Volcan, Dortin and the keyhole",
               "s08_e011", "s08_e015", at(14.5f, 25.5f, 15.0f), {}, {}},
+             {"swarm", "Bug Swarm", "the bugs in the pit",
+              "s14_e006", "s08_e011", usual(), {}, {}, {0x7D5}},
              {"traps", "Trap Room", "the swinging traps",
               "s08_e012", "s08_e011", at(-2.535f, 6.612f, 15.0f), {0x585}, {}},
              {"corridor-boss", "Horned Beast", "the boss at the end of the corridor",
@@ -90,12 +104,20 @@ namespace orphen::harness
               "s09_e016", "s09_e015", at(-1.0f, 9.0f, 4.0f), {0x58C}, {}},
              {"cleo", "Cleo & Jado", "Cleo is back, with Jado in tow",
               "s09_e017", "s09_e016", at(20.343f, -3.045f, 17.747f), {}, {}},
+             {"old-hall", "Old Hall", "the first ambush in the secret way",
+              "s14_e011", "s09_e017", usual(), {}, {}, {0x7DA}},
+             {"old-hall-2", "Old Hall 2", "the second ambush there",
+              "s14_e037", "s09_e017", usual(), {}, {}, {0x7DA}},
              {"trap-halls", "Trap Halls", "the party goes one at a time",
               "s10_e012", "s09_e017", at(4.0f, 18.0f, 9.0f), {}, {}},
+             {"plants", "Plant Ambush", "Orphen alone against the plants",
+              "s14_e012", "s10_e012", usual(), {}, {}, {0x7DB}},
              {"cages", "Linked Cages", "the cages on the big chains",
               "s10_e013", "s10_e012", at(28.0f, 10.0f, 8.0f), {}, {}},
              {"rani", "Finding Rani", "Rani, Jado and what Quaris did",
               "s10_e014", "s10_e013", at(1.0f, 21.0f, 1.8f), {}, {}},
+             {"sephy-alone", "Sephy Alone", "Sephy against the fire thrower",
+              "s14_e038", "s10_e014", usual(), {0x596}, {}, {0x7F5}},
              {"staircase", "Treasure Gate", "outside again, looking for the treasure chamber",
               "s11_e011", "s10_e014", at(-18.0f, 0.0f, 21.0f), {}, {}},
              {"treasure", "Treasury", "the treasure chamber, and Quaris",
@@ -120,10 +142,18 @@ namespace orphen::harness
               "s05_e022", "s05_e021", at(6.5f, 0.0f, 2.5f), {0x5AB}, {}},
              {"switches", "Sand Switches", "which one is it?",
               "s05_e027", "s05_e026", at(-6.5f, 0.0f, 20.0f), {}, {}},
+             {"sand-fight", "Pillar Hall", "the fight among the pillars, after the switches",
+              "s14_e056", "s05_e027", usual(), {0x5AC, 0x5B0}, {}, {0x807}},
              {"search", "Lost Magnus", "Magnus has not come back",
               "s05_e021", "s05_e027", at(3.319f, -4.326f, 0.0f), {0x5AD}, {}},
+             {"golems", "Stone Golems", "two fire throwers and their guards, on the way back up",
+              "s14_e055", "s05_e022", usual(), {0x5AF}, {}, {0x806}},
+             {"rescue", "Under the Sand", "Orphen and Sephy go down after Magnus",
+              "s14_e046", "s05_e027", usual(), {0x5AE}, {}, {0x7FD}},
              {"buried", "Dug Out", "s04_e031, after the s14_e046 battle",
               "s04_e031", "s05_e027", at(-17.994f, 0.039f, 1.0f), {0x7FD}, {}},
+             {"worms", "Sand Worms", "worms in the dark",
+              "s14_e050", "s04_e031", usual(), {0x5B4, 0x5B6}, {}, {0x801}},
              {"final", "Quaris", "the last boss of this route",
               "s14_e027", "s04_e031", usual(), {0x5B6}, {}},
              {"epilogue", "Epilogue", "back at the lodge with the egg",
@@ -139,8 +169,12 @@ namespace orphen::harness
               "s05_e051", "s01_e013", at(4.655f, 3.539f, 0.0f), {0x7CC}, {}},
              {"library", "Tower Library", "the Tower of Wisdom and the book about the egg",
               "s05_e058", "s05_e051", at(7.0f, 0.0f, 1.0f), {0x5C8, 0x5CC}, {}},
+             {"library-fight", "Tower Guards", "the fight in the library",
+              "s14_e053", "s05_e058", usual(), {0x5C9, 0x5CA}, {}, {0x804}},
              {"statues", "Stone Eyes", "the statues that must not see you",
               "s05_e052", "s05_e058", at(-7.0f, 0.0f, 1.0f), {0x5CA}, {}},
+             {"statue-room", "Living Statues", "the fight among the statues",
+              "s14_e054", "s05_e052", usual(), {}, {}, {0x805}},
              {"wheel", "Roulette Wheel", "lining up the gates",
               "s05_e053", "s05_e052", at(-7.0f, 0.0f, 0.0f), {}, {}},
              {"flooded", "Flooded Floor", "the library is under water",
@@ -151,8 +185,12 @@ namespace orphen::harness
               "s05_e054", "s12_e002", at(4.776f, 0.029f, 0.0f), {}, {}},
              {"graveyard", "Ship Graves", "the ship graveyard",
               "s01_e021", "s05_e054", at(-6.0f, 13.5f, 2.5f), {0x5CF}, {}},
+             {"deck-flock", "Deck Fight", "a flock on the wrecks",
+              "s14_e007", "s01_e021", usual(), {0x5D2}, {}, {0x7D6}},
              {"loot", "Haunted Ship", "look at all this loot",
               "s01_e022", "s01_e021", at(-7.692f, 2.796f, -13.13f), {0x5D2}, {}},
+             {"hold-fight", "Haunted Hold", "the fight below deck",
+              "s14_e034", "s01_e022", usual(), {0x5D4}, {}, {0x7F1}},
              {"same-ship", "The Same Ship", "the ship Orphen came on, aged",
               "s01_e023", "s01_e022", at(11.499f, 6.099f, 0.449f), {0x5D4}, {}},
              {"azel", "Azel's Grave", "was that a ghost?",
@@ -163,6 +201,8 @@ namespace orphen::harness
               "s12_e002", "s08_e013", at(0.0f, 0.0f, 0.0f), {0x5DF}, {}},
              {"webs", "Spider Webs", "the way to the spider",
               "s08_e013", "s12_e002", at(0.0f, 0.0f, 0.0f), {}, {}},
+             {"ruins-fight", "Overgrown Ruin", "the fight on the way to the spider",
+              "s14_e033", "s08_e013", usual(), {}, {}, {0x7F0}},
              {"spider", "The Spider", "the boss in the web",
               "s14_e025", "s08_e013", usual(), {0x5E0, 0x7F0}, {}},
              {"jado", "Jado", "under the tomb: an old woman and a witch",
@@ -177,10 +217,16 @@ namespace orphen::harness
               "s09_e011", "s09_e022", at(-5.185f, -4.37f, -5.75f), {0x6AC, 0x781, 0x785}, {}},
              {"cemetery", "Cemetery", "where Rani looks after the graves",
               "s03_e004", "s09_e011", at(-3.0f, -7.0f, 1.0f), {0x6AD}, {}},
+             {"zeus-alone", "I See You!", "Zeus and a flock",
+              "s14_e014", "s03_e004", usual(), {0x5E6, 0x5E7}, {}, {0x7DD}},
+             {"jetty", "The Jetty", "the fight on the boards by the water",
+              "s14_e039", "s03_e004", usual(), {}, {}, {0x7F6}},
              {"wall", "Along the Wall", "Rani goes no further",
               "s05_e015", "s03_e004", at(-0.663f, 5.504f, 0.0f), {0x5E6, 0x5E7, 0x5E8}, {}},
              {"three-doors", "Three Doors", "the doors that need all three of them",
               "s04_e011", "s05_e015", floor(0x1), {0x5EA}, {}},
+             {"walkway", "The Walkway", "the fight over the water",
+              "s14_e019", "s04_e011", usual(), {}, {}, {0x7E2}},
              {"lab", "The Lab", "Quaris' laboratory",
               "s05_e055", "s04_e011", floor(0x1), {}, {}},
              {"iron-balls", "Iron Balls", "one at a time past the iron balls",
@@ -203,10 +249,14 @@ namespace orphen::harness
               "s12_e002", "s09_e022", at(0.0f, 0.0f, 0.0f), {0x70D, 0x785}, {}},
              {"chase", "The Chase", "there she is!",
               "s05_e061", "s12_e002", at(-0.135f, -6.033f, 0.75f), {}, {}},
+             {"sand-worms", "Sand Worms", "worms under the hanging lamps",
+              "s14_e043", "s05_e061", usual(), {0x606}, {}, {0x7FA}},
              {"quicksand", "Moving Sand", "the sand is moving",
               "s05_e065", "s05_e061", at(6.417f, -0.057f, 2.862f), {0x606}, {}},
              {"sand-floor", "Sand Floor", "the floor above it",
               "s05_e064", "s05_e065", at(-6.5f, 0.0f, 5.0f), {}, {}},
+             {"dunes", "Orphen Alone", "Orphen alone in the sand",
+              "s14_e020", "s05_e064", usual(), {}, {}, {0x7E3}},
              {"sand-puzzle", "Sand Puzzle", "one more device in the way",
               "s05_e066", "s05_e064", at(6.5f, 0.0f, 5.0f), {0x5AC}, {}},
              {"truth", "The Truth", "who Azel is, and who Jado is",
@@ -215,8 +265,12 @@ namespace orphen::harness
               "s12_e002", "s05_e062", at(0.0f, 0.0f, 0.0f), {0x605}, {}},
              {"after-jado", "After Jado", "across the water",
               "s06_e031", "s12_e002", at(0.0f, 0.0f, 0.0f), {}, {0x780, 0x781, 0x782, 0x784, 0x785}},
+             {"lava", "Lava Shore", "the fight beside the lava",
+              "s14_e017", "s06_e031", usual(), {0x60E}, {}, {0x7E0}},
              {"jado-den", "Jado's Den", "nowhere left to run",
               "s06_e041", "s06_e031", floor(0x1), {0x60E, 0x60F, 0x610}, {}},
+             {"lava-golem", "Lava Golem", "a fire thrower beside the lava",
+              "s14_e041", "s06_e041", usual(), {0x61B}, {}, {0x7F8}},
              {"final", "Hell Beast", "the last boss of this route",
               "s14_e028", "s06_e041", usual(), {0x618, 0x619}, {}},
              {"epilogue", "Epilogue", "back at the lodge",
@@ -232,8 +286,16 @@ namespace orphen::harness
               "s07_e011", "s01_e013", at(-4.0f, 13.6f, -2.0f), {0x7CC}, {}},
              {"music-machine", "Music Machine", "the thing that was making the music",
               "s06_e011", "s07_e011", at(0.0f, -51.0f, 0.05f), {}, {}},
+             {"waterfall", "The Waterfall", "the fight by the waterfall",
+              "s14_e008", "s06_e011", usual(), {0x636, 0x639}, {}, {0x7D7}},
+             {"waterfall-2", "Waterfall 2", "the second fight there",
+              "s14_e035", "s06_e011", usual(), {0x637, 0x847}, {}, {0x7F2}},
              {"riverbed", "Boulder River", "crossing the river, and somebody in the dark",
               "s07_e021", "s06_e011", at(11.0f, -5.5f, 29.8f), {}, {}},
+             {"river-fight", "River Ambush", "the first fight on the river path",
+              "s14_e009", "s07_e021", usual(), {0x849}, {}, {0x7D8}},
+             {"river-fight-2", "River Ambush 2", "the second fight on the river path",
+              "s14_e036", "s07_e021", usual(), {0x84A}, {}, {0x7F3}},
              {"song", "The Song", "the song from far away",
               "s04_e021", "s07_e021", at(-14.885f, 1.031f, 15.0f), {0x640, 0x641, 0x642}, {}},
              {"calling", "It Calls Me", "Mar has to go",
@@ -256,8 +318,12 @@ namespace orphen::harness
               "s08_e021", "s09_e032", at(0.0f, 7.0f, 0.0f), {0x782, 0x786}, {}},
              {"frozen-lake", "Frozen Lake", "winter at last",
               "s02_e001", "s08_e021", at(-0.009f, -57.107f, 9.5f), {}, {}},
+             {"snow", "Snow Fight", "the fight on the lake shore",
+              "s14_e016", "s02_e001", usual(), {0x84D}, {}, {0x7DF}},
              {"thin-ice", "Thin Ice", "only Mar is light enough",
               "s02_e003", "s02_e001", at(-24.75f, -9.75f, 1.399f), {0x657}, {0x786}},
+             {"mar-alone", "Mar Alone", "Mar alone on the ice",
+              "s14_e040", "s02_e003", usual(), {0x84E}, {}, {0x7F7}},
              {"frozen-gate", "Frozen Gate", "the drawbridge is frozen solid",
               "s02_e002", "s02_e003", at(21.75f, -11.25f, 1.0f), {0x658}, {}},
              {"jump-back", "Jump Back", "out of winter again",
@@ -266,16 +332,22 @@ namespace orphen::harness
               "s05_e041", "s02_e004", at(0.0f, 7.964f, 2.0f), {0x655}, {}},
              {"tower-2", "Second Floor", "up the music tower",
               "s05_e045", "s05_e041", floor(0x2), {0x65E, 0x660}, {}},
+             {"tower-fight", "Tower Plants", "plants in the music tower",
+              "s14_e047", "s05_e045", usual(), {0x84F}, {}, {0x7FE}},
              {"slow-maze", "Slow Maze", "the music runs away; walk slowly",
               "s05_e042", "s05_e045", floor(0x1), {}, {}},
              {"follow-me", "Follow Me", "the thing that shows the order",
               "s05_e043", "s05_e042", floor(0x1), {0x662}, {}},
              {"tower-5", "Fifth Floor", "further up the music tower",
               "s05_e046", "s05_e043", floor(0x2), {0x663, 0x664}, {}},
+             {"tower-fight-2", "Tower Golem", "a fire thrower in the music tower",
+              "s14_e051", "s05_e046", usual(), {0x850}, {}, {0x801}},
              {"jado-song", "Jado's Song", "Jado, and what the song keeps asleep",
               "s05_e044", "s05_e046", floor(0x1), {}, {}},
              {"crossing", "The Crossing", "back where the song was heard",
               "s04_e021", "s05_e044", floor(0x1), {0x65F}, {}},
+             {"bridge-boss", "Bridge Boss", "the boss on the crossing",
+              "s14_e042", "s04_e021", usual(), {0x851}, {}},
              {"mother", "Mother's Song", "Quaris, and the evil spirit",
               "s05_e016", "s04_e021", floor(0x1), {}, {}},
              {"tomb-tremors", "Tremors", "the tomb; the music machine has to be mended",
@@ -288,8 +360,16 @@ namespace orphen::harness
               "s08_e022", "s09_e032", at(0.0f, 7.0f, 0.0f), {0x780, 0x786}, {}},
              {"tunnel", "Monster Tunnel", "Mar plays; Jado's family curse",
               "s06_e061", "s08_e022", at(-32.436f, -29.993f, 4.0f), {}, {}},
+             {"tunnel-alone", "Mar in Tunnel", "Mar alone in the tunnel",
+              "s14_e044", "s06_e061", usual(), {0x675, 0x853}, {}, {0x7FB}},
+             {"tunnel-fight", "Tunnel Fight", "the whole party in the tunnel",
+              "s14_e048", "s06_e061", usual(), {0x676, 0x854}, {}, {0x7FF}},
              {"darkness", "In the Dark", "nobody can see a thing",
               "s10_e011", "s06_e061", at(1.0f, 2.0f, 11.0f), {0x675, 0x676, 0x677}, {0x780, 0x782, 0x784, 0x785, 0x786}},
+             {"dark-hall", "The Dark Hall", "the first fight in the dark",
+              "s14_e049", "s10_e011", usual(), {0x855, 0x89B}, {}, {0x800}},
+             {"lava-pools", "Lava Pools", "a fire thrower between the pools",
+              "s14_e052", "s10_e011", usual(), {0x856}, {}, {0x803}},
              {"torch", "The Torch", "there is a big torch over here",
               "s10_e031", "s10_e011", at(-9.0f, -12.0f, 0.0f), {0x67E}, {}},
              {"final", "The Demon", "the last boss of this route",
@@ -418,12 +498,21 @@ namespace orphen::harness
         {
           std::erase(start.flags, flag);
         }
-        for (const std::uint32_t flag : route.moments[index].raised)
+        const auto raise = [&start](const std::vector<std::uint32_t> &flags)
         {
-          if (std::find(start.flags.begin(), start.flags.end(), flag) == start.flags.end())
+          for (const std::uint32_t flag : flags)
           {
-            start.flags.push_back(flag);
+            if (std::find(start.flags.begin(), start.flags.end(), flag) == start.flags.end())
+            {
+              start.flags.push_back(flag);
+            }
           }
+        };
+        raise(route.moments[index].raised);
+        // Not for the moment itself: that fight is still to be won.
+        if (&route.moments[index] != start.moment)
+        {
+          raise(route.moments[index].won);
         }
       }
     };

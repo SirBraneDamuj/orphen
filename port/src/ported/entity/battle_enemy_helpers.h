@@ -180,6 +180,46 @@ namespace orphen::ported::entity::battle_enemy
     entity.maxHitPoints128 = signedByte(record->byte06);
   }
 
+  // FUN_00249520(self, record, victim): one attacker at a time per party member.
+  // The slot of whoever is on this one already, or 0 after claiming it. The
+  // halfword is 0x0031D39E + victim.+0x95 * 100.
+  inline std::uint32_t claimWord(const OriginalEntity &victim)
+  {
+    return static_cast<std::uint32_t>(0x0031D39C + static_cast<std::int8_t>(victim.byte95) * 100);
+  }
+  inline std::uint16_t FUN_00249520_claim(std::size_t slot,
+                                          const OriginalEntity &victim,
+                                          const ActorEnvironment &environment)
+  {
+    if (!environment.DAT_0031d3c8_battleTableWord || !environment.DAT_0031d3c8_setBattleTableWord)
+    {
+      return 0;
+    }
+    const std::uint32_t word = environment.DAT_0031d3c8_battleTableWord(claimWord(victim));
+    if ((word >> 16) != 0)
+    {
+      return static_cast<std::uint16_t>(word >> 16);
+    }
+    environment.DAT_0031d3c8_setBattleTableWord(
+        claimWord(victim), word | (static_cast<std::uint32_t>(slot & 0xFFu) << 16));
+    return 0;
+  }
+  // FUN_002495A0(self, victim): let go of it, if the claim is this one's.
+  inline void FUN_002495a0_release(std::size_t slot,
+                                   const OriginalEntity &victim,
+                                   const ActorEnvironment &environment)
+  {
+    if (!environment.DAT_0031d3c8_battleTableWord || !environment.DAT_0031d3c8_setBattleTableWord)
+    {
+      return;
+    }
+    const std::uint32_t word = environment.DAT_0031d3c8_battleTableWord(claimWord(victim));
+    if ((word >> 16) == (slot & 0xFFu))
+    {
+      environment.DAT_0031d3c8_setBattleTableWord(claimWord(victim), word & 0xFFFFu);
+    }
+  }
+
   // FUN_00265E28 against the environment's pool. kEntitySlotCount when full.
   inline std::size_t allocate(std::int32_t type, const ActorEnvironment &environment)
   {

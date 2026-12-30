@@ -46,6 +46,8 @@ namespace orphen::harness
     StoryArrival arrival;
     std::vector<std::uint32_t> raised;
     std::vector<std::uint32_t> cleared;
+    // A fight's: up from here on, but not while it is being fought.
+    std::vector<std::uint32_t> won = {};
 
     bool battle() const { return scene.starts_with("s14"); }
   };

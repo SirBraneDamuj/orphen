@@ -374,6 +374,18 @@ namespace orphen::harness
           fail(path, line, "usage: set flag <id> | set work <index> <value> | set hp <who> <n>");
         }
       }
+      else if (verb == "strike")
+      {
+        arity(3, 4, "strike slot:N <damage> [flags]");
+        command.kind = Kind::Strike;
+        command.condition.subject.target = parseTarget(path, line, word[1]);
+        if (command.condition.subject.target.kind != ScenarioTarget::Kind::Slot)
+        {
+          fail(path, line, "strike takes slot:N");
+        }
+        command.value = parseUnsigned(path, line, word[2]);
+        command.index = word.size() == 4 ? parseUnsigned(path, line, word[3]) : 0;
+      }
       else if (verb == "place")
       {
         arity(5, 5, "place <slot> <x> <z> <height>");
@@ -572,6 +584,10 @@ namespace orphen::harness
       return true;
     case Kind::SetHp:
       runtime.controlSetHp(command.condition.subject.target, command.value);
+      return true;
+    case Kind::Strike:
+      runtime.controlStrike(static_cast<std::size_t>(command.condition.subject.target.value),
+                            command.value, command.index);
       return true;
     case Kind::Place:
       runtime.controlPlace(static_cast<int>(command.index),

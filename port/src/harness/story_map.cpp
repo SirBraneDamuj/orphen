@@ -91,6 +91,21 @@ namespace orphen::harness
     if (current_.has_value())
     {
       const auto &moments = routes[current_->route].moments;
+      // A fight goes back to the scene it was started from. Unless the story
+      // says that is the next moment, it is the one before the fight.
+      const auto &left = moments[current_->moment];
+      const bool ahead = current_->moment + 1 < moments.size() && moments[current_->moment + 1].scene == scene;
+      if (left.battle() && left.from == scene && !ahead)
+      {
+        for (std::size_t back = current_->moment; back-- > 0;)
+        {
+          if (moments[back].scene == scene)
+          {
+            current_->moment = back;
+            return;
+          }
+        }
+      }
       for (std::size_t next = current_->moment + 1; next < moments.size(); ++next)
       {
         if (moments[next].scene == scene)

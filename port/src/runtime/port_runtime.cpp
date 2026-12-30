@@ -12,6 +12,7 @@
 #include "ported/entity/original_hit_test.h"
 #include "ported/entity/original_battle_logo.h"
 #include "ported/entity/original_field_hp_gauge.h"
+#include "ported/entity/original_element_object.h"
 #include "ported/entity/original_health_bar.h"
 #include "ported/entity/original_summon_stage.h"
 #include "ported/entity/entity_path_follow.h"
@@ -718,6 +719,19 @@ namespace orphen::port
       DAT_00355b74_hitSparks_.FUN_002206a8_spawn(victim, sourceSide,
                                                  [this] { return FUN_00216868_random(); });
     };
+
+    if (DAT_003555d3_groupEScene_)
+    {
+      environment.FUN_00265e28_spawn_burst = [this](float scale, float x, float z, float height)
+      {
+        // Not actorEnvironment(): that rebuilds the hit test environment this
+        // very function lives in. The spawn needs these two and no more.
+        orphen::ported::entity::ActorEnvironment spawn;
+        spawn.entityPool = &entityPool_;
+        spawn.descriptors = &descriptorTable_;
+        orphen::ported::entity::FUN_002d6ce0_spawn_burst(scale, scale, 1, x, z, height, spawn);
+      };
+    }
 
     // FUN_002d5630, the segmented health bar. The two type 0x68 entities it
     // drives are pool slots 2 and 3, built by loadSceneForCurrentMap.

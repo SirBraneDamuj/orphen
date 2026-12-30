@@ -10,6 +10,7 @@
 #include "ported/entity/original_flock_enemies.h"
 #include "ported/entity/original_bug_swarm.h"
 #include "ported/entity/original_charger.h"
+#include "ported/entity/original_leaper.h"
 #include "ported/entity/original_leki.h"
 #include "ported/entity/original_corridor_boss.h"
 #include "ported/entity/original_bubble_effect.h"
@@ -9119,6 +9120,9 @@ namespace orphen::ported::entity
     case kFUN_002d1050_pendulum:   // type 0x5F, s08_e012's swinging blades
     case kFUN_002d1290_crusher:    // type 0x60, s10_e012's dropping blocks
     case kFUN_002d1570_dart:       // type 0x61, s10_e014's darts
+    case kFUN_002850b8_leaper85:   // type 0x85, s14_e038's leaper
+    case kFUN_00286158_iceBurst:   // type 0x1B8, what an ice hit on it sets off
+    case kFUN_00286350_leaperShot: // type 0x1B9, its shot
     case kFUN_00283830_enemy83:    // type 0x83, the s14_e032 ice cross
     case kFUN_00284ca0_iceShard:   // type 0xDC, the shard it fires
     case kFUN_0028d560_enemy8d:    // type 0x8D, the s14_e032 grabber
@@ -9362,6 +9366,12 @@ namespace orphen::ported::entity
       return "FUN_002d1290 (crusher 0x60)";
     case kFUN_002d1570_dart:
       return "FUN_002d1570 (dart 0x61)";
+    case kFUN_002850b8_leaper85:
+      return "FUN_002850b8 (leaper 0x85)";
+    case kFUN_00286158_iceBurst:
+      return "FUN_00286158 (leaper's burst 0x1B8)";
+    case kFUN_00286350_leaperShot:
+      return "FUN_00286350 (leaper's shot 0x1B9)";
     case kFUN_00283830_enemy83:
       return "FUN_00283830 (ice cross 0x83)";
     case kFUN_00284ca0_iceShard:
@@ -9651,6 +9661,15 @@ namespace orphen::ported::entity
         break;
       case kFUN_002d1570_dart:
         FUN_002d1570_dart(entity, slot, slotEnvironment);
+        break;
+      case kFUN_002850b8_leaper85:
+        FUN_002850b8_leaper_85(entity, slot, slotEnvironment, trace);
+        break;
+      case kFUN_00286158_iceBurst:
+        FUN_00286158_ice_burst(entity, slot, slotEnvironment);
+        break;
+      case kFUN_00286350_leaperShot:
+        FUN_00286350_leaper_shot(entity, slot, slotEnvironment);
         break;
       case 0x002D9C88u:
         FUN_002d9c88_cast_marker(entity, slot, slotEnvironment);

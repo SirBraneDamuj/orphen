@@ -141,6 +141,14 @@ namespace orphen::ported::entity
   // stands up when a type 0x8B enters state 9. It keeps its owner's facing,
   // plays animation 1 into 0, and once its 0x3C0-tick minimum is spent and
   // the owner has left the state it was spawned for, plays 2 and frees itself.
+  void FUN_002f1420_spawn_guard_marker(const OriginalEntity &owner,
+                                       std::size_t ownerSlot,
+                                       const ActorEnvironment &environment,
+                                       float forward,
+                                       float scale,
+                                       float lift,
+                                       std::uint16_t watchState);
+
   void FUN_002f1558_guard_marker(OriginalEntity &entity,
                                  std::size_t slot,
                                  const ActorEnvironment &environment);

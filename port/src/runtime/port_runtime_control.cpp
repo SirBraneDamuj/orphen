@@ -190,6 +190,21 @@ namespace orphen::port
               << " -- a harness probe, not something the game does here.\n";
   }
 
+  void PortRuntime::controlStrike(std::size_t slot, std::uint32_t damage, std::uint32_t flags)
+  {
+    if (slot >= entityPool_.slotCount())
+    {
+      std::cout << "[script] strike: slot " << slot << " is out of range\n";
+      return;
+    }
+    auto &entity = entityPool_.slot(slot);
+    entity.pendingDamageBe = static_cast<std::uint16_t>(damage);
+    entity.hitFlagsC2 = static_cast<std::uint16_t>(flags);
+    std::cout << "[strike] slot " << slot << " type 0x" << std::hex << entity.typeId00 << std::dec
+              << " damage " << static_cast<std::int16_t>(damage)
+              << " -- a harness probe, not something the game does here.\n";
+  }
+
   void PortRuntime::controlPlace(int slot, const orphen::ported::psm2::Vec3 &position)
   {
     controlUnplace(slot);

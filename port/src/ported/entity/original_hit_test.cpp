@@ -39,6 +39,10 @@ namespace orphen::ported::entity
 
     // DAT_0035217c, read out of eeMemory.bin: pi.
     constexpr float kDAT_0035217c_guardFacing = 3.14159202575683594f;
+    // The burst on a party member who is hit: smallest scale, and how far up
+    // the body.
+    constexpr float kDAT_00352180_burstScaleFloor = 0.300000012f;
+    constexpr float kDAT_00352184_burstHeight = 0.699999988f;
 
     // FUN_0030bd20, float -> int truncation toward zero.
     int FUN_0030bd20_trunc(float value) { return static_cast<int>(value); }
@@ -261,12 +265,17 @@ namespace orphen::ported::entity
         environment.FUN_002206a8_spawn_hit_sparks(victim, sparkSourceSide);
       }
 
-      // Reaction 0x1E suppresses the follow-up, and the follow-up itself --
-      // FUN_00265e28(0x122), the blood puff a party member throws -- is gated
-      // on DAT_003555D3, which is zero in both EE dumps. Not ported: it needs a
-      // type 0x122 descriptor the port has never had to resolve, and it cannot
-      // fire for an enemy victim.
-      (void)playerSideVictim;
+      // A flash of light on a party member, sized by the two heights. Only in
+      // a battle, and not for reaction 0x1E. Checked in s14_e038: Sephy, hit
+      // at height 0.8, has it at 0.56.
+      if (parameters.reaction != 0x1E && playerSideVictim &&
+          environment.FUN_00265e28_spawn_burst)
+      {
+        environment.FUN_00265e28_spawn_burst(
+            std::max(attacker.height58 / victim.height58 * 0.5f, kDAT_00352180_burstScaleFloor),
+            victim.positionX20, victim.positionZ24,
+            victim.positionY28 + victim.height58 * kDAT_00352184_burstHeight);
+      }
     }
 
     // +0x83F. This is the caller's return value -- see HitScratch. Incremented

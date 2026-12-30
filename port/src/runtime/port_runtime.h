@@ -492,6 +492,7 @@ namespace orphen::port
     void controlSetEventFlag(std::uint32_t flagId);
     void controlSetWork(std::uint32_t index, std::uint32_t value);
     void controlSetHp(const orphen::harness::ScenarioTarget &target, std::uint32_t value);
+    void controlStrike(std::size_t slot, std::uint32_t damage, std::uint32_t flags);
     // +0x20, +0x24, +0x28 in that order, every frame until controlUnplace.
     void controlPlace(int slot, const orphen::ported::psm2::Vec3 &position);
     void controlUnplace(int slot);

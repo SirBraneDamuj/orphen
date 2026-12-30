@@ -74,6 +74,11 @@ namespace orphen::ported::entity
     std::function<void(const OriginalEntity &victim, std::int16_t sourceSide)>
         FUN_002206a8_spawn_hit_sparks;
 
+    // The type 0x122 burst FUN_00216140 puts on a party member who is hit, in
+    // a battle only (DAT_003555D3; the caller holds it). Scale, then position.
+    std::function<void(float scale, float x, float z, float height)>
+        FUN_00265e28_spawn_burst;
+
     // FUN_002d5630: the on-screen HP bar (original_health_bar.h). Only fires
     // for a victim whose +0x02 carries 0x4B and whose +0x96 does not carry
     // 0x20, and the widget itself wants a battle-section scene, a maximum above
