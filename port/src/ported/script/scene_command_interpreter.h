@@ -1398,6 +1398,7 @@ namespace orphen::ported::script
     void FUN_00263cb8_set_camera_distance();             // 0xB8
     std::uint32_t FUN_0025f0d8_select_slot_by_index();   // 0x58
     std::uint32_t FUN_0025f150_select_by_record_index(); // 0x5A
+    std::uint32_t FUN_0025f1c8_placement_field();        // 0x5B
     std::uint32_t FUN_0025eaf0_init_selected();  // 0x50
     std::uint32_t FUN_0025eb48_set_pw_all();     // 0x51
     std::uint32_t FUN_0025edc8_spawn_by_type();  // 0x52

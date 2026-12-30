@@ -218,14 +218,18 @@ namespace orphen::ported::entity
     descriptor.flags0x04 = 0x0080;
     descriptor.radius0x08 = source.radius0x0c;
     descriptor.height0x0c = source.height0x10;
-    descriptor.word0x10 = 0;
+    // DAT_0031C1E0. FUN_00229980 never writes it, so every streamed prop has the
+    // 50 degree slope limit the executable ships in the scratch record. At 0 a
+    // pushed prop could not cross a floor a rounding step above its own base.
+    descriptor.word0x10 = 0x3F5F66F0;
     descriptor.byte0x14 = (source.flags0x00 & 0x4000u) != 0 ? 0 : 0x10;
     descriptor.halfword0x16 = 0;
     descriptor.halfword0x18 = (source.flags0x00 & 0x8000u) != 0 ? 0x00D0 : 0x00D8;
-    // descriptor +0x02 is FUN_0030bd20(record +0x14 / fGpffff8548), an angle
-    // quantisation whose destination -- entity byte +0x133 -- the port does not
-    // model, so it stays at its default rather than being half-ported.
-    descriptor.byte0x02 = 0;
+    // The depth bias, entity +0x133: record +0x14 in the same 0.08 steps
+    // script register 0x37 uses, truncated.
+    constexpr float kFGpffff8548_depthBiasUnit = 0.07999999821186066f;
+    descriptor.byte0x02 = static_cast<std::int8_t>(
+        static_cast<int>(source.value0x14 / kFGpffff8548_depthBiasUnit));
     return descriptor;
   }
 

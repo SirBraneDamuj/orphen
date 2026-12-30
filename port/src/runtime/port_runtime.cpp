@@ -2267,10 +2267,9 @@ namespace orphen::port
       {
         const auto sample = orphen::port::FUN_00227070_sample_ground(
             *loadedMap, x, y, feetHeight, bodyHeight, radius, entityFlags04, rejectTerrainMask);
-        if (!sample.found)
-        {
-          return std::nullopt;
-        }
+        // No floor is an answer too: FUN_00227070 returns 128 and its callers
+        // store that, which sends the thing up out of sight. s11_e011 does it to
+        // the first slab once the puzzle is behind the player.
         orphen::ported::script::ScriptEnvironment::GroundSample result;
         result.height = sample.height;
         result.packedPrimitive = static_cast<std::int16_t>(sample.packedPrimitive);

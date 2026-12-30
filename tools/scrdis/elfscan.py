@@ -41,7 +41,7 @@ BRANCHY = {
     0x51: "port: one group byte; the other loads are not the stream",
     0x54: "port: index then x, y, z in a loop",
     0x55: "port: index then x, y, z in a loop",
-    0x5B: "ghidra: expression then one byte; the second load is a table, not the stream",
+    0x5B: "port: expression then one byte; the second load is a table, not the stream",
     0x63: None,
     0xA5: "port: expression, byte, expression; the tail is another handler",
     0xE7: "port: 0xE7 reads nothing, 0xE8 one expression",

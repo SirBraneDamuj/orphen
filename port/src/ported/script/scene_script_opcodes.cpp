@@ -3955,6 +3955,42 @@ namespace orphen::ported::script
     return 0;
   }
 
+  // 0x5B (FUN_0025f1c8): a field of the map's own placement record, so a script
+  // can put a thing back where the map has it. An expression for the record, of
+  // which only the low byte counts, then a raw byte: 0..3 are the signed bytes
+  // at +0x0C, 4 and up the floats from +0x00 in the script's fixed point.
+  std::uint32_t SceneCommandInterpreter::FUN_0025f1c8_placement_field()
+  {
+    const std::size_t index = FUN_0025c258_evaluate() & 0xFFu;
+    const std::uint8_t field = readU8();
+    if (halted_ || environment_.map == nullptr)
+    {
+      return 0;
+    }
+    const auto &placements = environment_.map->DAT_003556e8_objectPlacements;
+    if (index >= placements.size())
+    {
+      return 0; // the original reads whatever follows the table
+    }
+    const auto &record = placements[index];
+    constexpr float kDAT_00352bc4_units = 100000.0f;
+    const auto fixed = [](float value)
+    { return static_cast<std::uint32_t>(static_cast<std::int32_t>(value * kDAT_00352bc4_units)); };
+    const auto widened = [](std::int8_t value)
+    { return static_cast<std::uint32_t>(static_cast<std::int32_t>(value)); };
+    switch (field)
+    {
+    case 0: return widened(record.angle);
+    case 1: return widened(record.group);
+    case 2: return widened(record.id);
+    case 3: return widened(static_cast<std::int8_t>(record.param));
+    case 4: return fixed(record.position.x);
+    case 5: return fixed(record.position.y);
+    case 6: return fixed(record.position.z);
+    default: return 0; // no script asks for more
+    }
+  }
+
   // 0x51 (FUN_0025eb48): one raw byte selects a group, then every object
   // placement record in the map whose +0x0D group byte matches is turned into an
   // entity at the record's position and angle.
@@ -4388,6 +4424,10 @@ namespace orphen::ported::script
     case 0x5A:
       noteOpcode(opcode, OpcodeSupport::Modelled);
       return FUN_0025f150_select_by_record_index();
+
+    case 0x5B:
+      noteOpcode(opcode, OpcodeSupport::Modelled);
+      return FUN_0025f1c8_placement_field();
 
     case 0x76:
       noteOpcode(opcode, OpcodeSupport::Modelled);

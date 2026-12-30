@@ -152,6 +152,8 @@ namespace orphen::ported::script
     // +0x133, the sort-key bias FUN_0020EEC0 adds to the entity's depth.
     // s14_e032 puts -12 on its fire elemental; without it the floor's far edge
     // sorts nearer and paints over the flames.
+    // The primitive underfoot. s11_e011 writes -1 after it puts the block back.
+    case 0x33: entity.groundPrimitive0a = static_cast<std::int16_t>(halfword); return true;
     case 0x37: entity.depthBias133 = static_cast<std::int8_t>(byte); return true;
 
     // 0x38..0x3F are eight consecutive dwords from +0x198. For type 0x3A the
@@ -246,6 +248,7 @@ namespace orphen::ported::script
     case 0x30: value = entity.objectByte132; return true;
 
     // Read signed.
+    case 0x33: value = static_cast<std::uint32_t>(static_cast<std::int32_t>(entity.groundPrimitive0a)); return true;
     case 0x37: value = static_cast<std::uint32_t>(static_cast<std::int32_t>(entity.depthBias133)); return true;
 
     case 0x38: value = entity.eventFlagId198; return true;

@@ -97,6 +97,8 @@ namespace orphen::ported::entity
     //   +0x04 = 0x80                          descriptor flags -> entity +0x02
     //   +0x08 = record +0x0C / 1000           collision radius
     //   +0x0C = record +0x10 / 1000           collision height
+    //   +0x02 = record +0x14 / 1000 / 0.08     depth bias -> entity +0x133
+    //   +0x10 = 0.8727, never written         slope limit -> entity +0x80
     //   +0x14 = (flags & 0x4000) ? 0 : 0x10   -> entity +0x06
     //   +0x16 = 0                             -> entity +0x08
     //   +0x18 = (flags & 0x8000) ? 0xD0 : 0xD8 -> entity +0x04

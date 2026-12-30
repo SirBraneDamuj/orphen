@@ -118,7 +118,7 @@ _TABLE: dict[int, tuple] = {
     0x58: (0x25F0D8, "port", "select", "e:slot"),
     0x59: (0x25F120, "port", "selected", ""),
     0x5A: (0x25F150, "port", "select_by_record", "e:record"),
-    0x5B: (0x25F1C8, "ghidra", "placement_field", "e:index b:field", "field < 4 is a byte at +0x0C, else a scaled float"),
+    0x5B: (0x25F1C8, "port", "placement_field", "e:index b:field", "field < 4 is a byte at +0x0C, else a scaled float"),
     0x5C: (0x25F238, "port", "destroy", "e:entity"),
     0x5D: (0x25F290, "port", "push_polar", "e:entity e:speed e:angle"),
     0x5E: (0x25F380, "port", "polar_x", "e:magnitude e:angle"),

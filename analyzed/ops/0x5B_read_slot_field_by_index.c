@@ -1,13 +1,13 @@
 /*
- * Opcode 0x5B FUN_0025f1c8 — read field from script slot by index
+ * Opcode 0x5B FUN_0025f1c8 — read a field of a map placement record
  *
- * Reads one expression (slot index, bounded by stride 0x10) and one byte
- * field selector. The per-slot structure lives at DAT_003556e8 + idx*0x10:
- *   - field < 4 → return raw byte at slot[+0xC + field] (flags/tags)
+ * Reads one expression (record index, low byte only) and one byte
+ * field selector. The map's placement table is at DAT_003556e8, 0x10 per record:
+ *   - field < 4 → return the signed byte at +0xC + field (lb: angle, group, id, param)
  *   - field ≥ 4 → return FUN_0030bd20(float_at(slot[+((field-4)*4)]) * scale)
  *                 where scale = DAT_00352bc4 (packs float → fixed for script).
  *
- * Pairs with the 0x4E lookup/push opcode that populates these slots.
+ * Fields 4, 5, 6 are x, y, z. s11_e011 uses them to put its slabs back.
  */
 
 extern void FUN_0025c258(void *);
@@ -23,6 +23,6 @@ unsigned int op_0x5B_read_slot_field(void)
   unsigned char field = *DAT_00355cd0++;
   int entry = DAT_003556e8 + (unsigned)idx[0] * 0x10;
   if (field < 4)
-    return *(unsigned char *)(entry + 0xC + field);
+    return (int)*(signed char *)(entry + 0xC + field);
   return FUN_0030bd20(*(float *)(entry + (field - 4) * 4) * DAT_00352bc4);
 }
