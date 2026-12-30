@@ -1179,6 +1179,7 @@ namespace orphen::port
     // DAT_00343880 directly, the way FUN_00277d30 does.
     environment.DAT_00343878_frameFeedback = &DAT_00343878_frameFeedback_;
     environment.DAT_00355a9c_dust = &DAT_00355a9c_dust_;
+    environment.DAT_00343691_strength = sceneScript_.state().DAT_00343688_partyRecords[0].byte09;
     environment.DAT_00355b6c_plumes = &DAT_00355b6c_plumes_;
     environment.DAT_00355b58_spray = &DAT_00355b58_spray_;
     environment.DAT_00355628_drawDistance = mapViewer_.drawDistance();
@@ -10269,7 +10270,8 @@ namespace orphen::port
     const auto result = orphen::ported::player::FUN_00252cc0_probe_for_interaction(
         entityPool_,
         0,
-        [this](std::uint32_t flagId) { return sceneScript_.state().FUN_00266368_eventFlag(flagId); });
+        [this](std::uint32_t flagId) { return sceneScript_.state().FUN_00266368_eventFlag(flagId); },
+        sceneScript_.state().DAT_00343688_partyRecords[0].byte09);
 
     switch (result.kind)
     {
@@ -10357,10 +10359,26 @@ namespace orphen::port
       return true;
     }
 
-    case orphen::ported::player::InteractionKind::StreamedProp:
-      std::cout << "[interact] streamed prop slot=" << result.targetSlot
+    case orphen::ported::player::InteractionKind::PushProp:
+    {
+      // FUN_00225BF0(player, 8, 0x2C): original_player_push.cpp has it from here.
+      auto &lead = entityPool_.leadPlayer();
+      lead.state60 = 8;
+      lead.stateResetA4 = 999;
+      lead.animationA0 = 0x2C;
+      lead.previousSubstateA2 = 0xffff;
+      lead.flags06 &= 0xff38;
+      lead.timelineCursorA8 = 0;
+      std::cout << "[interact] push prop slot=" << result.targetSlot
+                << " type=0x" << std::hex << result.targetType << std::dec << " weight="
+                << static_cast<int>(entityPool_.slot(result.targetSlot).objectByte132) << '\n';
+      return true;
+    }
+
+    case orphen::ported::player::InteractionKind::LiftProp:
+      std::cout << "[interact] prop slot=" << result.targetSlot
                 << " type=0x" << std::hex << result.targetType << std::dec
-                << " (branch not ported)\n";
+                << " can be picked up (state 9, not ported)\n";
       return true;
 
     case orphen::ported::player::InteractionKind::None:

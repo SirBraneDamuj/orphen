@@ -613,6 +613,10 @@ namespace orphen::ported::entity
     // every impact in the game kicks up. Null in harnesses with no renderer.
     DustPool *DAT_00355a9c_dust = nullptr;
 
+    // DAT_00343691, party record 0's +0x09: how heavy a prop the player can
+    // shift. Always record 0's, whoever is leading.
+    std::uint8_t DAT_00343691_strength = 0;
+
     // DAT_00355B58, the spray pool opcode 0x10D fills (FUN_0021E088). The
     // s14_e024 boss throws its embers and its ground wave's spatter into it.
     SprayParticlePool *DAT_00355b58_spray = nullptr;

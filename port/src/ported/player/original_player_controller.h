@@ -503,6 +503,11 @@ namespace orphen::ported::player
     // The slot a +0x198/+0x19C word names, when it names one.
     orphen::ported::entity::OriginalEntity *poolSlot(std::int32_t slot);
     void FUN_00253468_finish_landing();
+    // State 8, pushing a heavy prop. See original_player_push.cpp.
+    void LAB_002542f8_update_push(std::uint32_t frameTicks, const OriginalPlayerFrameInput &input);
+    void FUN_00251ed8_step_push_scrape(std::uint32_t frameTicks);
+    // uGpffffbd5e: ticks until the push's scraping sound fades.
+    std::int32_t DAT_00355cce_pushScrape_ = 0;
     // Slipping, steep faces and ice. See original_player_slide.cpp.
     void FUN_00252658_update_slope_slide();
     void FUN_00253080_update_drift(std::uint32_t frameTicks, float stickMagnitude);

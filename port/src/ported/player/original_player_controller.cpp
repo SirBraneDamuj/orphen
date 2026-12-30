@@ -66,6 +66,7 @@ namespace orphen::ported::player
 
     // The other characters' action states, PTR_FUN_0031e160[2..7]. 0x22 is
     // 0x002569D0, a bare `jr ra`, and nothing ever enters it.
+    constexpr std::uint16_t kStatePush = 8;            // 0x002542f8
     constexpr std::uint16_t kStateClass3Attack = 0x1e; // FUN_002563e8
     constexpr std::uint16_t kStateClass3Magic = 0x1f;  // FUN_00256548
     constexpr std::uint16_t kStateClass4Attack = 0x20; // FUN_00256620
@@ -172,6 +173,7 @@ namespace orphen::ported::player
     // put 0.75 here and read the field as a step height, which let the lead
     // ratchet three quarters of a unit up per move and climb out of the hold.
     entity().slopeLimit80 = 0.872664626f;
+    DAT_00355cce_pushScrape_ = 0; // FUN_00251CD0
     // FUN_00229c40 seeds +0x7C to 100.0; every save-state dump has the lead on it.
     entity().maxStepDown7c = 100.0f;
     FUN_00252d88_return_to_idle_state();
@@ -296,6 +298,8 @@ namespace orphen::ported::player
       }
     }
 
+    FUN_00251ed8_step_push_scrape(clampedFrameTicks);
+
     // FUN_00251ED8:97-230, ahead of the dispatch: the +0xBE mailbox. It can
     // replace the state outright, so the branch below sees the reaction the hit
     // just installed rather than the state the player was in.
@@ -349,6 +353,10 @@ namespace orphen::ported::player
     else if (entity().state60 == kStateClimbOver)
     {
       FUN_002540d0_update_climb_over(clampedFrameTicks);
+    }
+    else if (entity().state60 == kStatePush)
+    {
+      LAB_002542f8_update_push(clampedFrameTicks, input);
     }
     else if (entity().state60 == kStateSwordAttack)
     {
@@ -416,7 +424,7 @@ namespace orphen::ported::player
       // PTR_FUN_0031E0E8[0] and [1], FUN_002533C0 and FUN_00253430: both call
       // FUN_00256BB8 and then FUN_00252DE0, the climb, whatever the first one
       // did. The climb reads Cross too, and only an interaction clears it first.
-      // States 6..9 also land here; they are not ported.
+      // States 6, 7 and 9 also land here; they are not ported.
       const std::uint16_t entryState = entity().state60;
       const bool padCleared =
           FUN_00256bb8_update_grounded_field_state(clampedFrameTicks, input, interactionProbe);

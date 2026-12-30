@@ -25,15 +25,15 @@ namespace orphen::ported::player
     // Descriptor flags at entity +0x02.
     constexpr std::uint16_t kScriptedInteraction02 = 0x4000;
     constexpr std::uint16_t kNativeInteraction02 = 0x0100;
+    constexpr std::uint16_t kPushedNotLifted02 = 0x0010;
     // Entity +0x04's matching bit, which vetoes the scripted branch.
     constexpr std::uint16_t kSuppressScripted04 = 0x4000;
 
     constexpr std::int16_t kTypeChest = 0x3A;
     // FUN_00252828 refuses this type outright before the scripted branch.
     constexpr std::int16_t kTypeExcluded = 0x37;
-    // The indirection FUN_00252828 opens with: type 0x38 reads its real type
-    // out of +0x1CE. The port does not model that field, so 0x38 falls through
-    // as itself, which reaches none of the branches.
+    // The indirection FUN_00252828 opens with: a scripted entity, type 0x38,
+    // reads the type it had before out of +0x1CE.
     constexpr std::int16_t kTypeIndirect = 0x38;
 
     // FUN_0023a4b8: the angle from one entity to another.
@@ -138,7 +138,8 @@ namespace orphen::ported::player
 
   InteractionResult FUN_00252cc0_probe_for_interaction(EntityPool &pool,
                                                        std::size_t actorSlot,
-                                                       const std::function<bool(std::uint32_t)> &eventFlag)
+                                                       const std::function<bool(std::uint32_t)> &eventFlag,
+                                                       std::uint8_t DAT_00343691_strength)
   {
     InteractionResult result;
 
@@ -160,9 +161,7 @@ namespace orphen::ported::player
       std::int32_t type = candidate.typeId00;
       if (type == kTypeIndirect)
       {
-        // Would read +0x1CE here; unmodelled, so it stays 0x38 and matches no
-        // branch below.
-        type = kTypeIndirect;
+        type = candidate.originalType1ce;
       }
 
       const bool scripted = (candidate.descriptorFlags02 & kScriptedInteraction02) != 0 &&
@@ -208,14 +207,24 @@ namespace orphen::ported::player
 
         if (inStreamedBand(type))
         {
-          // The map-streamed branch gates on a byte at +0x132 and a height
-          // comparison, then turns the player to face the object and enters
-          // state 8 or 9 depending on +0x02 bit 0x10. The port resolves none of
-          // the streamed descriptors, so this is recorded and not acted on.
-          result.kind = InteractionKind::StreamedProp;
-          result.targetSlot = slot;
-          result.targetType = candidate.typeId00;
-          return result;
+          // A weightless prop, or one whose top is below the player's waist,
+          // is not for handling.
+          if (candidate.objectByte132 != 0 &&
+              candidate.positionY28 + candidate.height58 > actor.positionY28 + actor.height58 * 0.5f)
+          {
+            // Turned to face it even when it proves too heavy to lift.
+            actor.facingRadians5c = FUN_0023a4b8_angle_between(actor, candidate);
+            actor.interactTarget198 = static_cast<std::int32_t>(slot);
+            candidate.interactParam1b8 &= 0xFF00u;
+            const bool pushed = (candidate.descriptorFlags02 & kPushedNotLifted02) != 0;
+            if (pushed || DAT_00343691_strength >= candidate.objectByte132)
+            {
+              result.kind = pushed ? InteractionKind::PushProp : InteractionKind::LiftProp;
+              result.targetSlot = slot;
+              result.targetType = candidate.typeId00;
+              return result;
+            }
+          }
         }
       }
 

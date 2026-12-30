@@ -37,7 +37,8 @@ namespace orphen::ported::player
     None = 0,
     ScriptedEntity, // +0x02 bit 0x4000: header word 3
     Chest,          // type 0x3A
-    StreamedProp,   // ids in the 0x272 / 0x373 / 0x474 bands
+    PushProp,       // a weighted streamed prop with +0x02 bit 0x10: state 8
+    LiftProp,       // one without it, light enough to pick up: state 9
   };
 
   struct InteractionResult
@@ -68,6 +69,7 @@ namespace orphen::ported::player
   // takes it.
   InteractionResult FUN_00252cc0_probe_for_interaction(orphen::ported::entity::EntityPool &pool,
                                                        std::size_t actorSlot,
-                                                       const std::function<bool(std::uint32_t)> &eventFlag);
+                                                       const std::function<bool(std::uint32_t)> &eventFlag,
+                                                       std::uint8_t DAT_00343691_strength);
 
 } // namespace orphen::ported::player
