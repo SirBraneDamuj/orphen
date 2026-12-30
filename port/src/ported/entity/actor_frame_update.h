@@ -75,6 +75,9 @@ namespace orphen::ported::entity
     // attack rolls, so it is supplied rather than reached for -- a port that
     // called rand() directly would lose determinism.
     std::function<std::uint32_t()> random;
+    // FUN_0030c130: the C library's rand(), a separate generator. Only the
+    // mimics (type 0x82) call it.
+    std::function<std::uint32_t()> FUN_0030c130_rand;
 
     // The floor under a world point. The shared non-player movement step uses
     // it both to keep an actor above the ground and to publish the terrain word

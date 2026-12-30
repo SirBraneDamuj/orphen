@@ -18,6 +18,7 @@
 #include "ported/entity/original_battle_logo.h"
 #include "ported/entity/original_breakable_prop.h"
 #include "ported/entity/original_field_walker.h"
+#include "ported/entity/original_mimic.h"
 #include "ported/entity/original_ice_spikes.h"
 #include "ported/entity/original_pendulum.h"
 #include "ported/entity/original_element_object.h"
@@ -8971,6 +8972,7 @@ namespace orphen::ported::entity
     case kFUN_002e9898_chargerDust: // type 0x121, its dust
     case kFUN_002875c0_bug87:       // type 0x87, one of a swarm
     case kLAB_002f11b0_brazier:     // type 0x6C, the brazier (FUN_00248888)
+    case kFUN_00282588_mimic82:    // type 0x82, the mimic
     case kLAB_002d5a50_walker63:   // type 0x63, the s03_e003 field monster
     case kFUN_0026d988_iceSpike66: // type 0x66, an ice spike
     case kFUN_0026e078_iceSpike67: // type 0x67, a hanging one
@@ -9183,6 +9185,8 @@ namespace orphen::ported::entity
       return "FUN_002875c0 (swarm bug 0x87)";
     case kLAB_002f11b0_brazier:
       return "FUN_00248888 (brazier 0x6c)";
+    case kFUN_00282588_mimic82:
+      return "FUN_00282588 (mimic 0x82)";
     case kLAB_002d5a50_walker63:
       return "LAB_002d5a50 (field monster 0x63)";
     case 0x00249610u:
@@ -9640,6 +9644,9 @@ namespace orphen::ported::entity
         break;
       case kLAB_002f11b0_brazier:
         FUN_00248888_brazier(entity, slot, slotEnvironment);
+        break;
+      case kFUN_00282588_mimic82:
+        FUN_00282588_mimic82(entity, slot, slotEnvironment, trace);
         break;
       case kLAB_002d5a50_walker63:
         LAB_002d5a50_walker63(entity, slot, slotEnvironment, trace);

@@ -756,6 +756,18 @@ namespace orphen::ported::entity
     std::int16_t walkerCooldown1a6 = 0;            // +0x1A6: ticks until it may attack.
     std::uint8_t walkerTurning1a8 = 0;             // +0x1A8: turning on the spot.
 
+    // Type 0x82's block, the mimic (original_mimic.h).
+    float mimicHeading19c = 0.0f;                  // +0x19C: the heading it turns to.
+    float mimicSpeed1a0 = 0.0f;                    // +0x1A0: 60, over 200000 ticks.
+    float mimicHopHeading1a4 = 0.0f;               // +0x1A4: which way it hops off.
+    float mimicOffsetX1a8 = 0.0f;                  // +0x1A8: from the player, while holding on.
+    float mimicOffsetZ1ac = 0.0f;                  // +0x1AC
+    float mimicOffsetY1b0 = 0.0f;                  // +0x1B0
+    std::uint32_t mimicFlags1b4 = 0;               // +0x1B4
+    std::uint32_t mimicCounter1b8 = 0;             // +0x1B8: frames held; bit 0 a cue latch.
+    std::int16_t mimicInvulnerable1bc = 0;         // +0x1BC: ticks left after a hit.
+    std::int16_t mimicLure1be = 0;                 // +0x1BE: FUN_002CDC58's answer.
+
     // Type 0x8D's block, the s14_e032 grabber (original_grabber.h). +0x1A4 and
     // +0x1A8 are pointers in the original, slots here.
     float grabberAim19c = 0.0f;                    // +0x19C: the facing it turns to.

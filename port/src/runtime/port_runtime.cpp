@@ -1462,6 +1462,12 @@ namespace orphen::port
 
     // FUN_00216868, the original's own generator -- see original_random.h.
     environment.random = [this]() -> std::uint32_t { return FUN_00216868_random(); };
+    // FUN_0030c130, the C library's rand().
+    environment.FUN_0030c130_rand = [this]() -> std::uint32_t
+    {
+      DAT_0034ad88_randNext_ = DAT_0034ad88_randNext_ * 0x41C64E6Du + 0x3039u;
+      return DAT_0034ad88_randNext_ & 0x7FFFFFFFu;
+    };
 
     if (const auto *loadedMap = mapViewer_.loadedMap(); loadedMap != nullptr)
     {

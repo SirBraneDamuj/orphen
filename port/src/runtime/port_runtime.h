@@ -802,6 +802,8 @@ namespace orphen::port
     // 16-bit angle -- see original_random.h.
     orphen::ported::OriginalRandom DAT_0055f0a0_random_;
     // FUN_00216868, the one draw every call site shares.
+    // The C library's rand() seed: the word at *0x0034B01C + 0x58, 1 in the ELF.
+    std::uint32_t DAT_0034ad88_randNext_ = 1;
     std::uint32_t FUN_00216868_random() { return DAT_0055f0a0_random_.FUN_00216868_draw(); }
     // Rising-edge state for the live trigger log, so stepping on a panel says
     // so once rather than 60 times a second.
