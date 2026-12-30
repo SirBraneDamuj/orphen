@@ -190,13 +190,6 @@ namespace orphen::ported::script
     std::uint32_t uGpffffb708_color2 = 0;
     // DAT_0032538c / fGpffffb6b8 / fGpffffb6bc, set by 0xB8.
     float DAT_0032538c_cameraDistance = 0.0f;
-    // DAT_005721b8/bc/c0 and DAT_00355d0c/10/14, opcode 0x4A's six operands:
-    // the chase camera's goal, height and stop distance. Only opcode 0x4B
-    // reads them and no retail script runs one, so nothing here does either.
-    float DAT_005721b8_chaseGoal[3]{};
-    float DAT_00355d0c_chaseHeight = 0.0f;
-    float DAT_00355d10_chaseStopDistance = 0.0f;
-    float DAT_00355d14_chaseUnused = 0.0f;
     float fGpffffb70c_fadeNear = 0.0f;
     float fGpffffb710_fadeFar = 0.0f;
 
@@ -958,6 +951,14 @@ namespace orphen::ported::script
     std::function<float()> fGpffffad28_followDistance;
     std::function<float()> uGpffffad24_followPitch;
 
+    // The chase camera (original_chase_camera.h). 0x4A stages it with a goal, a
+    // height, a stop distance and a top speed, and 0x4B flies it one frame and
+    // says whether it has arrived.
+    std::function<void(const orphen::ported::psm2::Vec3 &goal, float height, float stopDistance,
+                       float maxStep)>
+        FUN_0025e250_stage_chase_camera;
+    std::function<bool()> FUN_0025e420_step_chase_camera;
+
     std::function<void(const orphen::ported::psm2::Vec3 &eye)> FUN_00217d40_set_eye;
     std::function<void(const orphen::ported::psm2::Vec3 &lookAt)> FUN_00217d10_set_look_at;
 
@@ -1173,6 +1174,11 @@ namespace orphen::ported::script
     // the original because FUN_002257c0 returns early on a zero index, so the
     // records are effectively one-based.
     std::function<void(std::uint32_t track, std::uint8_t value)> FUN_002257c0_set_map_uv_track;
+
+    // Opcode 0x116: the same byte in the entity's own block, +0x164 -- one of
+    // the four copies its model keeps, so slots four apart share it.
+    std::function<void(std::size_t slot, std::uint32_t track, std::uint8_t value)>
+        FUN_002257c0_set_entity_uv_track;
 
     // Opcode 0x11A (FUN_00264a60 -> FUN_002257e0): copy track `from`'s current
     // (u, v) offset -- record +0x00 and +0x02 -- onto track `to`, in the map's

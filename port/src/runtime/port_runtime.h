@@ -8,6 +8,7 @@
 #include "harness/control_script.h"
 #include "harness/story_routes.h"
 #include "runtime/original_lead_player.h"
+#include "ported/camera/original_chase_camera.h"
 #include "ported/camera/original_field_camera.h"
 #include "ported/original_random.h"
 #include "ported/debug/original_debug_text.h"
@@ -524,6 +525,9 @@ namespace orphen::port
     orphen::ported::script::ScriptTrace scriptTrace_;
     OriginalLeadPlayer leadPlayer_;
     orphen::ported::camera::OriginalFieldCamera fieldCamera_;
+    orphen::ported::camera::ChaseCamera chaseCamera_;
+    // DAT_0058BE80/84/88: the eye the last frame was drawn from.
+    orphen::ported::psm2::Vec3 DAT_0058be80_drawnEye_{};
     orphen::ported::render::ViewProjection renderCamera_;
     // fGpffffb6d4, kept beside the matrices it went into. The hit sparks turn
     // their fan by its negation, so it has to be the same yaw FUN_0020bec8 was
@@ -702,6 +706,8 @@ namespace orphen::port
     // one-shot "no corner cut on this step" flag FUN_0025a500 raises around
     // its FUN_00259378 call.
     orphen::ported::entity::FollowerNavmesh followerNavmesh_;
+    static orphen::ported::entity::NavProbeFn FUN_00227798_navProbe(
+        const orphen::ported::psm2::Psm2RuntimeState &map);
     // DAT_00355020, built by FUN_00257610 at FUN_0022A418:328.
     orphen::ported::entity::ClimbGraph DAT_00355020_climbGraph_;
     bool DAT_00355030_skipCornerCut_ = false;

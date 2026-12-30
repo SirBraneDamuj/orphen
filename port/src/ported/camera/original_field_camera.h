@@ -185,6 +185,12 @@ namespace orphen::ported::camera
     void FUN_00217d40_set_eye(const orphen::ported::psm2::Vec3 &eye);
     void FUN_00217d10_set_look_at(const orphen::ported::psm2::Vec3 &lookAt);
 
+    // The end of FUN_002189B0, the chase camera (original_chase_camera.h): the
+    // eye goes where it is told, the look-at's height only eases toward the one
+    // asked for. It does not look at the submode.
+    void FUN_002189b0_write_pose(const orphen::ported::psm2::Vec3 &eye,
+                                 const orphen::ported::psm2::Vec3 &lookAt);
+
     // FUN_00217fe8: install a camera path. The caller has already dropped
     // whatever camera was there (FUN_00217e18(0)); this puts a fresh manual
     // camera at the first eye point and keeps the curves for

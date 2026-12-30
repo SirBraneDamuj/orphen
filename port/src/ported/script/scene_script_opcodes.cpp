@@ -4561,14 +4561,11 @@ namespace orphen::ported::script
     // DAT_00352b80 (100000.0). It is the camera's hand-back, not a projection:
     //
     //   - The six values go to DAT_005721b8/bc/c0 and DAT_00355d0c/10/14, the
-    //     goal point, height and stop distance of FUN_002189b0's chase camera.
-    //     Only opcode 0x4B (FUN_0025e420) reads them, and none of the 190
-    //     retail scripts contains a 0x4B, so they are stored and never used.
-    //     Twelve of the thirteen 0x4A sites pass six literal zeroes.
-    //   - It also snapshots DAT_0058be80/84 and DAT_0058be88 - 0.4 into
-    //     DAT_00355d00/04/08, zeroes DAT_00355d18/1c and clears cGpffffad31
-    //     (FUN_00218ea0). All of that is the same unreached chase state, so
-    //     the port carries none of it.
+    //     goal point, height, stop distance and top speed of FUN_002189b0's
+    //     chase camera, which opcode 0x4B flies. Twelve of the thirteen 0x4A
+    //     sites pass six literal zeroes; s10_e013's 0x1AF7 is the real one.
+    //   - It also starts that camera over (cGpffffad31, FUN_00218ea0) and
+    //     remembers the eye the last frame was drawn from, DAT_0058be80/84.
     //   - When the byte is non-zero it does FUN_00217e18(0) and then
     //     FUN_00217d70 with the eye fGpffffad28 behind the lead along his
     //     +0x5C facing and raised by distance * sin(uGpffffad24), looking at
@@ -4593,12 +4590,11 @@ namespace orphen::ported::script
       {
         return 0;
       }
-      environment_.state->DAT_005721b8_chaseGoal[0] = value[0];
-      environment_.state->DAT_005721b8_chaseGoal[1] = value[1];
-      environment_.state->DAT_005721b8_chaseGoal[2] = value[2];
-      environment_.state->DAT_00355d0c_chaseHeight = value[3];
-      environment_.state->DAT_00355d10_chaseStopDistance = value[4];
-      environment_.state->DAT_00355d14_chaseUnused = value[5];
+      if (environment_.FUN_0025e250_stage_chase_camera)
+      {
+        environment_.FUN_0025e250_stage_chase_camera({value[0], value[1], value[2]}, value[3],
+                                                     value[4], value[5]);
+      }
       if (snapBehindLead == 0 || environment_.entityPool == nullptr)
       {
         return 0;
@@ -4623,6 +4619,15 @@ namespace orphen::ported::script
       }
       return 0;
     }
+
+    // 0x4B (FUN_0025e420): no operands. One frame of the chase camera; true
+    // when it has come within its stop distance.
+    case 0x4B:
+      noteOpcode(opcode, OpcodeSupport::Modelled);
+      return environment_.FUN_0025e420_step_chase_camera &&
+                     environment_.FUN_0025e420_step_chase_camera()
+                 ? 1u
+                 : 0u;
 
     // 0x4C (FUN_0025e520): one expression into DAT_0035564c, scaled by
     // DAT_00352b8c (100000.0). DAT_0035564C is gp - 0x492C -- `uGpffffb6dc`,
@@ -5698,6 +5703,31 @@ namespace orphen::ported::script
       noteOpcode(opcode, OpcodeSupport::OperandsOnly);
       return consumeOnly(opcode, 1);
 
+    // 0xCB (FUN_00264528): the first active entity standing on ground whose +0x6C
+    // word overlaps the mask. It is left selected and its slot returned; with
+    // nobody there the selection stays and the answer is -1. s10_e012 compares
+    // the answer with 0, so only the lead can press its floor button.
+    case 0xCB:
+    {
+      noteOpcode(opcode, OpcodeSupport::Modelled);
+      const std::uint32_t mask = FUN_0025c258_evaluate();
+      if (halted_ || environment_.entityPool == nullptr)
+      {
+        return 0xFFFFFFFFu;
+      }
+      for (std::size_t slot = 0; slot < orphen::ported::entity::kEntitySlotCount; ++slot)
+      {
+        const auto &candidate = environment_.entityPool->slot(slot);
+        if (static_cast<int>(environment_.entityPool->status(slot)) > 0 && (candidate.collisionFlags0c & 1u) != 0 &&
+            (candidate.flagWord6c & mask) != 0)
+        {
+          currentEntity_ = slot;
+          return static_cast<std::uint32_t>(slot);
+        }
+      }
+      return 0xFFFFFFFFu;
+    }
+
     // 0xDA (FUN_00264EA0): one expression, its low byte into cGpffffb6f0 --
     // which texture the 0x3E shine pass reads (page 9 at zero, the displayed
     // framebuffer otherwise). See SceneScriptState::cGpffffb6f0_shineSource.
@@ -6200,6 +6230,27 @@ namespace orphen::ported::script
     // +0x164, 0x117 uGpffffb788 (DAT_003556F8, the map's), 0x118 DAT_00345a2c.
     // 0x116 evaluates the entity selector first, the other two do not.
     // s14_e001 uses 0x117 to stop the map's animated water.
+    case 0x116:
+    {
+      note(OpcodeSupport::Modelled);
+      const std::size_t savedCurrent = currentEntity_;
+      const std::uint32_t selector = FUN_0025c258_evaluate();
+      const std::uint32_t track = FUN_0025c258_evaluate();
+      const std::uint32_t value = FUN_0025c258_evaluate();
+      if (halted_)
+      {
+        return 0;
+      }
+      resolveEntityFrom(selector, savedCurrent);
+      if (currentEntity_ < orphen::ported::entity::kEntitySlotCount &&
+          environment_.FUN_002257c0_set_entity_uv_track)
+      {
+        environment_.FUN_002257c0_set_entity_uv_track(currentEntity_, track,
+                                                      static_cast<std::uint8_t>(value));
+      }
+      return 0;
+    }
+
     case 0x117:
     {
       note(OpcodeSupport::Modelled);

@@ -19,6 +19,7 @@
 //   DAT_00355d00/04 take DAT_0058be80/84, DAT_00355d08 takes
 //   DAT_0058be88 - DAT_00352b84 (0.4), DAT_00355d18/1c are zeroed and
 //   FUN_00218ea0 clears cGpffffad31. All of that is state for 0x4B below.
+//   DAT_0058be80 is the eye the last frame was drawn from (FUN_0020bec8:43).
 // - When the byte is non-zero: FUN_00217e18(0), then FUN_00217d70 with
 //     eye     = lead.pos - distance * (cos facing, sin facing), raised by
 //               distance * sin(pitch)
@@ -41,14 +42,17 @@
 // - No operands. Takes the eye's movement since the last call
 //   (DAT_0058c0a8/ac against DAT_00355d00/04), aims 0.8 (DAT_00352b88) ahead
 //   of the eye along that heading, and calls FUN_002189b0 with the goal
-//   point, that look-at, and DAT_00355d0c / DAT_00355d10. Returns whether the
+//   point, that look-at, and DAT_00355d0c / DAT_00355d10. DAT_00355d14 goes on
+//   the stack as a ninth argument, the top speed; Ghidra drops it from the call
+//   and prints it as in_stack_00000000 in the callee. Returns whether the
 //   distance FUN_002189b0 reports is under DAT_00355d10.
 // - FUN_002189b0 is not a ray cast. It builds a spline for the eye through
 //   the follower navigation graph (FUN_00258c70, FUN_00266a78), latches
 //   cGpffffad31 while it runs, moves DAT_0058c0a8 along it and eases the
 //   look-at height.
 // - FUN_00216608 is the two-argument length; its result is discarded here.
-// - No retail script uses it, so everything 0x4A stores for it is dead.
+// - One scene uses it: s10_e013 at 0x1BD8, between a fade and a camera path,
+//   to fly from Orphen to the next cage. (This used to say none did.)
 //
 // 0x4C (FUN_0025e520): set the camera roll
 // - One expression (an angle; operand token 0x11 is degrees) over
@@ -79,7 +83,8 @@ extern float FUN_00305130(float angle);                // cosf
 extern float FUN_00305218(float angle);                // sinf
 extern float FUN_002189b0(float goal_x, float goal_y, float goal_z,
                           float look_x, float look_y, float look_z,
-                          float height, float stop_distance); // chase camera step
+                          float height, float stop_distance,
+                          float max_step); // chase camera step
 
 extern void *DAT_00355044;     // current selected entity
 extern uint8_t DAT_0058beb0[]; // entity pool, 0x1D8 a slot; slot 0 is the lead
@@ -90,7 +95,7 @@ extern float DAT_005721b8, DAT_005721bc, DAT_005721c0; // goal point
 extern float DAT_00355d00, DAT_00355d04, DAT_00355d08; // previous eye x/y, and a height
 extern float DAT_00355d0c;                             // height added to the goal
 extern float DAT_00355d10;                             // stop distance
-extern float DAT_00355d14;                             // stored, never read
+extern float DAT_00355d14;                             // top speed
 extern uint32_t DAT_00355d18, DAT_00355d1c;
 
 extern float DAT_0058c0a8, DAT_0058c0ac, DAT_0058c0b0; // camera eye
@@ -178,7 +183,7 @@ bool opcode_0x4b_camera_chase_step(void)
 
   float distance = FUN_002189b0(DAT_005721b8, DAT_005721bc, DAT_005721c0,
                                 look_x, look_y, DAT_0058c0b0,
-                                DAT_00355d0c, DAT_00355d10);
+                                DAT_00355d0c, DAT_00355d10, DAT_00355d14);
   return distance < DAT_00355d10;
 }
 

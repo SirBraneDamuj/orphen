@@ -299,6 +299,8 @@ target_sources(orphen_port
     src/ported/entity/original_breakable_prop.h
     src/ported/entity/original_ice_spikes.cpp
     src/ported/entity/original_ice_spikes.h
+    src/ported/entity/original_crusher.cpp
+    src/ported/entity/original_crusher.h
     src/ported/entity/original_pendulum.cpp
     src/ported/entity/original_pendulum.h
     src/ported/entity/original_ship_fire.cpp
@@ -371,6 +373,8 @@ target_sources(orphen_port
     src/ported/camera/original_field_camera.cpp
     src/ported/camera/original_field_camera.h
     src/ported/camera/original_camera_path.cpp
+    src/ported/camera/original_chase_camera.cpp
+    src/ported/camera/original_chase_camera.h
     src/ported/camera/original_camera_path.h
         src/runtime/port_runtime.cpp
         src/runtime/port_runtime_equip.cpp

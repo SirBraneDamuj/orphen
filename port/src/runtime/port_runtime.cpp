@@ -1606,6 +1606,21 @@ namespace orphen::port
     return environment;
   }
 
+  // FUN_00227798 as the path graph asks it: the height, and which primitive.
+  orphen::ported::entity::NavProbeFn PortRuntime::FUN_00227798_navProbe(
+      const orphen::ported::psm2::Psm2RuntimeState &map)
+  {
+    return [&map](float x, float y, float z) -> orphen::ported::entity::NavGroundProbe
+    {
+      const auto sample = FUN_00227070_sample_ground(map, x, y, z, 0.0f, 0.0f, 2u, 0u);
+      orphen::ported::entity::NavGroundProbe result;
+      result.height = sample.height;
+      result.DAT_00354d4e_packedPrimitive =
+          static_cast<std::int16_t>(sample.found ? sample.packedPrimitive : -1);
+      return result;
+    };
+  }
+
   // FUN_002582d0, driven from FUN_0022a418:374 and from opcode 0xAB.
   //
   // The graph is discovered by probing, so it costs one ground query per
@@ -1627,15 +1642,7 @@ namespace orphen::port
     {
       return;
     }
-    const auto probe = [map](float x, float y, float z) -> orphen::ported::entity::NavGroundProbe
-    {
-      const auto sample = FUN_00227070_sample_ground(*map, x, y, z, 0.0f, 0.0f, 2u, 0u);
-      orphen::ported::entity::NavGroundProbe result;
-      result.height = sample.height;
-      result.DAT_00354d4e_packedPrimitive =
-          static_cast<std::int16_t>(sample.found ? sample.packedPrimitive : -1);
-      return result;
-    };
+    const auto probe = FUN_00227798_navProbe(*map);
 
     if (reset)
     {
@@ -2380,6 +2387,21 @@ namespace orphen::port
 
     environment.fGpffffad28_followDistance = [this]() { return fieldCamera_.followDistance(); };
     environment.uGpffffad24_followPitch = [this]() { return fieldCamera_.followPitch(); };
+    environment.FUN_0025e250_stage_chase_camera =
+        [this](const orphen::ported::psm2::Vec3 &goal, float height, float stopDistance, float maxStep)
+    { chaseCamera_.FUN_0025e250_stage(goal, height, stopDistance, maxStep, DAT_0058be80_drawnEye_); };
+    environment.FUN_0025e420_step_chase_camera = [this]()
+    {
+      const auto *map = mapViewer_.loadedMap();
+      if (map == nullptr)
+      {
+        return true;
+      }
+      const bool arrived = chaseCamera_.FUN_0025e420_step(fieldCamera_, followerNavmesh_, *map,
+                                                          FUN_00227798_navProbe(*map));
+      publishCameraEntity();
+      return arrived;
+    };
 
     environment.FUN_00267288_set_camera_submode = [this](std::uint8_t subMode)
     { fieldCamera_.cGpffffb6e1_setSubMode(subMode); };
@@ -2944,6 +2966,22 @@ namespace orphen::port
       if (index < map->DAT_003556f4_uvAnimation.size())
       {
         map->DAT_003556f4_uvAnimation[index].flags = value;
+      }
+    };
+
+    environment.FUN_002257c0_set_entity_uv_track =
+        [this](std::size_t slot, std::uint32_t track, std::uint8_t value)
+    {
+      EntityModelBinding *binding =
+          modelStore_.bindingForTypeId(entityPool_.slot(slot).effectiveTypeId());
+      if (binding == nullptr || track == 0)
+      {
+        return;
+      }
+      auto &tracks = binding->uvAnimation[slot & 3u];
+      if (track <= tracks.size())
+      {
+        tracks[track - 1u].flags = value;
       }
     };
 
@@ -11802,6 +11840,7 @@ namespace orphen::port
 
     orphen::ported::render::FieldCameraView cameraView;
     cameraView.eye = fieldCamera_.pose().eye;
+    DAT_0058be80_drawnEye_ = cameraView.eye;
     cameraView.yawRadians = fieldCamera_.yawRadians();
     cameraView.pitchRadians = fieldCamera_.pitchRadians();
     // uGpffffb6dc / fGpffffb6e8. Both stand at their defaults until a camera

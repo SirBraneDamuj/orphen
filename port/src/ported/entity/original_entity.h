@@ -568,6 +568,12 @@ namespace orphen::ported::entity
     float pendulumLastSide1c8 = 0.0f;         // +0x1C8: the roll when it last whooshed
     std::int8_t pendulumCooldown1cc = 0;      // +0x1CC: frames until it can hit again
 
+    // Type 0x60, a crusher (original_crusher.h). +0x198, +0x19C and +0x1A0 are
+    // the script's timings.
+    std::int32_t scriptDword1a0 = 0;          // +0x1A0: object register 0x3A
+    std::uint32_t crusherRecord1a4 = 0;       // +0x1A4: attack record, a blob offset
+    float crusherHome1a8 = 0.0f;              // +0x1A8: the height it drops from
+
     // Type 0x6C, the brazier: the ten flames round it, 0 for none.
     std::array<std::uint8_t, 10> brazierFlames19a{};
 

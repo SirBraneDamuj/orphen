@@ -273,6 +273,42 @@ namespace orphen::ported::camera
     publishOrientation();
   }
 
+  void OriginalFieldCamera::FUN_002189b0_write_pose(const orphen::ported::psm2::Vec3 &eye,
+                                                    const orphen::ported::psm2::Vec3 &lookAt)
+  {
+    DAT_0058c0a8_eye_ = eye;
+    if (cGpffffb6e3_snapRequest_ != 0)
+    {
+      cGpffffb6e3_snapRequest_ = 0;
+      DAT_0058be90_lookAt_.z = lookAt.z;
+    }
+    else
+    {
+      // 0x00218D08..0x00218E44.
+      float step = lookAt.z - DAT_0058be90_lookAt_.z;
+      if (step < 0.0f)
+      {
+        step = step < -0.5f     ? step + 0.4609375f
+               : step < -0.25f  ? -0.0390625f
+               : step < -0.125f ? -0.03515625f
+                                : std::max(step, -0.03125f);
+      }
+      else if (step > 0.0f)
+      {
+        step = step > 0.5f     ? step - 0.47265625f
+               : step > 0.25f  ? 0.02734375f
+               : step > 0.125f ? 0.0234375f
+                               : std::min(step, 0.01953125f);
+      }
+      DAT_0058be90_lookAt_.z += step;
+    }
+    DAT_0058be90_lookAt_.x = lookAt.x;
+    DAT_0058be90_lookAt_.y = lookAt.y;
+    // FUN_00217A70. Its slow turn needs DAT_00355655, which only opcode 0x13C
+    // sets and no scene runs.
+    publishOrientation();
+  }
+
   void OriginalFieldCamera::FUN_00217fe8_set_camera_path(
       std::span<const orphen::ported::psm2::Vec3> eyePoints,
       std::span<const float> rollValues,

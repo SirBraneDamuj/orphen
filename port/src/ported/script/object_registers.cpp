@@ -159,6 +159,8 @@ namespace orphen::ported::script
     case 0x38: entity.eventFlagId198 = value; return true;
     // Type 0x5F reads it as how hard a pendulum is pulled back (s08_e012).
     case 0x39: entity.scriptDword19c = static_cast<std::int32_t>(value); return true;
+    // Type 0x60's start delay, in frames (s10_e021).
+    case 0x3A: entity.scriptDword1a0 = static_cast<std::int32_t>(value); return true;
     // +0x1B4. On a map-streamed prop the port keeps that word as the float
     // pushHeading1b4 (FUN_002CFEE8's reading), so the dword goes in and out
     // bit for bit. s05_e011's hazards use it as a hit cooldown.
@@ -248,6 +250,7 @@ namespace orphen::ported::script
 
     case 0x38: value = entity.eventFlagId198; return true;
     case 0x39: value = static_cast<std::uint32_t>(entity.scriptDword19c); return true;
+    case 0x3A: value = static_cast<std::uint32_t>(entity.scriptDword1a0); return true;
     case 0x3F: value = std::bit_cast<std::uint32_t>(entity.pushHeading1b4); return true;
 
     // Read back unsigned, unlike the 0x10 and 0x11 byte cases above.
