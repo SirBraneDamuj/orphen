@@ -7059,6 +7059,25 @@ namespace orphen::port
       return !(clearance < 0.9000000357627869f && (entity.halfword08 & 0x180u) == 0 &&
                128.0f - (0.9000000357627869f - clearance) * 213.3333282470703f < 3.0f);
     }
+
+    // FUN_0020C810:141-172, workspace +0x1FC: +0x134, where 0 means solid, held
+    // down as the entity closes on the eye. The background-model far fade is
+    // missing here for the same reason as above.
+    std::uint8_t FUN_0020c810_opacity(const orphen::ported::entity::OriginalEntity &entity,
+                                      const orphen::ported::render::ViewProjection &camera)
+    {
+      std::uint8_t opacity = entity.fadeLevel134 == 0 ? 0x80 : entity.fadeLevel134;
+      const auto at = camera.toViewSpace(
+          orphen::ported::psm2::Vec3{entity.positionX20, entity.positionZ24, entity.positionY28});
+      const float clearance = at.z - entity.radius54;
+      if (clearance < 0.9000000357627869f && (entity.halfword08 & 0x180u) == 0)
+      {
+        const float near = 128.0f - (0.9000000357627869f - clearance) * 213.3333282470703f;
+        const auto held = static_cast<std::uint8_t>(near < 0.0f ? 0.0f : (near > 127.0f ? 128.0f : near));
+        opacity = std::min(opacity, held);
+      }
+      return opacity;
+    }
   } // namespace
 
   void PortRuntime::publishSceneObjectViews(std::uint32_t frameTicks)
@@ -7145,6 +7164,7 @@ namespace orphen::port
         if (FUN_0020c810_passesCull(lead, renderCamera_, mapViewer_.drawDistance()))
         {
           lead.collisionFlags0c |= 0x3000u;
+          castShadow(view, lead);
           views.push_back(view);
         }
         else
@@ -8138,6 +8158,53 @@ namespace orphen::port
       quads.push_back(quad);
     }
 
+    // FUN_0020ddc8's and FUN_0020e558's shadows, cast during the pose walk.
+    {
+      namespace shadow = orphen::ported::render::shadow;
+      const auto &texture = modelStore_.textureSlots().slot(shadow::kTextureSlot).texture;
+      for (const auto &pending : pendingShadows_)
+      {
+        orphen::ported::render::SpriteQuad quad;
+        quad.oriented = true;
+        bool visible = true;
+        int depthSum = 0;
+        for (int corner = 0; corner < 4; ++corner)
+        {
+          const auto view = viewProjection.toViewSpace(pending.quad.corner[corner]);
+          const float depth = view.z > 0.0f ? viewProjection.screenDepth(view.z) : 0.0f;
+          // FUN_0020d820's bounds: every corner between 1 and 0xFFFE.
+          if (depth < 1.0f || static_cast<int>(depth) > 0xFFFE)
+          {
+            visible = false;
+            break;
+          }
+          depthSum += static_cast<int>(depth);
+          quad.cornerX[corner] = view.x;
+          quad.cornerY[corner] = view.y;
+          quad.cornerZ[corner] = view.z;
+          quad.cornerU[corner] =
+              shadow::kDAT_00314ff0_uv[corner][0] * static_cast<float>(texture.width);
+          quad.cornerV[corner] =
+              shadow::kDAT_00314ff0_uv[corner][1] * static_cast<float>(texture.height);
+        }
+        if (!visible)
+        {
+          continue;
+        }
+        quad.colour[0] = quad.colour[1] = quad.colour[2] = shadow::kColour;
+        quad.colour[3] = pending.quad.alpha;
+        quad.blendMode = shadow::kBlendMode;
+        quad.textureSlot = shadow::kTextureSlot;
+        quad.clutBank = shadow::kClutBank;
+        quad.displayListBucket =
+            pending.quad.ownDepth
+                ? std::clamp(depthSum >> 6, shadow::kLowestBucket, shadow::kHighestBucket)
+                : pending.entityBucket;
+        quads.push_back(quad);
+      }
+      pendingShadows_.clear();
+    }
+
     // FUN_0020e840's ribbons, built during the pose walk. They reach the GS
     // through the same display list as everything else here, so they are
     // converted once the camera is in hand and then sorted with the rest.
@@ -8302,7 +8369,40 @@ namespace orphen::port
             }
           }
 
+          castShadow(view, entity);
           views.push_back(view);
+  }
+
+  void PortRuntime::castShadow(const SceneObjectView &view,
+                               const orphen::ported::entity::OriginalEntity &entity)
+  {
+    const auto *map = mapViewer_.loadedMap();
+    if (view.model == nullptr || map == nullptr)
+    {
+      return;
+    }
+    orphen::ported::render::ShadowInputs inputs;
+    inputs.model = view.model;
+    inputs.bonePalette = DAT_00357e00_bonePalettes_[view.slot];
+    inputs.opacity1fc = FUN_0020c810_opacity(entity, renderCamera_);
+    inputs.DAT_003439c8_light = sceneScript_.state().DAT_003439c8_vector;
+    inputs.DAT_00343888_lights = &sceneScript_.state().DAT_00343888_lights;
+    inputs.DAT_00355054_letterbox = DAT_00355054_letterbox_.DAT_00355054_mode() != 0;
+    inputs.FUN_00227798_ground = [map](float x, float y, float z)
+    { return FUN_00227070_sample_ground(*map, x, y, z, 0.0f, 0.0f, 2u, 0u).height; };
+
+    std::vector<orphen::ported::render::ShadowQuad> cast;
+    orphen::ported::render::FUN_0020c810_cast_shadow(entity, inputs, cast);
+    if (cast.empty())
+    {
+      return;
+    }
+    const int bucket = orphen::ported::render::FUN_0020eec0_depthBucket(
+        view.worldOrigin, renderCamera_, view.depthBias133);
+    for (const auto &quad : cast)
+    {
+      pendingShadows_.push_back({quad, bucket});
+    }
   }
 
   void PortRuntime::printScriptReport() const
@@ -12378,6 +12478,10 @@ namespace orphen::port
     // in the original -- the hit tests, FUN_002de5b8's freeze, the tag search.
     entityPool_.setStatus(0, orphen::ported::entity::SlotStatus::ScriptSpawned);
     lead.halfword04 = static_cast<std::uint16_t>((base & 0xFFE7u) | 0x3000u);
+
+    // FUN_0022a418:387. The lead alone gets the bone-by-bone shadow in the field;
+    // everyone else's +0x08 holds only the descriptor's 2, the plain one.
+    lead.halfword08 = static_cast<std::uint16_t>(lead.halfword08 | 4u);
 
     // FUN_0022a418:205, `DAT_0058bf24 = 0x8000000` -- the lead's +0x74 reject
     // mask, assigned outright (FUN_00229c40's 0x04000000 does not survive).

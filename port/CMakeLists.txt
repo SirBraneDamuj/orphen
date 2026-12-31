@@ -216,6 +216,8 @@ target_sources(orphen_port
         src/ported/render/original_light_table.h
         src/ported/render/original_sprite_pass.cpp
         src/ported/render/original_sprite_pass.h
+        src/ported/render/original_shadow.cpp
+        src/ported/render/original_shadow.h
         src/ported/render/original_weapon_trail.cpp
         src/ported/render/original_weapon_trail.h
         src/platform/gl_extensions.cpp

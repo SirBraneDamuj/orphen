@@ -1092,3 +1092,28 @@ That has to include the specular pass: VU1 `0x0212` reads back the positions the
 main pass stored. It did not, and in `s03_e006`, where the script hides the
 lead's own head for the close-up one, the highlight of neck primitive 799 ran
 from Orphen to the map origin as a thin white line.
+
+## Character shadows
+
+`port/src/ported/render/original_shadow.cpp`, from the tail of `FUN_0020C810`.
+Each shadow is a set of soft dark squares laid on the ground. Entity `+0x08`
+picks the kind:
+
+| `+0x08` | Shadow |
+|---|---|
+| `0x800` | One square (`FUN_0020E558`). |
+| `4`, or any party member (`+0x02 & 7`) while the letterbox is up | Bone by bone (`FUN_0020DFB0`): every bone is thrown onto the ground along the light, with squares strung between each bone and its parent. |
+| `2` | One square, tilted to the ground under the entity's four corners. |
+
+No shadow when the entity is at opacity 0 or 3, or is attached to another
+(`+0x192 >= 0`).
+
+- The bone shadow is cast once per nearby lamp and once for the scene light,
+  so somebody standing by a lamp has two.
+- Only the lead has bit 4 in the field. `FUN_0022A418:387` sets it on map load;
+  climbing, drowning and the game over clear it.
+- The squares are faint (alpha 6 to 15 of 128 each) and add up where they
+  overlap, so on a dark floor the shadow is easy to miss. It is on hardware too.
+
+Checked against a GS dump of `s01_e024` with Orphen standing still: 52 squares
+in both, the same number at every alpha, every edge within 0.11 px.

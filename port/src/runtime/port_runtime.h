@@ -58,6 +58,7 @@
 #include "ported/entity/original_smoke_cloud.h"
 #include "ported/entity/original_spray_particles.h"
 #include "ported/render/original_entity_draw.h"
+#include "ported/render/original_shadow.h"
 #include "ported/render/original_weapon_trail.h"
 #include "ported/entity/original_particles.h"
 #include "ported/entity/player_bandana.h"
@@ -830,6 +831,12 @@ namespace orphen::port
       int displayListBucket = 2;
     };
     std::vector<PendingTrailRibbon> pendingTrailRibbons_;
+    struct PendingShadow
+    {
+      orphen::ported::render::ShadowQuad quad;
+      int entityBucket = 2; // ctx+0x1D8, for the shadow that has no depth of its own
+    };
+    std::vector<PendingShadow> pendingShadows_;
 
     // The original generator, seeded at construction with FUN_002000C0's
     // 0x12345678. This used to be a plain LCG returning 15 bits, which is
@@ -962,6 +969,9 @@ namespace orphen::port
     void publishSpriteQuads(std::uint32_t frameTicks);
     // One slot of that walk. Split out so FUN_0020c5a8's deferral queue can
     // call it in dependency order rather than slot order.
+    // The tail of FUN_0020c810, once the entity is posed and known to be drawn.
+    void castShadow(const SceneObjectView &view,
+                    const orphen::ported::entity::OriginalEntity &entity);
     void publishOneSceneObjectView(orphen::port::SceneObjectViewList &views,
                                    std::size_t slot,
                                    orphen::ported::entity::OriginalEntity &entity,
