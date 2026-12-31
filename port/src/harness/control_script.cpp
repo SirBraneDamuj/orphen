@@ -392,6 +392,17 @@ namespace orphen::harness
         command.value = parseUnsigned(path, line, word[2]);
         command.index = word.size() == 4 ? parseUnsigned(path, line, word[3]) : 0;
       }
+      else if (verb == "order")
+      {
+        arity(3, 3, "order slot:N <action>");
+        command.kind = Kind::Order;
+        command.condition.subject.target = parseTarget(path, line, word[1]);
+        if (command.condition.subject.target.kind != ScenarioTarget::Kind::Slot)
+        {
+          fail(path, line, "order takes slot:N");
+        }
+        command.value = parseUnsigned(path, line, word[2]);
+      }
       else if (verb == "place")
       {
         arity(5, 5, "place <slot> <x> <z> <height>");
@@ -597,6 +608,10 @@ namespace orphen::harness
     case Kind::Strike:
       runtime.controlStrike(static_cast<std::size_t>(command.condition.subject.target.value),
                             command.value, command.index);
+      return true;
+    case Kind::Order:
+      runtime.controlOrder(static_cast<std::size_t>(command.condition.subject.target.value),
+                           command.value);
       return true;
     case Kind::Place:
       runtime.controlPlace(static_cast<int>(command.index),

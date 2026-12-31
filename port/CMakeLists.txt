@@ -265,6 +265,7 @@ target_sources(orphen_port
     src/ported/entity/original_mimic.cpp
     src/ported/entity/original_ice_cross.cpp
     src/ported/entity/original_grabber.cpp
+    src/ported/entity/original_burrower.cpp
     src/ported/entity/original_flock_enemies.cpp
     src/ported/entity/original_bug_swarm.cpp
     src/ported/entity/original_charger.cpp

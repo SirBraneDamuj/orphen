@@ -51,6 +51,16 @@ namespace orphen::ported::entity
                                  std::size_t slot,
                                  const ActorEnvironment &environment);
 
+  // FUN_002E9AB8(scale, heading, from, point, kind).
+  void FUN_002e9ab8_spawn_dust(float scale,
+                               float heading,
+                               const OriginalEntity &from,
+                               float x,
+                               float z,
+                               float y,
+                               std::int8_t kind,
+                               const ActorEnvironment &environment);
+
   void FUN_002e9898_charger_dust(OriginalEntity &entity,
                                  std::size_t slot,
                                  const ActorEnvironment &environment);

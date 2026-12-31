@@ -4,6 +4,7 @@
 #include "ported/entity/original_tentacle_monster.h"
 #include "ported/entity/original_ice_cross.h"
 #include "ported/entity/original_grabber.h"
+#include "ported/entity/original_burrower.h"
 #include "ported/entity/original_crab_boss.h"
 #include "ported/entity/original_mast_boss.h"
 #include "ported/entity/original_swarm_crab.h"
@@ -9318,6 +9319,8 @@ namespace orphen::ported::entity
     case kFUN_002d1290_crusher:    // type 0x60, s10_e012's dropping blocks
     case kFUN_002d1570_dart:       // type 0x61, s10_e014's darts
     case kFUN_002850b8_leaper85:   // type 0x85, s14_e038's leaper
+    case kFUN_00288b58_burrower89: // type 0x89, s14_e046's burrower
+    case kFUN_002ec2d8_burrowerSpit: // type 0x111, what it spits
     case kFUN_00286158_iceBurst:   // type 0x1B8, what an ice hit on it sets off
     case kFUN_00286350_leaperShot: // type 0x1B9, its shot
     case kFUN_002ac458_boneman99:  // type 0x99, s14_e013's skeleton
@@ -9590,6 +9593,10 @@ namespace orphen::ported::entity
       return "FUN_002d1570 (dart 0x61)";
     case kFUN_002850b8_leaper85:
       return "FUN_002850b8 (leaper 0x85)";
+    case kFUN_00288b58_burrower89:
+      return "FUN_00288b58 (burrower 0x89)";
+    case kFUN_002ec2d8_burrowerSpit:
+      return "FUN_002ec2d8 (burrower's spit 0x111)";
     case kFUN_00286158_iceBurst:
       return "FUN_00286158 (leaper's burst 0x1B8)";
     case kFUN_00286350_leaperShot:
@@ -9922,6 +9929,12 @@ namespace orphen::ported::entity
         break;
       case kFUN_002d1570_dart:
         FUN_002d1570_dart(entity, slot, slotEnvironment);
+        break;
+      case kFUN_00288b58_burrower89:
+        FUN_00288b58_burrower_89(entity, slot, slotEnvironment, trace);
+        break;
+      case kFUN_002ec2d8_burrowerSpit:
+        FUN_002ec2d8_burrower_spit(entity, slot, slotEnvironment);
         break;
       case kFUN_002850b8_leaper85:
         FUN_002850b8_leaper_85(entity, slot, slotEnvironment, trace);

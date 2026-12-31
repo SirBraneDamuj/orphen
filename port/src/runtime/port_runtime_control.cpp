@@ -144,6 +144,8 @@ namespace orphen::port
       {
         std::cout << " drawn " << entity.previousY2c;
       }
+      std::cout << " +04 0x" << std::hex << entity.halfword04 << " +08 0x" << entity.halfword08
+                << " +0c 0x" << entity.collisionFlags0c << std::dec;
       std::cout << std::defaultfloat
                 << std::setprecision(6) << '\n';
     }
@@ -209,6 +211,22 @@ namespace orphen::port
     entity.hitFlagsC2 = static_cast<std::uint16_t>(flags);
     std::cout << "[strike] slot " << slot << " type 0x" << std::hex << entity.typeId00 << std::dec
               << " damage " << static_cast<std::int16_t>(damage)
+              << " -- a harness probe, not something the game does here.\n";
+  }
+
+  void PortRuntime::controlOrder(std::size_t slot, std::uint32_t action)
+  {
+    const std::int32_t record =
+        slot < entityPool_.slotCount() ? entityPool_.slot(slot).battleActorRecord198 : -1;
+    if (record < 0 || !battleEncounter_.available())
+    {
+      std::cout << "[script] order: slot " << slot << " has no battle record\n";
+      return;
+    }
+    battleEncounter_.write<std::uint8_t>(
+        static_cast<std::uint32_t>(record) + orphen::ported::battle::actor::kPendingAction0e,
+        static_cast<std::uint8_t>(action));
+    std::cout << "[order] slot " << slot << " action " << action
               << " -- a harness probe, not something the game does here.\n";
   }
 

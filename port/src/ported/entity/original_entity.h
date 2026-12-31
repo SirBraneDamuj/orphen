@@ -828,6 +828,24 @@ namespace orphen::ported::entity
     std::int16_t sparkBlinkTimer19a = 0;           // +0x19A
     std::int16_t sparkLife19c = 0;                 // +0x19C: the life +0x62 started at.
 
+    // Type 0x89's block, s14_e046's burrower (original_burrower.h). +0x19C is a
+    // pointer in the original, a slot here.
+    std::int32_t burrowerTarget19c = -1;           // +0x19C: its victim.
+    float burrowerAim1a0 = 0.0f;                   // +0x1A0: the facing it turns to.
+    float burrowerSpeed1a4 = 0.0f;                 // +0x1A4: 60, 80, 30 or 40.
+    float burrowerWeave1a8 = 0.0f;                 // +0x1A8: phase of its side to side.
+    std::array<float, 3> burrowerArcX1ac{};        // +0x1AC: Bezier, x
+    std::array<float, 3> burrowerArcZ1b8{};        // +0x1B8: Bezier, z
+    std::array<float, 3> burrowerArcY1c4{};        // +0x1C4: Bezier, height
+    std::int16_t burrowerTotal1d0 = 0;             // +0x1D0: the arc's length in ticks.
+    std::uint16_t burrowerDust1d2 = 0;             // +0x1D2: ticks to the next puff.
+    std::int8_t burrowerFade1d4 = 0;               // +0x1D4: 1 coming up, -1 going under.
+    // Type 0x111, what it spits. Its speed is shotSpeed1a0.
+    float spitPitch19c = 0.0f;                     // +0x19C
+    float spitHeading1a4 = 0.0f;                   // +0x1A4
+    std::uint8_t spitTrail1a8 = 0;                 // +0x1A8: 1 on a piece of the trail.
+    std::int16_t spitTimer1aa = 0;                 // +0x1AA: to the next piece; its life.
+
     // The element objects, types 0x6E..0x72 and 0x74 (original_element_object.h).
     std::int32_t elementTimer198 = 0;              // +0x198: ticks until it fades back.
     std::int16_t elementFade19c = 0;               // +0x19C: fade ramp, 0x319C down.

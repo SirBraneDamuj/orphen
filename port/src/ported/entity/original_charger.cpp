@@ -61,48 +61,53 @@ namespace orphen::ported::entity
       }
     };
 
-    // FUN_002E9AB8.
-    void FUN_002e9ab8_spawn_dust(float scale,
-                                 float heading,
-                                 const OriginalEntity &from,
-                                 float x,
-                                 float z,
-                                 float y,
-                                 std::int8_t kind,
-                                 const ActorEnvironment &environment)
+  } // namespace
+
+  // FUN_002E9AB8.
+  void FUN_002e9ab8_spawn_dust(float scale,
+                               float heading,
+                               const OriginalEntity &from,
+                               float x,
+                               float z,
+                               float y,
+                               std::int8_t kind,
+                               const ActorEnvironment &environment)
+  {
+    const std::size_t piece = allocate(kDustTypeId, environment);
+    if (piece >= kEntitySlotCount)
     {
-      const std::size_t piece = allocate(kDustTypeId, environment);
-      if (piece >= kEntitySlotCount)
-      {
-        return;
-      }
-      OriginalEntity &dust = environment.entityPool->slot(piece);
-      dust.animationA0 = 0;
-      dust.groundHeight4c = from.groundHeight4c;
-      dust.facingRadians5c = heading;
-      dust.previousGroundHeight50 = from.previousGroundHeight50;
-      dust.scaleZ150 = scale;
-      dust.scale14c = scale;
-      dust.positionX20 = x;
-      dust.positionZ24 = z;
-      dust.positionY28 = y;
-      if (kind == 0)
-      {
-        dust.fadeRamp62 = static_cast<std::uint16_t>(((roll(environment) % 0x14u) + 0x50u) * 0x20u);
-        dust.flags06 = static_cast<std::uint16_t>(dust.flags06 | 0x10u);
-      }
-      else if (kind == 1)
-      {
-        dust.fadeRamp62 = 0xA00;
-        dust.flags06 = static_cast<std::uint16_t>(dust.flags06 | 0x10u);
-      }
-      else if (kind == 2)
-      {
-        dust.fadeRamp62 = 0;
-      }
-      dust.chargerDustKind19a = kind;
-      dust.chargerDustLife198 = static_cast<std::int16_t>(dust.fadeRamp62);
+      return;
     }
+    OriginalEntity &dust = environment.entityPool->slot(piece);
+    dust.animationA0 = 0;
+    dust.groundHeight4c = from.groundHeight4c;
+    dust.facingRadians5c = heading;
+    dust.previousGroundHeight50 = from.previousGroundHeight50;
+    dust.scaleZ150 = scale;
+    dust.scale14c = scale;
+    dust.positionX20 = x;
+    dust.positionZ24 = z;
+    dust.positionY28 = y;
+    if (kind == 0)
+    {
+      dust.fadeRamp62 = static_cast<std::uint16_t>(((roll(environment) % 0x14u) + 0x50u) * 0x20u);
+      dust.flags06 = static_cast<std::uint16_t>(dust.flags06 | 0x10u);
+    }
+    else if (kind == 1)
+    {
+      dust.fadeRamp62 = 0xA00;
+      dust.flags06 = static_cast<std::uint16_t>(dust.flags06 | 0x10u);
+    }
+    else if (kind == 2)
+    {
+      dust.fadeRamp62 = 0;
+    }
+    dust.chargerDustKind19a = kind;
+    dust.chargerDustLife198 = static_cast<std::int16_t>(dust.fadeRamp62);
+  }
+
+  namespace
+  {
 
     // FUN_002CCC70: one puff behind it every five frames of the charge.
     void FUN_002ccc70_trail_dust(Charger &c)

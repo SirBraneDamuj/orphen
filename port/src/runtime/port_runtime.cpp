@@ -1482,7 +1482,10 @@ namespace orphen::port
       const orphen::ported::psm2::Vec3 fallback{
           rootEntity.positionX20, rootEntity.positionZ24,
           rootEntity.positionY28 + rootEntity.height58 * 0.5f};
-      if (slot >= DAT_00357e00_bonePalettes_.size())
+      // +0x0C bit 0x2000: posed by the last draw walk. A hidden or culled entity
+      // has a palette from some earlier frame, and the original will not use it.
+      if (slot >= DAT_00357e00_bonePalettes_.size() ||
+          (entityPool_.slot(slot).collisionFlags0c & 0x2000u) == 0)
       {
         return fallback;
       }

@@ -516,6 +516,7 @@ namespace orphen::port
     void controlSetSpell(std::uint32_t cell, std::uint32_t item);
     void controlSetHp(const orphen::harness::ScenarioTarget &target, std::uint32_t value);
     void controlStrike(std::size_t slot, std::uint32_t damage, std::uint32_t flags);
+    void controlOrder(std::size_t slot, std::uint32_t action);
     // +0x20, +0x24, +0x28 in that order, every frame until controlUnplace.
     void controlPlace(int slot, const orphen::ported::psm2::Vec3 &position);
     void controlUnplace(int slot);

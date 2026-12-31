@@ -53,6 +53,8 @@
 //   strike slot:N <n> [flags]  leave <n> damage on it (+0xBE; 0xFFFF is a
 //                              guarded hit) with the hit flags (+0xC2), for
 //                              the enemy's own code to take next frame
+//   order slot:N <action>      hand a battle enemy its next action (record +0x0E,
+//                              what the battle AI writes), e.g. to see one move
 //   place <slot> <x> <z> <h>   --place-slot from now on: +0x20, +0x24, +0x28
 //   unplace <slot>
 //   arm_stream <offset>        --arm-stream, now
@@ -173,6 +175,7 @@ namespace orphen::harness
       SetSpell,
       SetHp,
       Strike,
+      Order,
       Place,
       Unplace,
       ArmStream,
