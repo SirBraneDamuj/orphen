@@ -123,6 +123,11 @@ namespace orphen::ported::entity
   // Type 0x85, s14_e038's leaper. Eleven handlers, then a null.
   constexpr std::uint32_t kPTR_FUN_00325a68_leaper85States = 0x00325A68;
   constexpr std::size_t kLeaper85StateCount = 11;
+  // Type 0x99, s14_e013's skeleton: ten handlers, and its bones' seven after.
+  constexpr std::uint32_t kPTR_FUN_00326050_boneman99States = 0x00326050;
+  constexpr std::size_t kBoneman99StateCount = 10;
+  constexpr std::uint32_t kPTR_LAB_00326078_bonemanBoneStates = 0x00326078;
+  constexpr std::size_t kBonemanBoneStateCount = 7;
   // Type 0xA5, s14_e006's charger: eight handlers, then floats.
   constexpr std::uint32_t kPTR_FUN_00326620_chargerA5States = 0x00326620;
   constexpr std::size_t kChargerA5StateCount = 8;

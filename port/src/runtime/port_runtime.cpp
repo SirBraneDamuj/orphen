@@ -723,6 +723,9 @@ namespace orphen::port
                                                  [this] { return FUN_00216868_random(); });
     };
 
+    environment.FUN_0023f620_count = [this](std::int16_t which, std::int8_t member)
+    { battleParty_.FUN_0023f620_count(which, member); };
+
     if (DAT_003555d3_groupEScene_)
     {
       environment.FUN_00265e28_spawn_burst = [this](float scale, float x, float z, float height)
@@ -830,6 +833,7 @@ namespace orphen::port
     // the target display is up and whether the cursors draw at all.
     environment.DAT_00354fc2_battleState = battleParty_.DAT_00354fc2();
     environment.DAT_00354e96_targetDisplayTicks = battleParty_.DAT_00354e96_displayTimer();
+    environment.uGpffffb01c_trapHolding = &uGpffffb01c_trapHolding_;
     environment.DAT_00354ecc_battleSuspended =
         static_cast<std::uint16_t>(battleParty_.DAT_00354ecc());
     // The other side of that word, and DAT_00354EC0 beside it. A level-5 summon
@@ -12043,6 +12047,8 @@ namespace orphen::port
     // only a battle one -- FUN_002d5630 is what refuses to raise one outside a
     // section-14 scene.
     orphen::ported::entity::FUN_0022a418_build_health_bars(entityPool_, descriptorTable_);
+    orphen::ported::entity::FUN_0022a418_build_trap_icon(entityPool_, descriptorTable_);
+    uGpffffb01c_trapHolding_ = 0;
     // FUN_0022a418:388-390, six lines further down: the type 0x58 field HP
     // gauge, pool slot 8. Skipped in a battle section, in the title stage and
     // in the arena mode the port never reaches -- see original_field_hp_gauge.h.

@@ -127,7 +127,9 @@ namespace orphen::ported::entity
     // FUN_002D5630 on an otherwise ordinary hit. Scripts write the byte through
     // object register 0x40; s14_e031's target dummy takes 32 so the spell demo
     // lands damage without sliding a gauge on screen. FUN_002446e8 reads other
-    // bits of it and is not ported.
+    // bits of it and is not ported. **Bit 0x40 is the Ball of Wind trap**: up on
+    // a trapped target and on the lead's own attacks, and a hit where both
+    // sides have it goes in at full power (FUN_00216140).
     std::uint8_t battleFlags96 = 0;
     // +0x98: index of the map placement record this entity was built from.
     // Written by both of FUN_0025eb48's branches; opcode 0x5A searches on it.
@@ -558,6 +560,21 @@ namespace orphen::ported::entity
     // Type 0x1B9, the shot.
     float leaperShotSpeed19c = 0.0f;          // +0x19C: units per tick
     float leaperShotPitch1a0 = 0.0f;
+
+    // Type 0x99 and its bones, 0xC7..0xD1 (original_boneman.h). Goal and
+    // position triples are (x, z, height), as everywhere in the port.
+    std::int32_t bonemanTarget19c = -1;       // +0x19C: whoever it is after; on a bone, its body
+    std::array<float, 3> bonemanGoal1a8{}; // +0x1A8/AC/B0: where a bone belongs
+    float bonemanGoalRoll1b4 = 0.0f;          // +0x1B4: a bone's roll, laid over model bone 0
+    float bonemanHeadPitch1b8 = 0.0f;         // +0x1B8: the thrown head's climb
+    float bonemanAim1bc = 0.0f;               // +0x1BC: the facing it turns toward
+    float bonemanPitch1c0 = 0.0f;             // +0x1C0: a bone's climb on the way home
+    float bonemanSpeed1c4 = 0.0f;
+    std::int16_t bonemanTimer1c8 = 0;
+    // +0x1CA..+0x1D4: the slot of each of the eleven bones, 0 for none. On a
+    // bone the first byte is the skeleton that threw it.
+    std::array<std::uint8_t, 11> bonemanBones1ca{};
+    std::uint8_t bonemanReturning1d5 = 0;     // +0x1D5: the thrown head is on its way back
 
     // Type 0x192 as a swarm's rider (original_bug_swarm.h). +0x19A, its own
     // slot, is cursorTarget19a: that is what tells a rider from a cursor.
@@ -1116,8 +1133,6 @@ namespace orphen::ported::entity
     std::uint16_t boltFlight1c6 = 0;
     std::uint8_t boltChain1c8 = 0;
     std::uint8_t boltCharge1c9 = 0;
-    // +0x96 bit 0x40: set on the first fireball of a chain only.
-    std::uint8_t effectFlags96 = 0;
 
     // The Bite of Lightning burst block, shared by types 0x15C (the ground
     // disc FUN_002de650 lays down and the one FUN_002de9e8 plants on each

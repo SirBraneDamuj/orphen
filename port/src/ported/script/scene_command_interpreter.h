@@ -210,7 +210,9 @@ namespace orphen::ported::script
 
     // DAT_00355cf8 / iGpffffbd88: the slot currently executing, or -1 outside
     // the slot loop. Opcode 0x9E reads it to retire the slot it is running in.
-    std::int32_t DAT_00355cf8_currentSlot = -1;
+    // Not reset by a scene load, so a new scene starts with what the last
+    // frame's FUN_0025B918 left: 0x3F.
+    std::int32_t DAT_00355cf8_currentSlot = 0x3F;
 
     // FUN_00261de0, shared by opcode 0xA0 and the event scheduler: the first
     // free general slot, or -1 when all 62 are taken.

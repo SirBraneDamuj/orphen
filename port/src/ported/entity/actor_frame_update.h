@@ -533,6 +533,9 @@ namespace orphen::ported::entity
     // all. Zero outside a battle, which is what leaves the cursor idle.
     std::uint16_t DAT_00354e96_targetDisplayTicks = 0;
     std::uint16_t DAT_00354ecc_battleSuspended = 0;
+    // uGpffffb01c: a trap spell is holding a target. FUN_00248D58 raises it and
+    // the type 0x6A icon spends it.
+    std::uint16_t *uGpffffb01c_trapHolding = nullptr;
 
     // The other side of that gate. A level-5 summon **raises** DAT_00354ECC for
     // its whole run -- that is what makes the spell-reward cutscene's beat wait

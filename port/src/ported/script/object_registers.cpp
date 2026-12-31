@@ -186,7 +186,7 @@ namespace orphen::ported::script
   {
     switch (index)
     {
-    case 0x00: value = static_cast<std::uint16_t>(entity.typeId00); return true;
+    case 0x00: value = static_cast<std::uint32_t>(static_cast<std::int32_t>(entity.typeId00)); return true;
     case 0x01: value = entity.descriptorFlags02; return true;
     case 0x02: value = entity.collisionFlags0c; return true;
     case 0x03: value = entity.halfword04; return true;
@@ -198,7 +198,7 @@ namespace orphen::ported::script
       value = static_cast<std::uint32_t>(static_cast<std::int16_t>(entity.timelineCursorA8) / 2);
       return true;
     case 0x07: value = entity.flagsAa; return true;
-    case 0x08: value = entity.animationA0; return true;
+    case 0x08: value = static_cast<std::uint32_t>(static_cast<std::int32_t>(static_cast<std::int16_t>(entity.animationA0))); return true;
 
     case 0x09: value = entity.flagWord6c; return true;
     case 0x0A: value = entity.flagWord70; return true;
@@ -207,7 +207,7 @@ namespace orphen::ported::script
 
     case 0x0D: value = fromField(entity.facingRadians5c); return true;
     case 0x0E: value = fromField(entity.verticalAcceleration48); return true;
-    case 0x0F: value = entity.fadeRamp62; return true;
+    case 0x0F: value = static_cast<std::uint32_t>(static_cast<std::int32_t>(static_cast<std::int16_t>(entity.fadeRamp62))); return true;
     // Read back as a *signed* char, unlike the 0x15 case just below it.
     case 0x10: value = static_cast<std::uint32_t>(static_cast<std::int8_t>(entity.spawnParam94)); return true;
     // Read signed, unlike the 0x15 case, which reads the same width unsigned.
@@ -220,7 +220,7 @@ namespace orphen::ported::script
     case 0x16: value = entity.hitFlagsC2; return true;
     case 0x17: value = fromField(entity.hitDirectionC4); return true;
     case 0x18: value = static_cast<std::uint32_t>(static_cast<std::int16_t>(entity.hitSourceC0)); return true;
-    case 0x19: value = entity.state60; return true;
+    case 0x19: value = static_cast<std::uint32_t>(static_cast<std::int32_t>(static_cast<std::int16_t>(entity.state60))); return true;
 
     case 0x1A: value = fromField(entity.desiredDeltaX30); return true;
     case 0x1B: value = fromField(entity.desiredDeltaZ34); return true;
@@ -250,11 +250,12 @@ namespace orphen::ported::script
     // 0x2C..0x2F, the combat stat block. FUN_0025C548 reads these off
     // DAT_00355044, which FUN_0025D6C0 types `undefined2 *`, so its subscripts
     // are halfwords: [0x95] is +0x12A, [0x94] is +0x128, [0x96] is +0x12C and
-    // [0x97] is +0x12E. All four come back unsigned.
-    case 0x2C: value = entity.staggerTimer12a; return true;
-    case 0x2D: value = entity.maxHitPoints128; return true;
-    case 0x2E: value = entity.attackPower12c; return true;
-    case 0x2F: value = entity.defence12e; return true;
+    // [0x97] is +0x12E. All four are read signed (`lh`, 0x0025C830..54): a hit for
+    // more than is left goes below zero, and s14_e013's statue tests `<= 0`.
+    case 0x2C: value = static_cast<std::uint32_t>(static_cast<std::int32_t>(static_cast<std::int16_t>(entity.staggerTimer12a))); return true;
+    case 0x2D: value = static_cast<std::uint32_t>(static_cast<std::int32_t>(static_cast<std::int16_t>(entity.maxHitPoints128))); return true;
+    case 0x2E: value = static_cast<std::uint32_t>(static_cast<std::int32_t>(static_cast<std::int16_t>(entity.attackPower12c))); return true;
+    case 0x2F: value = static_cast<std::uint32_t>(static_cast<std::int32_t>(static_cast<std::int16_t>(entity.defence12e))); return true;
     case 0x30: value = entity.objectByte132; return true;
 
     // Read signed.

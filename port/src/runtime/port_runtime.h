@@ -783,6 +783,7 @@ namespace orphen::port
     orphen::ported::entity::SnowParticlePool DAT_00355ae0_snow_;
     // DAT_00355B80, the converging streaks opcodes 0x114 and 0x115 drive.
     orphen::ported::entity::GatherParticlePool DAT_00355b80_gather_;
+    std::uint16_t uGpffffb01c_trapHolding_ = 0;
 
     // DAT_00355B74, the hit sparks -- a thousand entries in ten fixed groups.
     // FUN_002205d0 carves it out at boot, FUN_00216140 fires bursts into it,

@@ -220,4 +220,47 @@ namespace orphen::ported::entity
     bar.cursorProjectedDepth28 = static_cast<std::int32_t>(kDAT_00354704_depth);
   }
 
+  void FUN_0022a418_build_trap_icon(EntityPool &pool, const EntityDescriptorTable &descriptors)
+  {
+    pool.FUN_00229c40_initialize(kDAT_0058c9c0_trapIconSlot, kTrapIconTypeId, descriptors);
+    OriginalEntity &icon = pool.slot(kDAT_0058c9c0_trapIconSlot);
+    icon.animationA0 = 0x29;
+    icon.halfword08 = static_cast<std::uint16_t>(icon.halfword08 | 1u);
+  }
+
+  void FUN_00248d70_trap_icon(OriginalEntity &icon, std::uint16_t DAT_00354e96_targetDisplayTicks,
+                              std::uint16_t &uGpffffb01c_trapHolding)
+  {
+    // The original also hides it in the arena mode (cGpffffb656), which the
+    // port never enters.
+    if (DAT_00354e96_targetDisplayTicks != 0)
+    {
+      icon.halfword08 = static_cast<std::uint16_t>(icon.halfword08 | 1u);
+      return;
+    }
+    if (uGpffffb01c_trapHolding == 0)
+    {
+      icon.halfword08 = static_cast<std::uint16_t>(icon.halfword08 | 1u);
+    }
+    if ((icon.halfword08 & 1u) == 0)
+    {
+      // FUN_002662E0(608, 32, uGpffff87cc). The flag is spent only here, so the
+      // frame that first shows the icon leaves it up.
+      icon.positionX20 = 608.0f;
+      icon.positionZ24 = 32.0f;
+      icon.positionY28 = kDAT_00354704_depth;
+      icon.groundHeight4c = kDAT_00354704_depth;
+      icon.cursorProjectedDepth28 = static_cast<std::int32_t>(kDAT_00354704_depth);
+      uGpffffb01c_trapHolding = 0;
+    }
+    else
+    {
+      icon.animationA0 = 0x32;
+      if (uGpffffb01c_trapHolding != 0)
+      {
+        icon.halfword08 = static_cast<std::uint16_t>(icon.halfword08 & 0xFFFEu);
+      }
+    }
+  }
+
 } // namespace orphen::ported::entity

@@ -558,7 +558,11 @@ namespace orphen::ported::script
       trace.recordSlotRun();
       completed = runAtOffset(offset, environment, trace, kNoSelectedEntity) && completed;
     }
-    state_.DAT_00355cf8_currentSlot = -1;
+    // Left at 0x3F, not put back to -1 the way FUN_0025B778 does: the next
+    // frame's tick entry runs with it. s14_e013's tick calls a body that ends in
+    // `9E(-1)` directly, and here that clears the empty slot 0x3F; with -1 it
+    // would be FUN_0026BFC0, which hangs the console.
+    state_.DAT_00355cf8_currentSlot = 0x3F;
     return completed;
   }
 

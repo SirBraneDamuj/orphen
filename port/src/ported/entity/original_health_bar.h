@@ -83,4 +83,17 @@ namespace orphen::ported::entity
   // 0x002d5748, the type 0x68 behaviour.
   void FUN_002d5748_health_bar(OriginalEntity &entity, std::uint32_t frameTicks);
 
+  // The type 0x6A sprite, pool slot 6 (0x0058C9C0): the blue swirl at the top
+  // right that is up while a trap spell holds a target, i.e. while the lead's
+  // hits on that target go in at full power (see FUN_00216140). A trap raises
+  // uGpffffb01c through FUN_00248D58 every frame it holds.
+  inline constexpr std::size_t kDAT_0058c9c0_trapIconSlot = 6;
+  inline constexpr std::int32_t kTrapIconTypeId = 0x6A;
+
+  // FUN_0022a418:384-386.
+  void FUN_0022a418_build_trap_icon(EntityPool &pool, const EntityDescriptorTable &descriptors);
+
+  void FUN_00248d70_trap_icon(OriginalEntity &icon, std::uint16_t DAT_00354e96_targetDisplayTicks,
+                              std::uint16_t &uGpffffb01c_trapHolding);
+
 } // namespace orphen::ported::entity

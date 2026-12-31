@@ -92,6 +92,10 @@ namespace orphen::ported::entity
                        std::int32_t damage)>
         FUN_002d5630_damage_bar;
 
+    // FUN_0023f620: the battle's per-member tallies. Counter 5 is hits landed on
+    // a target held by a Ball of Wind.
+    std::function<void(std::int16_t which, std::int8_t member)> FUN_0023f620_count;
+
     // DAT_003555bc / iGpffffb64c.
     std::uint32_t frameTicks = 0x20;
 

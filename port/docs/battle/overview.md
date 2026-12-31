@@ -344,8 +344,10 @@ than on hardware; not chased. Its banner is not ported, as for
 the other summons.
 
 A wind ball that traps its target raises the `FUN_00248D58`
-flag the type `0x6A` HUD sprite reads, and that sprite is not ported. Sephy as
-the lead never traps; see `FUN_002e45a0_wind_ball`.
+flag the type `0x6A` HUD sprite reads: the swirl at the top right. While it is
+up, the lead's hits on that target do full power; see
+[s14_e013](../scenes/s14_e013.md). Sephy as the lead never traps; see
+`FUN_002e45a0_wind_ball`.
 
 ### Companions: what makes Magnus and Sephy fight on their own
 

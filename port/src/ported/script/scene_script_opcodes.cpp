@@ -4084,27 +4084,12 @@ namespace orphen::ported::script
           }
         }
 
-        // The enemy's own state 0 -- FUN_0028ae10:16-21 for type 0x8A -- opens
-        // with FUN_0025bae8(**0**, type, r), which is group 0 indexed by
-        // `type - 0x7C`, and inlines FUN_0023a518 over the result. That, not
-        // the group lookup above, is where an enemy's radius, height and hit
-        // points come from: group 2 holds only ids 0x62..0x79 and knows nothing
-        // about a 0x8A.
-        //
-        // Types 0x80 and 0x8A now do this themselves, in
-        // ported/entity/original_battle_enemy.cpp. Every other enemy type still
-        // has no state machine, so the load stays here for them; running it
-        // twice writes the same eight fields twice.
-        if (group == 2 && environment_.DAT_003555d3_groupEScene &&
-            environment_.uGpffffadf8_stats != nullptr)
-        {
-          const auto enemy = environment_.uGpffffadf8_stats->FUN_0025bae8_record(
-              0, static_cast<std::int16_t>(typeId));
-          if (enemy.has_value())
-          {
-            FUN_0023a518_apply_party_record(entity, *enemy);
-          }
-        }
+        // That is a placeholder for an enemy: group 2 holds only ids 0x62..0x79,
+        // so a 0x99 gets whatever record the search read last, 0.25 wide and 0.4
+        // tall. Its own state 0 replaces it with group 0's numbers on its first
+        // tick (see deferredStateZeroBind). The difference shows: s14_e013's
+        // script moves its skeletons before they have ticked, and the wider body
+        // is what puts one of them a step higher up the dais.
 
         // Group 2 in a section-14 scene is the battle roster. The placement
         // record's +0x0F byte is the **actor id** when it falls in 0x1E..0x31,
@@ -6367,6 +6352,20 @@ namespace orphen::ported::script
       {
         environment_.DAT_00355657_set_blur_level(static_cast<std::uint8_t>(level));
       }
+      return 0;
+    }
+
+    // 0x147 (FUN_00265760): one expression into the byte DAT_003555C4. Its only
+    // readers are the pacing tests in FUN_002000C0 (:286, :317): while it is set
+    // the main loop will not present a picture until two vertical blanks have
+    // gone by, so the scene runs at a steady 30 a second with 0x40-tick frames
+    // instead of switching between 60 and 30 as the load changes. The port
+    // always steps 0x20 ticks at 60 and has no such switching, so nothing is
+    // done with it.
+    case 0x147:
+    {
+      note(OpcodeSupport::OperandsOnly);
+      FUN_0025c258_evaluate();
       return 0;
     }
 

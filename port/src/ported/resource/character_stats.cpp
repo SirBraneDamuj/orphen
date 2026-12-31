@@ -224,6 +224,7 @@ namespace orphen::ported::resource
     if (directCount < id)
     {
       const std::uint32_t scanCount = u32At(blob_, groupTableOffset_ + 0x14);
+      std::optional<StatRecord> last;
       for (std::uint32_t index = 0; index < scanCount; ++index)
       {
         const auto candidate = FUN_00229688_record(2, static_cast<std::int32_t>(index));
@@ -235,10 +236,12 @@ namespace orphen::ported::resource
         {
           return candidate;
         }
+        last = candidate;
       }
-      // The original leaves the destination holding the last record it looked
-      // at rather than reporting a miss; nothing reads it in that case.
-      return std::nullopt;
+      // A miss leaves the caller holding the last record looked at, and
+      // opcode 0x51 uses it: a battle enemy waits for its first tick 0.25 wide
+      // and 0.4 tall, which the hardware shows on s14_e013's skeletons.
+      return last;
     }
     return FUN_00229688_record(group, id);
   }

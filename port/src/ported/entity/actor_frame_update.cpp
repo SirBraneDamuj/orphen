@@ -11,6 +11,8 @@
 #include "ported/entity/original_bug_swarm.h"
 #include "ported/entity/original_charger.h"
 #include "ported/entity/original_leaper.h"
+#include "ported/entity/original_boneman.h"
+#include "ported/entity/battle_enemy_helpers.h"
 #include "ported/entity/original_leki.h"
 #include "ported/entity/original_corridor_boss.h"
 #include "ported/entity/original_bubble_effect.h"
@@ -3146,7 +3148,7 @@ namespace orphen::ported::entity
       // ground, and not flagged out by +0x96 bit 2. Anything else closes it.
       const bool casterDrawn = (caster.halfword08 & 1u) == 0;
       const bool casterGrounded = (caster.collisionFlags0c & 1u) != 0;
-      if (casterDrawn && casterGrounded && (caster.effectFlags96 & 4u) == 0)
+      if (casterDrawn && casterGrounded && (caster.battleFlags96 & 4u) == 0)
       {
         keepOpen = true;
       }
@@ -3373,7 +3375,7 @@ namespace orphen::ported::entity
 
     if (chainIndex == 0)
     {
-      ball.effectFlags96 = static_cast<std::uint8_t>(ball.effectFlags96 | 0x40u);
+      ball.battleFlags96 = static_cast<std::uint8_t>(ball.battleFlags96 | 0x40u);
     }
     ball.attackPower12c = attackPower;
     ball.fireballOriginX19c = originX;
@@ -3970,7 +3972,7 @@ namespace orphen::ported::entity
           if (targetInPool)
           {
             auto &victim = pool.slot(static_cast<std::size_t>(target));
-            victim.effectFlags96 = static_cast<std::uint8_t>(victim.effectFlags96 & 0xBFu);
+            victim.battleFlags96 = static_cast<std::uint8_t>(victim.battleFlags96 & 0xBFu);
           }
           FUN_00265ec0_destroy_entity(slot, environment);
           return;
@@ -3982,10 +3984,13 @@ namespace orphen::ported::entity
         if (targetInPool)
         {
           auto &victim = pool.slot(static_cast<std::size_t>(target));
-          victim.effectFlags96 = static_cast<std::uint8_t>(victim.effectFlags96 | 0x40u);
+          victim.battleFlags96 = static_cast<std::uint8_t>(victim.battleFlags96 | 0x40u);
         }
-        // FUN_00248d58 raises uGpffffb01c bit 0, which only the type 0x6A HUD
-        // sprite (FUN_00248d70) reads. Neither is ported.
+        // FUN_00248d58, for the icon at the top right.
+        if (environment.uGpffffb01c_trapHolding != nullptr)
+        {
+          *environment.uGpffffb01c_trapHolding |= 1u;
+        }
       }
       if (!targetInPool)
       {
@@ -4051,7 +4056,7 @@ namespace orphen::ported::entity
           if (trap)
           {
             auto &victim = pool.slot(static_cast<std::size_t>(target));
-            victim.effectFlags96 = static_cast<std::uint8_t>(victim.effectFlags96 | 0x40u);
+            victim.battleFlags96 = static_cast<std::uint8_t>(victim.battleFlags96 | 0x40u);
             FUN_00225bc8_set_animation(ball, 1);
             ball.fadeRamp62 = static_cast<std::uint16_t>(FUN_00248e48_arm_timer(0xB4));
             return;
@@ -5078,11 +5083,11 @@ namespace orphen::ported::entity
     disc.lightningTimer1b0 = static_cast<std::uint16_t>(FUN_00248e48_arm_timer(0x20));
     FUN_00215e48_clear_hit_set(disc);
     if (casterSlot == 0 && target > 2 && static_cast<std::size_t>(target) < kEntitySlotCount &&
-        (pool.slot(static_cast<std::size_t>(target)).effectFlags96 & 0x40u) != 0)
+        (pool.slot(static_cast<std::size_t>(target)).battleFlags96 & 0x40u) != 0)
     {
       // +0x96 bit 0x40: the player's own instant-kill path through the hit
       // test, carried over from the target only when the player cast it.
-      disc.effectFlags96 = static_cast<std::uint8_t>(disc.effectFlags96 | 0x40u);
+      disc.battleFlags96 = static_cast<std::uint8_t>(disc.battleFlags96 | 0x40u);
     }
 
     // The box is level-sized: 1.5 per level horizontally, 0.5 vertically,
@@ -7355,9 +7360,9 @@ namespace orphen::ported::entity
       projectile.hitParameters198 = (hitParameters & 0x00FFFFFFu) | (0x18u << 24);
     }
     if (casterSlot == 0 && target > 2 && static_cast<std::size_t>(target) < kEntitySlotCount &&
-        (pool.slot(static_cast<std::size_t>(target)).effectFlags96 & 0x40u) != 0)
+        (pool.slot(static_cast<std::size_t>(target)).battleFlags96 & 0x40u) != 0)
     {
-      projectile.effectFlags96 = static_cast<std::uint8_t>(projectile.effectFlags96 | 0x40u);
+      projectile.battleFlags96 = static_cast<std::uint8_t>(projectile.battleFlags96 | 0x40u);
     }
 
     FUN_002e9668_elemental_sweep(spell.handType, scaled, hitParameters, projectile, slot,
@@ -7808,7 +7813,7 @@ namespace orphen::ported::entity
 
     if (chainIndex == 0)
     {
-      shot.effectFlags96 = static_cast<std::uint8_t>(shot.effectFlags96 | 0x40u);
+      shot.battleFlags96 = static_cast<std::uint8_t>(shot.battleFlags96 | 0x40u);
     }
     shot.attackPower12c = attackPower;
     shot.fireballOriginX19c = originX;
@@ -8846,10 +8851,10 @@ namespace orphen::ported::entity
       // and only the lead gets it.
       if (casterIndex == 0)
       {
-        blade.effectFlags96 = static_cast<std::uint8_t>(blade.effectFlags96 | 0x40u);
+        blade.battleFlags96 = static_cast<std::uint8_t>(blade.battleFlags96 | 0x40u);
       }
       contacts = FUN_002148a8_swept_hit_test(blade, slot, parameters, *environment.hitTest);
-      blade.effectFlags96 = static_cast<std::uint8_t>(blade.effectFlags96 & 0xBFu);
+      blade.battleFlags96 = static_cast<std::uint8_t>(blade.battleFlags96 & 0xBFu);
     }
     blade.facingRadians5c = 0.0f;
 
@@ -9092,6 +9097,7 @@ namespace orphen::ported::entity
     case kFUN_002e9ea0_hoverDrop:   // type 0x10A, one of 0x7D's drops
     case 0x002D0EA8u: // FUN_002d0ea8, type 0x58, the field HP gauge
     case 0x002D5748u: // 0x002d5748, type 0x68, the health bar
+    case 0x00248D70u: // FUN_00248d70, type 0x6A, the trap icon
     case 0x002EB990u: // FUN_002eb990, type 0x10E, the flyer's shot
     case 0x002EBC30u: // FUN_002ebc30, type 0x10F, the swoop's dust
     case 0x002ECB08u: // FUN_002ecb08, type 0x113, the Maneater's spores
@@ -9123,6 +9129,8 @@ namespace orphen::ported::entity
     case kFUN_002850b8_leaper85:   // type 0x85, s14_e038's leaper
     case kFUN_00286158_iceBurst:   // type 0x1B8, what an ice hit on it sets off
     case kFUN_00286350_leaperShot: // type 0x1B9, its shot
+    case kFUN_002ac458_boneman99:  // type 0x99, s14_e013's skeleton
+    case kFUN_002ad308_bonemanBone: // types 0xC7..0xD1, its bones
     case kFUN_00283830_enemy83:    // type 0x83, the s14_e032 ice cross
     case kFUN_00284ca0_iceShard:   // type 0xDC, the shard it fires
     case kFUN_0028d560_enemy8d:    // type 0x8D, the s14_e032 grabber
@@ -9217,6 +9225,8 @@ namespace orphen::ported::entity
       return "FUN_002ecb08 (poison spore)";
     case 0x002ED3E0u:
       return "FUN_002ed3e0 (ship fire)";
+    case 0x00248D70u:
+      return "FUN_00248d70 (trap icon)";
     case 0x002ED980u:
       return "LAB_002ed980 (ship smoke puff)";
     case 0x002ED9A0u:
@@ -9372,6 +9382,10 @@ namespace orphen::ported::entity
       return "FUN_00286158 (leaper's burst 0x1B8)";
     case kFUN_00286350_leaperShot:
       return "FUN_00286350 (leaper's shot 0x1B9)";
+    case kFUN_002ac458_boneman99:
+      return "FUN_002ac458 (skeleton 0x99)";
+    case kFUN_002ad308_bonemanBone:
+      return "FUN_002ad308 (skeleton's bone 0xC7..0xD1)";
     case kFUN_00283830_enemy83:
       return "FUN_00283830 (ice cross 0x83)";
     case kFUN_00284ca0_iceShard:
@@ -9403,13 +9417,22 @@ namespace orphen::ported::entity
     // table until it really ticks. A ported state 0 has already bound and
     // taken the record into +0x198 by the time this runs, so nothing is bound
     // twice; the bind resets the record's action bytes.
-    void deferredStateZeroBind(OriginalEntity &entity, std::size_t slot, const ActorEnvironment &environment)
+    //
+    // The same frame a state 0 opens with FUN_0025BAE8(0, type) and
+    // FUN_0023A518, which is where an enemy's radius, height and hit points
+    // come from. The ported ones do that themselves.
+    void deferredStateZeroBind(OriginalEntity &entity, std::size_t slot, const ActorEnvironment &environment,
+                               bool implemented)
     {
       if (!entity.deferredBattleBind)
       {
         return;
       }
       entity.deferredBattleBind = false;
+      if (!implemented)
+      {
+        battle_enemy::applyStats(entity, environment);
+      }
       if (entity.battleActorRecord198 < 0 && environment.FUN_0023f8b8_bind_battle_actor)
       {
         entity.battleActorRecord198 = environment.FUN_0023f8b8_bind_battle_actor(slot);
@@ -9466,7 +9489,7 @@ namespace orphen::ported::entity
       {
         // The behaviour is not ported, but its state 0's bind still has to
         // land on the frame it would have run.
-        deferredStateZeroBind(entity, slot, environment);
+        deferredStateZeroBind(entity, slot, environment, false);
         continue;
       }
 
@@ -9594,6 +9617,13 @@ namespace orphen::ported::entity
       case 0x002D5748u:
         FUN_002d5748_health_bar(entity, environment.frameTicks);
         break;
+      case 0x00248D70u:
+        if (environment.uGpffffb01c_trapHolding != nullptr)
+        {
+          FUN_00248d70_trap_icon(entity, environment.DAT_00354e96_targetDisplayTicks,
+                                 *environment.uGpffffb01c_trapHolding);
+        }
+        break;
       case 0x002D0EA8u:
       {
         // FUN_002D0EA8 reads the lead player outright -- its $s1 is the literal
@@ -9670,6 +9700,12 @@ namespace orphen::ported::entity
         break;
       case kFUN_00286350_leaperShot:
         FUN_00286350_leaper_shot(entity, slot, slotEnvironment);
+        break;
+      case kFUN_002ac458_boneman99:
+        FUN_002ac458_boneman_99(entity, slot, slotEnvironment, trace);
+        break;
+      case kFUN_002ad308_bonemanBone:
+        FUN_002ad308_boneman_bone(entity, slot, slotEnvironment, trace);
         break;
       case 0x002D9C88u:
         FUN_002d9c88_cast_marker(entity, slot, slotEnvironment);
@@ -9876,7 +9912,7 @@ namespace orphen::ported::entity
         break;
       }
 
-      deferredStateZeroBind(entity, slot, environment);
+      deferredStateZeroBind(entity, slot, environment, true);
     }
   }
 

@@ -121,10 +121,9 @@ namespace orphen::ported::entity
     victim.hitReactionBc = parameters.reaction;
 
     // Type 0x38 is the script-driven NPC shell; its real identity for stat
-    // purposes is at +0x1CE. The port does not model that field, and no type
-    // 0x38 entity is attackable in s01_e024, so the remap is a no-op here and
-    // is written out rather than silently dropped.
-    const std::int16_t statType = victim.typeId00;
+    // purposes is at +0x1CE. s14_e013's statue is one, over streamed type 0x276.
+    const std::int16_t statType =
+        victim.typeId00 == 0x38 ? victim.originalType1ce : victim.typeId00;
 
     // Which resistance table applies. Three sources, chosen off the victim's
     // +0x02, and the fallback is *all hundreds* rather than "no table".
@@ -203,15 +202,24 @@ namespace orphen::ported::entity
     }
 
     std::int16_t damage = 0;
-    // Both sides need +0x96 bit 0x40 for the instant-kill path. The port models
-    // neither entity's +0x96 -- it is zero on every entity in both EE dumps --
-    // so the condition is written as the original's and always takes the first
-    // branch. FUN_0023f620(5, 1) and the 0x1D reaction override live on the
-    // other side of it.
-    damage = static_cast<std::int16_t>(FUN_0030bd20_trunc(
-        (static_cast<float>(static_cast<std::int8_t>(resistance[element])) / 100.0f) *
-        (static_cast<float>(parameters.powerBonus + 100) / 100.0f) *
-        static_cast<float>(static_cast<std::int16_t>(attacker.attackPower12c))));
+    if ((victim.battleFlags96 & 0x40u) == 0 || (attacker.battleFlags96 & 0x40u) == 0)
+    {
+      damage = static_cast<std::int16_t>(FUN_0030bd20_trunc(
+          (static_cast<float>(static_cast<std::int8_t>(resistance[element])) / 100.0f) *
+          (static_cast<float>(parameters.powerBonus + 100) / 100.0f) *
+          static_cast<float>(static_cast<std::int16_t>(attacker.attackPower12c))));
+    }
+    else
+    {
+      // The lead hits a target a Ball of Wind is holding: the attack's whole
+      // power, no resistance, reaction 0x1D, and one on the lead's counter 5.
+      damage = static_cast<std::int16_t>(attacker.attackPower12c);
+      victim.hitReactionBc = 0x1D;
+      if (environment.FUN_0023f620_count)
+      {
+        environment.FUN_0023f620_count(5, 1);
+      }
+    }
 
     scratch.damage834 = damage;
     const std::int16_t defence = static_cast<std::int16_t>(victim.defence12e);
