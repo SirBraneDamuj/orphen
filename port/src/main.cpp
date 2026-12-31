@@ -143,6 +143,8 @@ namespace
                  "                  write the 'G' diagnostic snapshot at <frame>\n"
                  "                  without a keypress, so a headless run can\n"
                  "                  produce one and two builds can be diffed.\n"
+                 "  --lead <type>   who leads into the first scene: 1 Orphen (the\n"
+                 "                  default), 5 Sephy, 4 Magnus.\n"
                  "  --fly-camera <game | x,y,z,yaw,pitch>\n"
                  "                  start in the F1 fly camera, on the game camera or\n"
                  "                  at a game-space eye with yaw and pitch in degrees\n"
@@ -230,6 +232,10 @@ namespace
       config.arriveAt = start.moment->arrival.point;
       config.arriveFloorMask = config.arriveAt.has_value() ? 0u : start.moment->arrival.floorMask;
     }
+    if (config.leadType == 1)
+    {
+      config.leadType = start.moment->lead;
+    }
     config.storyPosition = start.at;
     for (const std::uint32_t flag : start.flags)
     {
@@ -251,6 +257,7 @@ namespace
     config.hasFromScene = false;
     config.arriveAt.reset();
     config.arriveFloorMask = 0;
+    config.leadType = 1;
     config.spawnOverride.reset();
     config.setEventFlags.clear();
     config.enemyHp.clear();
@@ -763,6 +770,20 @@ namespace
                 ? 1u
                 : static_cast<std::uint32_t>(std::stoul(value.substr(colon + 1)));
         config.enemyHp.push_back(probe);
+        continue;
+      }
+      if (argument == "--lead")
+      {
+        if (argumentIndex + 1 >= argc)
+        {
+          throw std::runtime_error("--lead needs an entity type, 1 to 7");
+        }
+        const std::string value{argv[++argumentIndex]};
+        if (value.size() != 1 || value[0] < '1' || value[0] > '7')
+        {
+          throw std::runtime_error("--lead needs an entity type, 1 to 7, got " + value);
+        }
+        config.leadType = static_cast<std::int16_t>(value[0] - '0');
         continue;
       }
       if (argument == "--set-event-flag")

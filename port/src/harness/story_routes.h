@@ -48,6 +48,9 @@ namespace orphen::harness
     std::vector<std::uint32_t> cleared;
     // A fight's: up from here on, but not while it is being fought.
     std::vector<std::uint32_t> won = {};
+    // Who is leading on the way in, as an entity type. A load keeps the lead, so
+    // a scene reached as someone else has to be started as them.
+    std::int16_t lead = 1;
 
     bool battle() const { return scene.starts_with("s14"); }
   };

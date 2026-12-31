@@ -120,6 +120,8 @@ namespace orphen::harness
               "s14_e038", "s10_e014", usual(), {0x596}, {}, {0x7F5}},
              {"staircase", "Treasure Gate", "outside again, looking for the treasure chamber",
               "s11_e011", "s10_e014", at(-18.0f, 0.0f, 21.0f), {}, {}},
+             {"lift-room", "Lift Room", "Sephy alone in the two-lift room inside the pyramid",
+              "s11_e014", "s11_e011", floor(32), {0x5A2, 0x5A3, 0x5A4}, {}, {}, 5},
              {"treasure", "Treasury", "the treasure chamber, and Quaris",
               "s14_e013", "s11_e011", usual(), {0x5A7}, {}},
              {"bridge-2", "Bridge Again", "the bridge again, after the s14_e013 boss",

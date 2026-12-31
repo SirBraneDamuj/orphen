@@ -97,6 +97,8 @@ namespace orphen::port
     // opcode 0x3A takes its default arm. s01_e014 reached from the crab boss is
     // `--from-scene s14_e001`.
     orphen::harness::McbSceneSelection fromScene;
+    // Harness only: who is leading when the first scene loads, as an entity type.
+    std::int16_t leadType = 1;
     bool hasFromScene = false;
     bool exitAfterUsage = false;
     bool loadOnly = false;

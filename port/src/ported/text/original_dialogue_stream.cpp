@@ -224,9 +224,9 @@ namespace orphen::ported::text
           // FUN_00206ae0(id, channel, wait): cache the clip against the
           // channel. The load is instantaneous here, so `wait` at +2 and the
           // 0x17 that follows are both no-ops.
-          if (at + 7 <= end && blob[at + 1] < 3)
+          if (at + 7 <= end && blob[at + 1] < 3 && DAT_00356480_voiceCache_ != nullptr)
           {
-            voiceCache_[blob[at + 1]] = static_cast<std::uint32_t>(blob[at + 3]) |
+            DAT_00356480_voiceCache_[blob[at + 1]] = static_cast<std::uint32_t>(blob[at + 3]) |
                                         (static_cast<std::uint32_t>(blob[at + 4]) << 8) |
                                         (static_cast<std::uint32_t>(blob[at + 5]) << 16) |
                                         (static_cast<std::uint32_t>(blob[at + 6]) << 24);
@@ -269,7 +269,9 @@ namespace orphen::ported::text
           // to start if it gets there with nothing speaking.
           {
             const std::uint32_t cached =
-                at + 1 < end && blob[at + 1] < 3 ? voiceCache_[blob[at + 1]] : 0;
+                at + 1 < end && blob[at + 1] < 3 && DAT_00356480_voiceCache_ != nullptr
+                    ? DAT_00356480_voiceCache_[blob[at + 1]]
+                    : 0;
             if (playedVoice == 0)
             {
               playedVoice = cached;
@@ -544,7 +546,6 @@ namespace orphen::ported::text
     line_.clear();
     options_.clear();
     choiceWorkIndex_ = 0;
-    voiceCache_[0] = voiceCache_[1] = voiceCache_[2] = 0;
     log_.clear();
     measuredLines_ = 0;
     estimatedLines_ = 0;

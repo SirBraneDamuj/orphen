@@ -468,6 +468,8 @@ namespace orphen::port
     }
 
     discRoot_ = config.discRoot;
+    // The load below keeps whoever is in slot 0.
+    entityPool_.leadPlayer().typeId00 = config.leadType;
     loadMapPropDescriptors();
 
     // FUN_00228e28:119. Optional, like the executable: without it the item
@@ -6632,6 +6634,7 @@ namespace orphen::port
       std::cout << "[voice] lengths only; VOICE.BIN itself is needed to hear a line\n";
     }
     dialogueStream_.setVoiceIndex(&voiceIndex_);
+    dialogueStream_.setVoiceCache(DAT_00356480_voiceBankCache_);
     // FUN_00267D38(cue, 0): a null entity is the non-positional path, so a menu
     // cue plays flat at full pan rather than at the player.
     dialogueStream_.setCueSink([this](int cue)

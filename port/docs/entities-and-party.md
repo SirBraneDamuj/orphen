@@ -360,4 +360,5 @@ on arrival and swaps him in itself (s08_e018, s11_e011).
 
 The port used to rebuild every arrival as Orphen, first seen going from s11_e011
 to s11_e014 as Sephy. A fresh start (`--scene`, `--route`, a story-map click)
-still begins as Orphen, because nobody was leading before it.
+still begins as Orphen, because nobody was leading before it. `--lead <type>`
+changes that, and a story-map moment can name its own (`StoryMoment::lead`).

@@ -84,6 +84,8 @@ namespace orphen::ported::text
     // Borrowed, not owned; may be null or invalid, in which case every line
     // falls back to the estimate.
     void setVoiceIndex(const orphen::ported::sound::VoiceIndex *index) { voiceIndex_ = index; }
+    // The three channel words, which must outlive this object.
+    void setVoiceCache(std::uint32_t *channels) { DAT_00356480_voiceCache_ = channels; }
 
     // The measured width table, needed before a glyph can be placed. Borrowed.
     void setFont(const DialogueFont *font) { window_.setFont(font); }
@@ -241,7 +243,10 @@ namespace orphen::ported::text
     std::string speaker_;
     std::string line_;
     // DAT_00356480: the clip cached on each of FUN_00206ae0's three channels.
-    std::uint32_t voiceCache_[3] = {0, 0, 0};
+    // The runtime owns it, because opcodes 0x132/0x133 and the battle spells arm
+    // the same three words. s11_e011's gate cutscene arms "Sephy, wait up!" with
+    // 0x133 and the record only plays channel 0.
+    std::uint32_t *DAT_00356480_voiceCache_ = nullptr;
     // One entry per 0x18/0x19 of the record up, in walk order: the clip that
     // code would start, 0 for the one FUN_00237b38_start already started and
     // for a channel that held nothing.
