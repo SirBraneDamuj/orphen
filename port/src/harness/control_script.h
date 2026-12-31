@@ -46,6 +46,9 @@
 //
 //   set flag <id>              --set-event-flag, now
 //   set work <index> <value>   --set-work, now
+//   set spell <cell> <item>   put a spell in the loadout: cell is character row
+//                              (Orphen 0, Sephy 3) * 3 + slot. Before the
+//                              battle builds its party, which reads it then
 //   set hp <who> <n>           --enemy-hp, now (<who> is lead or slot:N)
 //   strike slot:N <n> [flags]  leave <n> damage on it (+0xBE; 0xFFFF is a
 //                              guarded hit) with the hit flags (+0xC2), for
@@ -167,6 +170,7 @@ namespace orphen::harness
       StickOff,
       SetFlag,
       SetWork,
+      SetSpell,
       SetHp,
       Strike,
       Place,

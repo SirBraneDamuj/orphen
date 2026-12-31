@@ -3809,7 +3809,13 @@ namespace orphen::ported::entity
   // FUN_002dab70 apart from the type, the green light, the cue (0xE1), a
   // 1/288 speed where the fireball has 1/144, and a ground height two units
   // under the spawn point.
-  std::int32_t FUN_002e3eb0_spawn_wind_ball(std::uint8_t chainIndex,
+  //
+  // FUN_002e4c20 (0x002e4c20) is the same for type 0x1BB, the ball of darkness,
+  // `dark` here. It has a red light whose other two channels are a quarter of the
+  // green the light slot last held, and an aimed ball sets +0x62 to half its
+  // flight, which is when it splits.
+  std::int32_t spawnSephyBall(bool dark,
+                                            std::uint8_t chainIndex,
                                             std::uint8_t chargeLevel,
                                             std::uint16_t attackPower,
                                             std::int16_t target,
@@ -3826,7 +3832,7 @@ namespace orphen::ported::entity
     }
     EntityPool &pool = *environment.entityPool;
     const std::size_t spawned =
-        pool.FUN_00265e28_allocate_and_initialize(0x165, *environment.descriptors);
+        pool.FUN_00265e28_allocate_and_initialize(dark ? 0x1BB : 0x165, *environment.descriptors);
     if (spawned >= kEntitySlotCount)
     {
       return -1;
@@ -3863,9 +3869,19 @@ namespace orphen::ported::entity
       {
         auto &light = environment.DAT_00343888_lights->slot(static_cast<std::uint32_t>(allocated));
         light.radius = 2.0f;
-        light.green = 0x50;
-        light.red = 0x14;
-        light.blue = 0x14;
+        if (dark)
+        {
+          const auto quarter = static_cast<std::uint8_t>(light.green >> 2);
+          light.red = 0x50;
+          light.green = quarter;
+          light.blue = quarter;
+        }
+        else
+        {
+          light.green = 0x50;
+          light.red = 0x14;
+          light.blue = 0x14;
+        }
         light.x = ball.positionX20;
         light.y = ball.positionZ24;
         light.z = ball.positionY28;
@@ -3914,6 +3930,10 @@ namespace orphen::ported::entity
       const float flight = std::sqrt(dx * dx + dz * dz + dy * dy) / 0.00347222225f;
       ball.fireballRise1b0 = ((victim.positionY28 + victim.height58 * 0.5f) - originY) / flight;
       ball.fireballSpeed1bc = std::sqrt(dx * dx + dz * dz) / flight;
+      if (dark)
+      {
+        ball.fadeRamp62 = static_cast<std::uint16_t>(static_cast<std::int32_t>(flight * 0.5f));
+      }
     }
     else
     {
@@ -3928,11 +3948,40 @@ namespace orphen::ported::entity
     return static_cast<std::int32_t>(spawned);
   }
 
+  std::int32_t FUN_002e3eb0_spawn_wind_ball(std::uint8_t chainIndex, std::uint8_t chargeLevel,
+                                            std::uint16_t attackPower, std::int16_t target,
+                                            std::uint32_t hitParameters, float originX, float originZ,
+                                            float originY, std::int16_t casterSlot,
+                                            const ActorEnvironment &environment)
+  {
+    return spawnSephyBall(false, chainIndex, chargeLevel, attackPower, target, hitParameters, originX,
+                          originZ, originY, casterSlot, environment);
+  }
+
+  std::int32_t FUN_002e4c20_spawn_dark_ball(std::uint8_t chainIndex, std::uint8_t chargeLevel,
+                                            std::uint16_t attackPower, std::int16_t target,
+                                            std::uint32_t hitParameters, float originX, float originZ,
+                                            float originY, std::int16_t casterSlot,
+                                            const ActorEnvironment &environment)
+  {
+    return spawnSephyBall(true, chainIndex, chargeLevel, attackPower, target, hitParameters, originX,
+                          originZ, originY, casterSlot, environment);
+  }
+
   // FUN_002e45a0 (0x002e45a0), type 0x165: one ball of wind. See the block
   // comment above for the trap; the flight is the fireball's, at half the
   // speed and twice the life (0xD80 ticks), so the spread constants are
   // doubled to match.
-  void FUN_002e45a0_wind_ball(OriginalEntity &ball,
+  //
+  // FUN_002e5338 (0x002e5338), type 0x1BB, is the ball of darkness, `dark` here:
+  //   - no certain trap for class 1, and it circles a trapped victim the other way
+  //   - its burst is type 0x1BC, which is not turned
+  //   - it never climbs off its line, and the balls it split into fly at 1/192
+  //     a tick, the fourth at 1/144
+  //   - the first ball splits once, where it is, into one ball per charge level.
+  //     Those name the *ball* as their caster, not Sephy, so they take its facing.
+  void sephyBall(bool dark,
+                              OriginalEntity &ball,
                               std::size_t slot,
                               const ActorEnvironment &environment)
   {
@@ -4000,7 +4049,8 @@ namespace orphen::ported::entity
       // Circle the victim 0.8 units out at DAT_00354970 radians a tick, at the
       // top of its body.
       const auto &victim = pool.slot(static_cast<std::size_t>(target));
-      ball.facingRadians5c += static_cast<float>(environment.frameTicks) * 0.00235619419f;
+      const float swing = static_cast<float>(environment.frameTicks) * 0.00235619419f;
+      ball.facingRadians5c += dark ? -swing : swing;
       ball.positionX20 = std::cos(ball.facingRadians5c) * 0.8f + victim.positionX20;
       ball.positionZ24 = std::sin(ball.facingRadians5c) * 0.8f + victim.positionZ24;
       ball.positionY28 = victim.positionY28 + victim.height58;
@@ -4035,7 +4085,7 @@ namespace orphen::ported::entity
           {
             continue;
           }
-          bool trap = haveBlock && view.characterClass == 1;
+          bool trap = !dark && haveBlock && view.characterClass == 1;
           if (!trap && casterIndex != 0 && ball.fireballChain1c6 == 0)
           {
             // DAT_0031DA08 + member*12 + 0xD6, a signed byte; negative reads 4.
@@ -4074,7 +4124,7 @@ namespace orphen::ported::entity
       if (environment.descriptors != nullptr)
       {
         const std::size_t burst =
-            pool.FUN_00265e28_allocate_and_initialize(0x178, *environment.descriptors);
+            pool.FUN_00265e28_allocate_and_initialize(dark ? 0x1BC : 0x178, *environment.descriptors);
         if (burst < kEntitySlotCount)
         {
           auto &flash = pool.slot(burst);
@@ -4083,8 +4133,15 @@ namespace orphen::ported::entity
           flash.groundHeight4c = ball.positionY28;
           flash.positionY28 = ball.positionY28;
           flash.previousGroundHeight50 = ball.positionY28;
-          flash.facingRadians5c = ball.facingRadians5c + 3.14159203f; // DAT_00354978
-          flash.rotationX154 = -ball.rotationX154;
+          if (dark)
+          {
+            flash.fadeLevel134 = 2;
+          }
+          else
+          {
+            flash.facingRadians5c = ball.facingRadians5c + 3.14159203f; // DAT_00354978
+            flash.rotationX154 = -ball.rotationX154;
+          }
           FUN_00225bc8_set_animation(flash, 0);
         }
       }
@@ -4108,7 +4165,23 @@ namespace orphen::ported::entity
     std::int32_t rise = 0;
     std::int32_t turn = 0;
     const std::uint8_t chain = ball.fireballChain1c6;
-    if (chain == 0)
+    if (dark)
+    {
+      if (chain == 1)
+      {
+        turn = ball.fireballCharge1c7 == 1 ? 0 : 0x32;
+      }
+      else if (chain == 2)
+      {
+        turn = -0x32;
+      }
+      if (chain != 0)
+      {
+        ball.fireballSpeed1bc = chain == 4 ? 0.0069444444961845875f  // DAT_0035499C
+                                           : 0.0052083334885537624f; // DAT_00354998
+      }
+    }
+    else if (chain == 0)
     {
       rise = ((ball.fireballCharge1c7 ^ 5u) != 0) ? 0 : 6;
     }
@@ -4152,7 +4225,20 @@ namespace orphen::ported::entity
     if (ball.fadeRamp62 != 0)
     {
       ball.fadeRamp62 = FUN_00248e58_step_timer(ball.fadeRamp62, environment.frameTicks);
-      if (ball.fadeRamp62 == 0)
+      if (ball.fadeRamp62 == 0 && dark)
+      {
+        if (chain == 0)
+        {
+          for (std::uint32_t piece = 1; piece <= ball.fireballCharge1c7; ++piece)
+          {
+            FUN_002e4c20_spawn_dark_ball(static_cast<std::uint8_t>(piece), ball.fireballCharge1c7,
+                                         ball.attackPower12c, target, ball.hitParameters198,
+                                         ball.positionX20, ball.positionZ24, ball.positionY28,
+                                         static_cast<std::int16_t>(slot), environment);
+          }
+        }
+      }
+      else if (ball.fadeRamp62 == 0)
       {
         FUN_002e3eb0_spawn_wind_ball(static_cast<std::uint8_t>(ball.fireballChain1c6 + 1),
                                      ball.fireballCharge1c7, ball.attackPower12c, target,
@@ -4168,13 +4254,27 @@ namespace orphen::ported::entity
     }
   }
 
+  void FUN_002e45a0_wind_ball(OriginalEntity &ball, std::size_t slot, const ActorEnvironment &environment)
+  {
+    sephyBall(false, ball, slot, environment);
+  }
+
+  void FUN_002e5338_dark_ball(OriginalEntity &ball, std::size_t slot, const ActorEnvironment &environment)
+  {
+    sephyBall(true, ball, slot, environment);
+  }
+
   // FUN_002e4198 (0x002e4198), type 0x14A: the wind gathering in Sephy's hand
   // while Triangle is held. Hand of Pyro's FUN_002da8a0 with three changes:
   // the caster falls back to +0x19C when +0x192 is unset, the gather takes no
   // per-class tilt, and the light is its own -- its green channel follows the
   // **low byte** of the raw charge (capped at 0xFA, and only ever raised),
   // red and blue a quarter of that, the radius charge/100 up to 2.0.
-  void FUN_002e4198_wind_hand(OriginalEntity &effect,
+  //
+  // FUN_002e4f28 (0x002e4f28), type 0x1BA, is the hand for the ball of darkness:
+  // the light is purple, red and blue alike with green at a quarter, and it throws
+  // a 0x1BB.
+  void sephyHand(bool dark, OriginalEntity &effect,
                               std::size_t /*slot*/,
                               const ActorEnvironment &environment)
   {
@@ -4268,12 +4368,14 @@ namespace orphen::ported::entity
                 : static_cast<std::int16_t>(view.chargeTimer3c);
         const auto low = static_cast<std::uint8_t>(charge & 0xFF);
         const std::uint8_t cap = low < 0xFB ? low : 0xFA;
-        if (light.green < cap)
+        auto &strong = dark ? light.red : light.green;
+        if (strong < cap)
         {
-          light.green = cap;
+          strong = cap;
         }
-        light.red = static_cast<std::uint8_t>(light.green >> 2);
-        light.blue = static_cast<std::uint8_t>(light.green >> 2);
+        const auto quarter = static_cast<std::uint8_t>(strong >> 2);
+        (dark ? light.green : light.red) = quarter;
+        light.blue = dark ? strong : quarter;
         float radius = static_cast<float>(charge) / 100.0f;
         if (2.0f < radius)
         {
@@ -4373,8 +4475,18 @@ namespace orphen::ported::entity
     const std::uint32_t hitParameters = environment.DAT_0031d3c8_battleTableWord
                                             ? environment.DAT_0031d3c8_battleTableWord(effect.hitParameters198)
                                             : 0;
-    FUN_002e3eb0_spawn_wind_ball(0, effect.spawnParam94, effect.attackPower12c, target, hitParameters,
+    spawnSephyBall(dark, 0, effect.spawnParam94, effect.attackPower12c, target, hitParameters,
                                  origin.x, origin.y, origin.z, casterIndex, environment);
+  }
+
+  void FUN_002e4198_wind_hand(OriginalEntity &effect, std::size_t slot, const ActorEnvironment &environment)
+  {
+    sephyHand(false, effect, slot, environment);
+  }
+
+  void FUN_002e4f28_dark_hand(OriginalEntity &effect, std::size_t slot, const ActorEnvironment &environment)
+  {
+    sephyHand(true, effect, slot, environment);
   }
 
   // ------------------------------------------------------------ Dance of Ice
@@ -4387,8 +4499,10 @@ namespace orphen::ported::entity
   //   Dance of Wind      0x1BD  0x1BE  0x1BF  0x1C0
   //   Dance of Darkness  0x1C1  0x1C2  0x1C3  0x1C4
   //
-  // Only Ice runs through FUN_002e60c0 itself; the other two hands have their
-  // own handlers and are not ported. Below full charge the release does all its
+  // The other two hands and summons have handlers of their own, which run Ice's
+  // and then recolour the light: FUN_002e6ff8 / LAB_002e70a8 green for Wind,
+  // FUN_002e70f8 / LAB_002e71a8 purple for Darkness. The bursts are retyped to
+  // Ice's as they are spawned, so only the model differs. Below full charge the release does all its
   // damage at once: FUN_002e5998 plants a burst on the target and box-tests a
   // square around it that grows 1.5 units a charge level, then puts a 0x1A9 on
   // everyone else the box caught. Both are left to play out and remove
@@ -4925,6 +5039,52 @@ namespace orphen::ported::entity
     }
     FUN_002e5998_launch_dance(effect.spawnParam94, effect.attackPower12c, target, hitParameters, anchor,
                               casterIndex, variant, environment);
+  }
+
+  // FUN_002e6ff8 (type 0x1BD, Dance of Wind) and FUN_002e70f8 (type 0x1C1, Dance
+  // of Darkness): FUN_002e60c0, which leaves the light's colour alone for any hand
+  // but 0x14B, then the same rising glow in green, or in red and blue together,
+  // with the rest at a quarter. It follows the charge whatever the hand's step.
+  void danceHandRecoloured(bool dark, OriginalEntity &effect, std::size_t slot,
+                           const ActorEnvironment &environment)
+  {
+    FUN_002e60c0_dance_hand(effect, slot, environment);
+    if (effect.lightSlot195 < 0 || environment.DAT_00343888_lights == nullptr ||
+        environment.entityPool == nullptr)
+    {
+      return;
+    }
+    std::int16_t casterIndex = effect.parentSlot192;
+    if (casterIndex < 0)
+    {
+      casterIndex = static_cast<std::int16_t>(effect.targetIndex19c);
+    }
+    if (casterIndex < 0 || static_cast<std::size_t>(casterIndex) >= kEntitySlotCount)
+    {
+      return;
+    }
+    const auto &caster = environment.entityPool->slot(static_cast<std::size_t>(casterIndex));
+    ActorEnvironment::BattleMemberView view;
+    const bool haveBlock =
+        environment.DAT_0031d7b0_battleMember &&
+        environment.DAT_0031d7b0_battleMember(
+            static_cast<std::uint32_t>(static_cast<std::int8_t>(caster.byte95) - 1), view);
+    // FUN_002494e0(caster, 1), and only its low byte.
+    const std::int32_t charge = ((caster.state60 & 0x4000u) != 0 || !haveBlock)
+                                    ? 0
+                                    : static_cast<std::int16_t>(view.chargeTimer3c);
+    const auto low = static_cast<std::uint8_t>(charge & 0xFF);
+    const std::uint8_t cap = low < 0xFB ? low : 0xFA;
+    auto &light =
+        environment.DAT_00343888_lights->slot(static_cast<std::uint32_t>(effect.lightSlot195));
+    auto &strong = dark ? light.red : light.green;
+    if (strong < cap)
+    {
+      strong = cap;
+    }
+    const auto quarter = static_cast<std::uint8_t>(strong >> 2);
+    light.blue = dark ? strong : quarter;
+    (dark ? light.green : light.red) = quarter;
   }
 
   // ------------------------------------------------------- Bite of Lightning
@@ -6407,6 +6567,24 @@ namespace orphen::ported::entity
     stage.FUN_002d6fa0_apply(pool, environment.DAT_00355700_globalFadeCap != nullptr
                                        ? *environment.DAT_00355700_globalFadeCap
                                        : 0);
+  }
+
+  // LAB_002e70a8 (type 0x1C0, Wind) and LAB_002e71a8 (type 0x1C4, Darkness), twenty
+  // instructions each with no Ghidra function: FUN_002e65d0, then the summon's
+  // light, which that one makes blue, set to green or to purple.
+  void danceSummonRecoloured(bool dark, OriginalEntity &entity, std::size_t slot,
+                             const ActorEnvironment &environment)
+  {
+    FUN_002e65d0_dance_summon(entity, slot, environment);
+    if (entity.lightSlot195 < 0 || environment.DAT_00343888_lights == nullptr)
+    {
+      return;
+    }
+    auto &light =
+        environment.DAT_00343888_lights->slot(static_cast<std::uint32_t>(entity.lightSlot195));
+    light.red = dark ? 0x7D : 0;
+    light.green = dark ? 0 : 0x7D;
+    light.blue = dark ? 0x7D : 0;
   }
 
   // ---------------------------------------------------- Pinnacle of the Sun
@@ -9035,6 +9213,17 @@ namespace orphen::ported::entity
     case 0x002DA6F0u: // FUN_002da6f0, type 0x176, Blazing Baton
     case 0x002E4198u: // FUN_002e4198, type 0x14A, Ball of Wind's hand effect
     case 0x002E45A0u: // FUN_002e45a0, type 0x165, the ball of wind
+    case 0x002E4F28u: // FUN_002e4f28, type 0x1BA, Ball of Darkness's hand effect
+    case 0x002E5338u: // FUN_002e5338, type 0x1BB, the ball of darkness
+    case 0x002E5978u: // LAB_002e5978, type 0x1BC, its burst
+    case 0x002E6FF8u: // FUN_002e6ff8, type 0x1BD, Dance of Wind's hand effect
+    case 0x002E70F8u: // FUN_002e70f8, type 0x1C1, Dance of Darkness's hand effect
+    case 0x002E7098u: // LAB_002e7098, type 0x1BE: jumps to LAB_002e6080
+    case 0x002E70A0u: // LAB_002e70a0, type 0x1BF: jumps to LAB_002e60a0
+    case 0x002E7198u: // LAB_002e7198, type 0x1C2: jumps to LAB_002e6080
+    case 0x002E71A0u: // LAB_002e71a0, type 0x1C3: jumps to LAB_002e60a0
+    case 0x002E70A8u: // LAB_002e70a8, type 0x1C0, the Dance of Wind summon
+    case 0x002E71A8u: // LAB_002e71a8, type 0x1C4, the Dance of Darkness summon
     case 0x002E60C0u: // FUN_002e60c0, type 0x14B, Dance of Ice's hand effect
     case 0x002E6080u: // LAB_002e6080, type 0x17B, its burst
     case 0x002E60A0u: // LAB_002e60a0, type 0x1A9, a bystander's burst
@@ -9198,6 +9387,25 @@ namespace orphen::ported::entity
       return "FUN_002e4198 (ball of wind hand)";
     case 0x002E45A0u:
       return "FUN_002e45a0 (ball of wind)";
+    case 0x002E4F28u:
+      return "FUN_002e4f28 (ball of darkness hand)";
+    case 0x002E5338u:
+      return "FUN_002e5338 (ball of darkness)";
+    case 0x002E5978u:
+      return "LAB_002e5978 (ball of darkness burst)";
+    case 0x002E6FF8u:
+      return "FUN_002e6ff8 (dance of wind hand)";
+    case 0x002E70F8u:
+      return "FUN_002e70f8 (dance of darkness hand)";
+    case 0x002E7098u:
+    case 0x002E70A0u:
+    case 0x002E7198u:
+    case 0x002E71A0u:
+      return "LAB_002e6080 (dance burst)";
+    case 0x002E70A8u:
+      return "LAB_002e70a8 (dance of wind summon)";
+    case 0x002E71A8u:
+      return "LAB_002e71a8 (dance of darkness summon)";
     case 0x002E60C0u:
       return "FUN_002e60c0 (dance of ice hand)";
     case 0x002E6080u:
@@ -9593,9 +9801,28 @@ namespace orphen::ported::entity
       case 0x002E45A0u:
         FUN_002e45a0_wind_ball(entity, slot, slotEnvironment);
         break;
+      case 0x002E4F28u:
+        FUN_002e4f28_dark_hand(entity, slot, slotEnvironment);
+        break;
+      case 0x002E5338u:
+        FUN_002e5338_dark_ball(entity, slot, slotEnvironment);
+        break;
+      case 0x002E6FF8u:
+      case 0x002E70F8u:
+        danceHandRecoloured(handler.address == 0x002E70F8u, entity, slot, slotEnvironment);
+        break;
+      case 0x002E70A8u:
+      case 0x002E71A8u:
+        danceSummonRecoloured(handler.address == 0x002E71A8u, entity, slot, slotEnvironment);
+        break;
       case 0x002E60C0u:
         FUN_002e60c0_dance_hand(entity, slot, slotEnvironment);
         break;
+      case 0x002E5978u: // LAB_002e5978: the same eight instructions
+      case 0x002E7098u:
+      case 0x002E70A0u:
+      case 0x002E7198u:
+      case 0x002E71A0u:
       case 0x002E6080u:
       case 0x002E60A0u:
         LAB_002e6080_dance_burst(entity, slot, slotEnvironment);

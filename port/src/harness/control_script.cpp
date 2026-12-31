@@ -359,6 +359,12 @@ namespace orphen::harness
           command.index = parseUnsigned(path, line, word[2]);
           command.value = parseUnsigned(path, line, word[3]);
         }
+        else if (word.size() == 4 && word[1] == "spell")
+        {
+          command.kind = Kind::SetSpell;
+          command.index = parseUnsigned(path, line, word[2]);
+          command.value = parseUnsigned(path, line, word[3]);
+        }
         else if (word.size() == 4 && word[1] == "hp")
         {
           command.kind = Kind::SetHp;
@@ -371,7 +377,7 @@ namespace orphen::harness
         }
         else
         {
-          fail(path, line, "usage: set flag <id> | set work <index> <value> | set hp <who> <n>");
+          fail(path, line, "usage: set flag <id> | set work <index> <value> | set spell <cell> <item> | set hp <who> <n>");
         }
       }
       else if (verb == "strike")
@@ -581,6 +587,9 @@ namespace orphen::harness
       return true;
     case Kind::SetWork:
       runtime.controlSetWork(command.index, command.value);
+      return true;
+    case Kind::SetSpell:
+      runtime.controlSetSpell(command.index, command.value);
       return true;
     case Kind::SetHp:
       runtime.controlSetHp(command.condition.subject.target, command.value);

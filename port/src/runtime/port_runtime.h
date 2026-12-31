@@ -513,6 +513,7 @@ namespace orphen::port
     // the same "harness probe" line its flag does.
     void controlSetEventFlag(std::uint32_t flagId);
     void controlSetWork(std::uint32_t index, std::uint32_t value);
+    void controlSetSpell(std::uint32_t cell, std::uint32_t item);
     void controlSetHp(const orphen::harness::ScenarioTarget &target, std::uint32_t value);
     void controlStrike(std::size_t slot, std::uint32_t damage, std::uint32_t flags);
     // +0x20, +0x24, +0x28 in that order, every frame until controlUnplace.

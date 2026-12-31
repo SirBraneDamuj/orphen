@@ -321,7 +321,7 @@ class 1's addresses. Her nine are in `battle_character_update.cpp` under
 "class 5". Her effects hang off `FUN_0020DD78(caster, 4)`, a bone role, where
 Orphen's use fixed bones.
 
-Her loadout is row 3, and all three spells are ported:
+Her loadout is row 3. All six of her spells are ported; these are the default three:
 
 | Button | Item | Kind | States | Effect entities |
 |---|---|---|---|---|
@@ -335,6 +335,16 @@ ball 59 to 48 (ball in slot 39, burst in slot 41 on both), Dance of Ice 48 to
 41 at the hardware's own charge of `0x240`. The state sequence and the dash's
 frame count match too.
 
+Ball of Darkness (item `0x19`, not in the default loadout) shares Ball of
+Wind's states and most of its code. Hand `0x1BA` (`FUN_002E4F28`), ball `0x1BB`
+(`FUN_002E5338`), burst `0x1BC` (`LAB_002E5978`). Halfway to the target the ball
+splits, where it is, into one more ball per charge level. Checked against
+hardware (`savestates/s14_e003_dark_ball_idle.p2s`): a 130-frame hold takes the
+dummy from 62 to 40 on both, and at full charge the ball positions and the light
+colours match. To equip it without the menu: `set spell 9 0x19` in a script,
+before the battle builds its party. A screenshot from PCSX2 shows a few frames
+before what memory says.
+
 Dance of Ice at full charge on a live target summons instead: `FUN_002E5F48`
 puts creature `0x1A8` (`FUN_002E65D0`) on the hand. It sets the same stage as
 Orphen's five summons -- freeze, dim set, `DAT_00354ECC` -- with its own copies
@@ -347,6 +357,21 @@ port lands it at 171 for the same 7 each, and the creature is gone inside the
 same 40-frame window. The swirling smear around it reads stronger in the port
 than on hardware; not chased. Its banner is not ported, as for
 the other summons.
+
+Dance of Wind (item `0x1D`) and Dance of Darkness (`0x1E`), also outside the
+default loadout, are Dance of Ice with other models and a green or purple light:
+
+| Item | Hand | Burst | Bystander | Summon |
+|---|---|---|---|---|
+| `1D` Wind | `0x1BD` `FUN_002E6FF8` | `0x1BE` | `0x1BF` | `0x1C0` `LAB_002E70A8` |
+| `1E` Darkness | `0x1C1` `FUN_002E70F8` | `0x1C2` | `0x1C3` | `0x1C4` `LAB_002E71A8` |
+
+The bursts and bystanders are retyped to Ice's `0x17B`/`0x1A9` when spawned.
+Checked against hardware (`savestates/s14_e003_dances_idle.p2s`, Wind on
+Triangle, Darkness on Circle): a 60-frame hold takes the middle dummy from 62 to
+55 on both, and a 420-frame hold summons and takes 7 off all three. Wind's blast
+lands about 14 frames before Darkness's on both. The summon's glow is a little
+stronger in the port, as with Ice.
 
 A wind ball that traps its target raises the `FUN_00248D58`
 flag the type `0x6A` HUD sprite reads: the swirl at the top right. While it is

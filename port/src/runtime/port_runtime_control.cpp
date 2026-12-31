@@ -161,6 +161,13 @@ namespace orphen::port
               << " -- a harness probe, not something the game does here.\n";
   }
 
+  void PortRuntime::controlSetSpell(std::uint32_t cell, std::uint32_t item)
+  {
+    battleParty_.FUN_0022f620_set_loadout(cell, static_cast<std::uint8_t>(item));
+    std::cout << "[set-spell] loadout[" << cell << "] = 0x" << std::hex << item << std::dec
+              << " -- a harness probe, not something the game does here.\n";
+  }
+
   void PortRuntime::controlSetWork(std::uint32_t index, std::uint32_t value)
   {
     if (!sceneScript_.loaded() || index >= orphen::ported::script::SceneScriptState::kWorkWordCount)
