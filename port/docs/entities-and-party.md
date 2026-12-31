@@ -349,3 +349,15 @@ pose filter (`src/ported/model/psc3_skeleton.*`).
 A second case of the same lesson -- a destroyed entity whose slot was not
 released -- is in [Player model and bandana](player-model-and-bandana.md).
 
+
+## The lead survives a scene change
+
+`FUN_0022A418:189-201` keeps slot 0's type across a load: only an empty slot
+becomes type 1, and only flag `0x500` (new game) forces it. The slot is then
+rebuilt from that type's descriptor and party record. Whoever was leading walks
+out of the door; a scene that wants Orphen back tests register 0 for 5, 6 or 7
+on arrival and swaps him in itself (s08_e018, s11_e011).
+
+The port used to rebuild every arrival as Orphen, first seen going from s11_e011
+to s11_e014 as Sephy. A fresh start (`--scene`, `--route`, a story-map click)
+still begins as Orphen, because nobody was leading before it.

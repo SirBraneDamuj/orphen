@@ -11968,7 +11968,15 @@ namespace orphen::port
       return;
     }
 
+    // FUN_0022A418:189-201. Slot 0's type outlives the load -- only an empty one
+    // becomes Orphen, and only flag 0x500 (a new game) forces him -- so whoever
+    // was leading walks out of the door. The slot is then built from that
+    // type's descriptor. Scenes that want Orphen back test register 0 for 5, 6
+    // or 7 on arrival and swap him in themselves (s08_e018, s11_e011).
+    const std::int16_t carriedLeader =
+        entityPool_.leadPlayer().typeId00 > 0 ? entityPool_.leadPlayer().typeId00 : std::int16_t{1};
     entityPool_.reset();
+    entityPool_.FUN_00229c40_initialize(0, carriedLeader, descriptorTable_);
     // FUN_002d3290. Clearing the pool also drops DAT_00355e0c, so nothing from
     // the previous map keeps stepping.
     DAT_00355620_particles_.FUN_002d3290_reset([this] { return FUN_00216868_random(); });

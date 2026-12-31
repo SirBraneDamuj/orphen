@@ -156,19 +156,27 @@ namespace orphen::ported::player
                                          const OriginalTerrainSampler &terrainSampler,
                                          bool keepPlacedHeight)
   {
+    // Who leads, and what FUN_00229c40 took from that type's descriptor, stay:
+    // a scene load keeps the lead (FUN_0022A418:189), so this may be Sephy.
+    // An empty slot is Orphen, type 1, whose sizes are the struct defaults.
+    const orphen::ported::entity::OriginalEntity built = entity();
     entity() = orphen::ported::entity::OriginalEntity{};
-    // The lead player is type id 1. Confirmed from an EE dump, where pool slot 0
-    // reads type 0x001, and consistent with the radius/height defaults below
-    // coming from type 1's descriptor. It had been left at 0, which reads as
-    // "empty slot" to anything that inspects the pool -- type 0x62's chase state
-    // refuses a target whose type is 0, so the enemies ignored the player.
     entity().typeId00 = 1;
+    if (built.typeId00 > 0)
+    {
+      entity().typeId00 = built.typeId00;
+      entity().modelIndex = built.modelIndex;
+      entity().radius54 = built.radius54;
+      entity().height58 = built.height58;
+      entity().hitVolumeRadius11c = built.hitVolumeRadius11c;
+      entity().hitVolumeHeight120 = built.hitVolumeHeight120;
+      entity().depthBias133 = built.depthBias133;
+    }
     entity().positionX20 = spawn.x;
     entity().positionZ24 = spawn.y;
     entity().positionY28 = spawn.z;
     entity().verticalAcceleration48 = kOriginalGravity;
-    // radius54/height58 come from OriginalEntity's own defaults (type id 1's
-    // descriptor), and so does slopeLimit80: +0x80 is the walkable-slope limit
+    // slopeLimit80 is the same in every party descriptor: +0x80 is the walkable-slope limit
     // and type 1's descriptor value is 0.872665 = 50 degrees. The port used to
     // put 0.75 here and read the field as a step height, which let the lead
     // ratchet three quarters of a unit up per move and climb out of the hold.
