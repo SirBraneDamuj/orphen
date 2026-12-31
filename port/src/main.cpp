@@ -53,6 +53,9 @@ namespace
                  "                  the pair opcode 0x3A reads. s01_e014 branches on\n"
                  "                  it, and without it a direct load takes that\n"
                  "                  switch's default arm.\n"
+                 "  --island-map    with --from-scene or --route, arrive by way of\n"
+                 "                  the island map if the two scenes are in\n"
+                 "                  different areas, as the game would.\n"
                  "  --arrive-at x,y,z\n"
                  "                  load the scene as a warp (opcode 0x8C) into it\n"
                  "                  would: the lead is placed at that point, height\n"
@@ -340,6 +343,11 @@ namespace
         }
         config.fromScene = orphen::harness::parseSceneName(argv[++argumentIndex]);
         config.hasFromScene = true;
+        continue;
+      }
+      if (argument == "--island-map")
+      {
+        config.viaIslandMap = true;
         continue;
       }
       if (argument == "--story-map")

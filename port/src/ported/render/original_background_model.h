@@ -58,9 +58,12 @@
 //           of the three are set. Every textured primitive here is mode 2,
 //           additive, and the dump's ALPHA register reads 0x48 -- Cs*As + Cd.
 //   0x0800  textured, above
-//   0x0700  a CLUT bank, emitted as `bank + 7` in the packet's byte 7. It is
-//           dead for an 8-bit page like this one, and the dump confirms it:
-//           every backdrop draw carries the same CBP whatever the bank says.
+//   0x0700  **the UV animation track**, 1-based, 0 for none. FUN_00211B80 emits
+//           it as `track + 7` in the packet's byte 7, and FUN_0020C2F0 uploads
+//           the seven (u, v) offsets to VU1 0x2B0 every frame. This was filed
+//           as a CLUT bank that did nothing. A GS dump of s12_e001 settles it:
+//           its tracks 6 and 7 stood at u = 120 and 176 and every quad naming
+//           them reached the GS with exactly that added to its baked u.
 //   0x00FE  **the vertex alpha**, halved. FUN_00211B80 writes
 //           `(flags & 0xFE) << 23` into the colour's top byte, so 0x2F3F is
 //           alpha 0x1F and 0x2B7F is 0x3F. With no blend mode it is 0x80.
@@ -121,6 +124,9 @@ namespace orphen::ported::render
     std::size_t cornerCount() const { return triangle() ? 3u : 4u; }
     bool textured() const { return (flags & 0x0800u) != 0; }
 
+    // FUN_00211B80:65. 1-based; 0 means the baked coordinates are final.
+    std::uint8_t uvTrack() const { return static_cast<std::uint8_t>((flags & 0x0700u) >> 8); }
+
     // FUN_00211B80:44-58, tested in this order.
     int blendMode() const
     {
@@ -148,6 +154,8 @@ namespace orphen::ported::render
     std::string diagnostic;
     std::vector<orphen::ported::psm2::Vec3> vertices;
     std::vector<Psb4Primitive> primitives;
+    // Section +0x0C and the state FUN_002256F0 seeds for it, in one record.
+    std::vector<orphen::ported::psm2::UvAnimationTrack> uvAnimation;
   };
 
   // FUN_0022CE60. A blob that is not PSB4, or whose sections run off the end,

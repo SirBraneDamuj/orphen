@@ -891,9 +891,9 @@ picks how those three bytes read -- the same bit the map and PSC3 builders
 test. Set, they are `(u, v, textureSlot)`; clear, a flat RGB.
 
 Everything else is in the flags word, and every bit of it is confirmed against
-a GS dump of the live frame: `0x7000` the blend mode, `0x0700` a CLUT bank
-(dead for an 8-bit page), `0x00FE` **the vertex alpha, halved**, and `0x8000`
-the UV animation selector. The colour is not in the file at all: `FUN_00211B80`
+a GS dump of the live frame: `0x7000` the blend mode, `0x0700` **the UV
+animation track**, `0x00FE` **the vertex alpha, halved**, and `0x8000` a bit
+that lands in the packet's byte 9 and is not understood. The colour is not in the file at all: `FUN_00211B80`
 hands VU1 the literal `DAT_00808080`, which is why every backdrop vertex in the
 dump reads `(128, 128, 128)`.
 
@@ -903,6 +903,19 @@ is above the equator and its teal mist below, which is the order the dump's
 quads land on screen. Every primitive names **global texture slot 8** -- the
 map's ninth and last texture page, which no map primitive uses. That page being
 referenced by nothing was the first hard evidence the backdrop existed.
+
+### The sky moves
+
+`0x0700` was first read as a CLUT bank that did nothing, so until 2026-12-31 the
+port's skies stood still. It is a 1-based track number into the file's third
+section. `FUN_0020C2F0` steps the tracks once per frame, behind the slot's
+shade test, and uploads seven (u, v) offsets to VU1 `0x2B0`, as the map does.
+
+Measured in `s12_e001`: tracks 6 and 7 stood at u = 120.0 and 176, and a GS dump
+of that moment has exactly those added to the baked coordinates. In model
+`0x009E` track 7 scrolls the clouds. Track 6 hops between four offsets and one
+of them, 120, is a black part of the page: that layer is the lightning behind
+the clouds, and with no offset it hung there as a permanent pink glow.
 
 ### Camera-locked, and never in front of anything
 

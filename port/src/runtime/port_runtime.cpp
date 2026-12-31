@@ -25,6 +25,7 @@
 #include "ported/script/object_registers.h"
 #include "ported/player/original_game_over.h"
 #include "ported/player/original_interaction.h"
+#include "ported/psm2/decoded_psm2_loader.h"
 #include "ported/scene/title_screen.h"
 
 #include <cmath>
@@ -500,6 +501,12 @@ namespace orphen::port
                    " descriptor size\n";
     }
 
+    FUN_00228e28_load_island_areas();
+    // FUN_002294D0's last two lines, which FUN_00228E28 runs at boot. 0x513 is
+    // the "World Map Display" option, on until the player turns it off.
+    sceneScript_.state().FUN_002663a0_setEventFlag(orphen::ported::scene::kIslandMapOptionFlag);
+    sceneScript_.state().FUN_002663a0_setEventFlag(0x7BC);
+
     loadSoundData();
     loadVoiceIndex(config);
 
@@ -523,7 +530,22 @@ namespace orphen::port
         DAT_00355210_arriveFloorMask_ = config.arriveFloorMask;
         DAT_003551ec_sceneRequest_ = 0x10;
       }
-      loadSceneForCurrentMap();
+      // --island-map: the same request, but spent by the scene-change path with
+      // the departing scene in the pair it compares against.
+      if (config.viaIslandMap && config.hasFromScene && config.discScene.section != kGroupEScene)
+      {
+        DAT_003551f4_sceneSection_ = static_cast<int>(config.discScene.section);
+        DAT_003551f0_sceneEntry_ = static_cast<int>(config.discScene.entry);
+        DAT_00354d78_previousSection_ = static_cast<int>(config.fromScene.section);
+        DAT_00354d7c_previousEntry_ = static_cast<int>(config.fromScene.entry);
+        FUN_002239c8_service_scene_change(0);
+      }
+      else
+      {
+        loadSceneForCurrentMap();
+        DAT_00354d78_previousSection_ = DAT_003551f4_sceneSection_;
+        DAT_00354d7c_previousEntry_ = DAT_003551f0_sceneEntry_;
+      }
       DAT_003551ec_sceneRequest_ = 0;
       if (config.printScriptReport)
       {
@@ -4252,6 +4274,13 @@ namespace orphen::port
     }
     DAT_003555d2_movieRequest_ = 0;
 
+    // FUN_0022a418:77-96, uVar17: whether the island map goes up on the way.
+    uVar17_islandMapDetour_ = orphen::ported::scene::FUN_0022a418_shows_island_map(
+        DAT_00354d70_islandAreas_, DAT_003551ec_sceneRequest_,
+        sceneScript_.state().FUN_00266368_eventFlag(orphen::ported::scene::kIslandMapOptionFlag),
+        DAT_003551f4_sceneSection_, DAT_003551f0_sceneEntry_, DAT_00354d78_previousSection_,
+        DAT_00354d7c_previousEntry_);
+
     // FUN_0022a418:98-103. Two calls, one selector each: the ordinary scene
     // takes (DAT_003551f4, DAT_003551f0) and the group-0xE scene takes
     // (0xE, DAT_003551f8).
@@ -4286,6 +4315,7 @@ namespace orphen::port
       // frame.
       std::cerr << "[scene] " << orphen::harness::sceneName(destination)
                 << " could not be loaded: " << error.what() << '\n';
+      uVar17_islandMapDetour_ = false;
       DAT_003551ec_sceneRequest_ = 0;
       DAT_003555d3_groupEScene_ = false;
       return;
@@ -4295,7 +4325,7 @@ namespace orphen::port
     // -- MFLG and BFLG, the first 0x80 bytes of DAT_00342B70 -- are per-map**,
     // and a genuine map change zeroes them. Only SFLG/TFLG (1024 up) are
     // game-wide. The exceptions are the ones that need the flags to survive:
-    // a reload of the same scene, the load-game scene s12_e001 in either
+    // a reload of the same scene, the island map s12_e001 in either
     // direction (0x8EF records "arrived from it"), and a request carrying bit
     // 0x20000 or 0x80000 -- which is how s14_e001's BFLG 58 reaches s14_e031.
     //
@@ -4306,28 +4336,28 @@ namespace orphen::port
     // DAT_003551f4/f0 name the destination here. A group-0xE load leaves them on
     // the departing scene, but it always carries 0x20000 and so never clears.
     {
-      constexpr std::uint32_t kFromLoadGameSceneFlag = 0x8EF;
+      constexpr std::uint32_t kFromIslandMapFlag = 0x8EF;
       constexpr std::uint32_t kFlag508 = 0x508;
       constexpr std::size_t kPerMapFlagBytes = 0x80;
-      constexpr int kLoadGameSection = 0xC;
-      constexpr int kLoadGameEntry = 1;
+      constexpr int kIslandSection = 0xC;
+      constexpr int kIslandEntry = 1;
       auto &flags = sceneScript_.state();
-      if (DAT_00354d7c_previousEntry_ == kLoadGameEntry &&
-          DAT_00354d78_previousSection_ == kLoadGameSection)
+      if (DAT_00354d7c_previousEntry_ == kIslandEntry &&
+          DAT_00354d78_previousSection_ == kIslandSection)
       {
-        flags.FUN_002663a0_setEventFlag(kFromLoadGameSceneFlag);
+        flags.FUN_002663a0_setEventFlag(kFromIslandMapFlag);
       }
       else
       {
-        flags.FUN_002663d8_clearEventFlag(kFromLoadGameSceneFlag);
+        flags.FUN_002663d8_clearEventFlag(kFromIslandMapFlag);
       }
       flags.FUN_002663d8_clearEventFlag(kFlag508);
       const bool sceneChanged = DAT_00354d7c_previousEntry_ != DAT_003551f0_sceneEntry_ ||
                                 DAT_00354d78_previousSection_ != DAT_003551f4_sceneSection_;
-      const bool toLoadGameScene = DAT_003551f0_sceneEntry_ == kLoadGameEntry &&
-                                   DAT_003551f4_sceneSection_ == kLoadGameSection;
-      if (sceneChanged && !toLoadGameScene &&
-          !flags.FUN_00266368_eventFlag(kFromLoadGameSceneFlag) &&
+      const bool toIslandMap = DAT_003551f0_sceneEntry_ == kIslandEntry &&
+                                   DAT_003551f4_sceneSection_ == kIslandSection;
+      if (sceneChanged && !toIslandMap &&
+          !flags.FUN_00266368_eventFlag(kFromIslandMapFlag) &&
           (DAT_003551ec_sceneRequest_ & 0xA0000u) == 0)
       {
         std::fill_n(std::begin(flags.DAT_00342b70_flags), kPerMapFlagBytes, std::uint8_t{0});
@@ -4346,6 +4376,195 @@ namespace orphen::port
     DAT_00354d7c_previousEntry_ = DAT_003551f0_sceneEntry_;
     DAT_00354d78_previousSection_ = DAT_003551f4_sceneSection_;
     DAT_003551ec_sceneRequest_ = 0;
+
+    // FUN_0022a418:416-425. The destination is in place but none of its script
+    // has run. Keep what it was given, load the island map over it, and let the
+    // map's exit load it again for real.
+    if (uVar17_islandMapDetour_)
+    {
+      uVar17_islandMapDetour_ = false;
+      FUN_00266fc0_snapshot_for_island_map();
+      DAT_00354d80_backupSection_ = DAT_003551f4_sceneSection_;
+      DAT_00354d84_backupEntry_ = DAT_003551f0_sceneEntry_;
+      DAT_003551f4_sceneSection_ = orphen::ported::scene::kIslandMapSection;
+      DAT_003551f0_sceneEntry_ = orphen::ported::scene::kIslandMapEntry;
+      DAT_003551ec_sceneRequest_ = orphen::ported::scene::kIslandMapRequest;
+      FUN_002239c8_service_scene_change(frameTicks);
+    }
+  }
+
+  void PortRuntime::FUN_00228e28_load_island_areas()
+  {
+    DAT_00354d70_islandAreas_.clear();
+    orphen::harness::FlatBinArchive maps;
+    if (discRoot_.empty() || !maps.open(discRoot_ / "MAP.BIN"))
+    {
+      return;
+    }
+    try
+    {
+      DAT_00354d70_islandAreas_ =
+          orphen::ported::psm2::loadDecodedPsm2(
+              maps.decode(orphen::ported::scene::kIslandMapResource))
+              .DAT_003556e8_objectPlacements;
+    }
+    catch (const std::exception &error)
+    {
+      std::cerr << "[island map] MAP.BIN record 0x6C did not parse (" << error.what()
+                << "); the map will not show between areas\n";
+    }
+    // The original copies 0x400 bytes, 0x40 records.
+    if (DAT_00354d70_islandAreas_.size() > 0x40)
+    {
+      DAT_00354d70_islandAreas_.resize(0x40);
+    }
+  }
+
+  // FUN_00266FC0 fills the save block. The port keeps the parts the island map
+  // would otherwise overwrite; inventory, loadout and party are not touched by
+  // it.
+  void PortRuntime::FUN_00266fc0_snapshot_for_island_map()
+  {
+    const auto &lead = entityPool_.leadPlayer();
+    const auto &state = sceneScript_.state();
+    IslandMapSnapshot snapshot;
+    std::copy(std::begin(state.DAT_00342b70_flags), std::end(state.DAT_00342b70_flags),
+              snapshot.DAT_00342b70_flags.begin());
+    snapshot.DAT_003551f4_section = DAT_003551f4_sceneSection_;
+    snapshot.DAT_003551f0_entry = DAT_003551f0_sceneEntry_;
+    snapshot.DAT_00354d80_backupSection = DAT_00354d80_backupSection_;
+    snapshot.DAT_00354d84_backupEntry = DAT_00354d84_backupEntry_;
+    snapshot.DAT_0058beb0_leader = lead.typeId00;
+    snapshot.DAT_0058bf0c_facing = lead.facingRadians5c;
+    snapshot.DAT_0058bed0_position = {lead.positionX20, lead.positionZ24, lead.positionY28};
+    DAT_00355050_islandSnapshot_ = snapshot;
+  }
+
+  void PortRuntime::FUN_00266e50_restore_after_island_map()
+  {
+    if (!DAT_00355050_islandSnapshot_.has_value())
+    {
+      return;
+    }
+    const IslandMapSnapshot &snapshot = *DAT_00355050_islandSnapshot_;
+    std::copy(snapshot.DAT_00342b70_flags.begin(), snapshot.DAT_00342b70_flags.end(),
+              std::begin(sceneScript_.state().DAT_00342b70_flags));
+    DAT_003551f4_sceneSection_ = snapshot.DAT_003551f4_section;
+    DAT_003551f0_sceneEntry_ = snapshot.DAT_003551f0_entry;
+    DAT_00354d80_backupSection_ = snapshot.DAT_00354d80_backupSection;
+    DAT_00354d84_backupEntry_ = snapshot.DAT_00354d84_backupEntry;
+    auto &lead = entityPool_.leadPlayer();
+    lead.typeId00 = snapshot.DAT_0058beb0_leader;
+    lead.facingRadians5c = snapshot.DAT_0058bf0c_facing;
+    lead.positionX20 = snapshot.DAT_0058bed0_position.x;
+    lead.positionZ24 = snapshot.DAT_0058bed0_position.y;
+    lead.positionY28 = snapshot.DAT_0058bed0_position.z;
+    DAT_00325340_requestedSpawn_ = snapshot.DAT_0058bed0_position;
+    requestedSpawnFromSceneDefaults_ = false;
+    DAT_00355050_islandSnapshot_.reset();
+  }
+
+  // 0x00272110, scene module 2. Modes 0, 3 and 4 are all it has.
+  void PortRuntime::FUN_00272110_island_map_module(int mode, std::uint32_t frameTicks)
+  {
+    namespace scene = orphen::ported::scene;
+    auto &marker = entityPool_.slot(scene::kIslandMarkerSlot);
+    if (mode == 0)
+    {
+      islandMap_.reset();
+      entityPool_.FUN_00229c40_initialize(scene::kIslandMarkerSlot, scene::kIslandMarkerType,
+                                          descriptorTable_);
+      marker.halfword04 =
+          static_cast<std::uint16_t>(marker.halfword04 | scene::kIslandMarkerFlags04);
+      marker.halfword08 =
+          static_cast<std::uint16_t>(marker.halfword08 | scene::kIslandMarkerFlags08);
+      marker.animationA0 = scene::kIslandMarkerAnimation;
+      marker.depthBias133 = scene::kIslandMarkerDepthBias;
+      marker.groundHeight4c = marker.positionY28;
+      orphen::ported::entity::FUN_00229ef0_set_scale(marker, scene::kIslandMarkerScale,
+                                                     &descriptorTable_);
+      DAT_00355054_letterbox_.reset();
+    }
+    else if (mode == 3)
+    {
+      // DAT_00354D80/84 name the destination here, not a departure.
+      const auto *area = scene::FUN_002727d8_area(
+          DAT_00354d70_islandAreas_, DAT_00354d80_backupSection_, DAT_00354d84_backupEntry_);
+      islandMapName_ = itemDatabase_.FUN_00272110_locationName(DAT_00354d80_backupSection_,
+                                                               DAT_00354d84_backupEntry_);
+      if (area != nullptr && !islandMapName_.empty())
+      {
+        marker.positionX20 = area->position.x;
+        marker.positionZ24 = area->position.y;
+        marker.positionY28 = area->position.z;
+        marker.groundHeight4c = area->position.z;
+      }
+      else
+      {
+        islandMapName_ = FUN_0025b9e8_text(scene::kIslandNoNameMessage);
+      }
+
+      auto &lights = sceneScript_.state().DAT_00343888_lights;
+      const std::int32_t slot = lights.FUN_00266008_allocateFromThree();
+      marker.lightSlot195 = static_cast<std::int8_t>(slot);
+      if (slot > 0)
+      {
+        auto &light = lights.slot(static_cast<std::uint32_t>(slot));
+        light.x = marker.positionX20;
+        light.y = marker.positionZ24;
+        light.z = marker.positionY28 + scene::kIslandMarkerLightLift;
+        light.red = 0xFF;
+        light.green = 0xFF;
+        light.blue = 0xFF;
+        light.alpha = 1;
+        light.radius = scene::kIslandMarkerLightRadius;
+        lights.noteRadius(static_cast<std::uint32_t>(slot), light.radius);
+      }
+
+      auto &lead = entityPool_.leadPlayer();
+      lead.halfword08 = static_cast<std::uint16_t>(lead.halfword08 | scene::kIslandLeadFlags08);
+      lead.halfword04 = static_cast<std::uint16_t>(lead.halfword04 | scene::kIslandLeadFlags04);
+      std::cout << "[island map] " << islandMapName_ << '\n';
+    }
+    else if (mode == 4)
+    {
+      islandMapTextDrawn_ = false;
+      switch (islandMap_.state())
+      {
+      case scene::IslandMap::State::Open:
+        islandMap_.open({marker.positionX20, marker.positionZ24, marker.positionY28});
+        fieldCamera_.FUN_00217e18_release_manual_camera(false);
+        fieldCamera_.FUN_00217d70_set_manual_camera(islandMap_.eye(), islandMap_.lookAt());
+        break;
+      case scene::IslandMap::State::Viewing:
+        if (islandMap_.step(islandMapPad_, frameTicks))
+        {
+          // FUN_002256B0.
+          soundEngine_.FUN_00267d38_play_flat(2);
+          DAT_00571dc0_screenFade_.FUN_0025d1c0_arm(true, scene::kIslandExitFadeSpeed, 0);
+        }
+        fieldCamera_.FUN_00217d40_set_eye(islandMap_.eye());
+        islandMapTextDrawn_ = true;
+        break;
+      case scene::IslandMap::State::Leaving:
+        if (DAT_00571dc0_screenFade_.FUN_0025d238_step_fade_out(frameTicks))
+        {
+          if (DAT_00355050_islandSnapshot_.has_value())
+          {
+            FUN_00266e50_restore_after_island_map();
+            DAT_003551ec_sceneRequest_ = scene::kIslandMapExitRequest;
+          }
+          else
+          {
+            std::cout << "[island map] loaded on its own, so there is nowhere to go on to\n";
+          }
+          islandMap_.setState(scene::IslandMap::State::Left);
+        }
+        break;
+      case scene::IslandMap::State::Left:
+        break;
+      }
+    }
   }
 
   // DAT_00355208's two readers in the port: FUN_00229980's streamed branch,
@@ -4472,6 +4691,12 @@ namespace orphen::port
     if (mode == 2 && DAT_0032536c_sceneModule_ == 5)
     {
       applyMapPropBank(5);
+      return;
+    }
+
+    if (DAT_0032536c_sceneModule_ == orphen::ported::scene::kIslandMapModule)
+    {
+      FUN_00272110_island_map_module(mode, frameTicks);
       return;
     }
 
@@ -5009,7 +5234,7 @@ namespace orphen::port
     slot.DAT_00345a34_angleZ = angleZ;
   }
 
-  void PortRuntime::FUN_0020c290_publish_background_quads()
+  void PortRuntime::FUN_0020c290_publish_background_quads(std::uint32_t frameTicks)
   {
     std::vector<orphen::ported::render::BackgroundQuad> quads;
     if (!drawBackgroundModels_)
@@ -5028,8 +5253,14 @@ namespace orphen::port
     // but the order is free to keep and would matter the moment it is not.
     for (std::size_t index = DAT_00345a18_backgrounds_.size(); index-- > 0;)
     {
-      orphen::ported::render::FUN_0020c2f0_build_background_quads(
-          DAT_00345a18_backgrounds_[index], origin, quads);
+      auto &slot = DAT_00345a18_backgrounds_[index];
+      // FUN_0020C2F0:20-31. Behind the shade test, so a slot that is hidden
+      // does not advance either.
+      if (slot.drawable())
+      {
+        orphen::ported::psm2::FUN_00225940_step_uv_animation(slot.model.uvAnimation, frameTicks);
+      }
+      orphen::ported::render::FUN_0020c2f0_build_background_quads(slot, origin, quads);
     }
     if (printRenderReport_ && !backgroundReported_ && !quads.empty())
     {
@@ -5157,6 +5388,7 @@ namespace orphen::port
     // is not the title screen can never inherit a live orbit or prompt.
     titleScreenActive_ = false;
     titlePromptVisible_ = false;
+    islandMapTextDrawn_ = false;
     titleAttractReported_ = false;
     DAT_00342b7d_titleState_ = 0;
     DAT_0058c04c_titleOrbitAngle_ = 0.0f;
@@ -5176,8 +5408,16 @@ namespace orphen::port
     });
     // FUN_0022A418:264-266. Mode 0, the scene's own load hook, then mode 1
     // after FUN_0025B6D0 -- which is where the marker table is installed.
-    FUN_0032536c_scene_module(0);
-    FUN_0032536c_scene_module(1);
+    // Module 2's mode 0 spawns an entity, so it waits for the pool clear and
+    // runs from runSceneScript, just ahead of the init entry.
+    if (!uVar17_islandMapDetour_)
+    {
+      if (DAT_0032536c_sceneModule_ != orphen::ported::scene::kIslandMapModule)
+      {
+        FUN_0032536c_scene_module(0);
+      }
+      FUN_0032536c_scene_module(1);
+    }
     battleParty_.FUN_0022a418_propagate_loadout(DAT_003555d3_groupEScene_);
     // FUN_00251CD0, the player controller's reset under FUN_0022A418: among
     // its dozen clears, the death latch that closes FUN_00224FF0.
@@ -5218,7 +5458,10 @@ namespace orphen::port
     // 50, 187, 264); the port seeds after 0/1, so mode 2 has to follow the
     // seed here or the seed would undo it. Nothing in a ported mode 0 or 1
     // reads the bank.
-    FUN_0032536c_scene_module(2);
+    if (!uVar17_islandMapDetour_)
+    {
+      FUN_0032536c_scene_module(2);
+    }
 
     modelStore_.FUN_00221fd8_bind_boot_textures();
     // FUN_0022a178 is not here: it needs FUN_0025B600's table, and the port
@@ -5624,6 +5867,15 @@ namespace orphen::port
     std::copy(std::begin(sceneScript_.state().DAT_003437b8_itemCounts),
               std::end(sceneScript_.state().DAT_003437b8_itemCounts), std::begin(carriedItems));
     const std::size_t carriedSelection = sceneScript_.state().DAT_00355044_currentEntity;
+    // FUN_0025B390:81. Request bit 0x80000 skips the work array's clear, and
+    // every field scene uses the same one at 0x00343470 -- so coming out of the
+    // island map, the destination starts with s12_e001's work[127] (0x691 on
+    // hardware, still there 200 frames into s03_e005).
+    const bool keepWorkArray = (DAT_003551ec_sceneRequest_ & 0x80000u) != 0 &&
+                               !DAT_003555d3_groupEScene_ && !sceneScriptIsGroupE_;
+    decltype(orphen::ported::script::SceneScriptState::DAT_00355060_work) carriedWork;
+    std::copy(std::begin(sceneScript_.state().DAT_00355060_work),
+              std::end(sceneScript_.state().DAT_00355060_work), std::begin(carriedWork));
     sceneScript_ = {};
     sceneScript_.state().DAT_00355044_currentEntity = carriedSelection;
     std::copy(std::begin(carriedFlags), std::end(carriedFlags),
@@ -5708,6 +5960,11 @@ namespace orphen::port
       std::copy(std::begin(heldFieldScript_->slots), std::end(heldFieldScript_->slots),
                 std::begin(sceneScript_.state().DAT_00355cf4_objectScriptSlots));
     }
+    if (keepWorkArray)
+    {
+      std::copy(std::begin(carriedWork), std::end(carriedWork),
+                std::begin(sceneScript_.state().DAT_00355060_work));
+    }
     if (!DAT_003555d3_groupEScene_)
     {
       heldFieldScript_.reset();
@@ -5774,7 +6031,16 @@ namespace orphen::port
     // FUN_0025b2f0 copies the scene's eight music requests out of header word
     // 10, and FUN_0022a418 reaches FUN_00206840 to act on them. Both run before
     // either script entry.
-    startSceneMusic();
+    // On the way to the island map :397-405 zeroes the requests in between, so
+    // every slot empties and the map is silent.
+    if (uVar17_islandMapDetour_)
+    {
+      FUN_00206840_clear_music_for_movie();
+    }
+    else
+    {
+      startSceneMusic();
+    }
 
     // **FUN_0022a418 places the lead before either script entry, not after.**
     // :206 is FUN_00251dc0 (the stats) and :214-224 the placement, and
@@ -5798,6 +6064,17 @@ namespace orphen::port
     // it rather than before. The original has no such problem: its placement
     // only moves the entity.
     sceneScript_.state().FUN_00251dc0_load_player_stats(entityPool_.leadPlayer());
+
+    // Everything from here on is what uVar17 skips, or what the island map's
+    // own load replaces before a frame is drawn.
+    if (uVar17_islandMapDetour_)
+    {
+      return;
+    }
+    if (DAT_0032536c_sceneModule_ == orphen::ported::scene::kIslandMapModule)
+    {
+      FUN_0032536c_scene_module(0);
+    }
 
     // FUN_0022a418 runs header word 0 and word 1 at load, from different points
     // in the bootstrap. The per-frame entry and the actor-state entries exist
@@ -6921,7 +7198,7 @@ namespace orphen::port
     // FUN_0020C290, the last call in the same draw block. It is published here
     // rather than stepped with the effect pools because it reads nothing but
     // the camera, and the camera is not final until FUN_00216AA0 has run.
-    FUN_0020c290_publish_background_quads();
+    FUN_0020c290_publish_background_quads(frameTicks);
   }
 
   // FUN_0020f3e0: the *other* pass over the pool, for the entities
@@ -11000,6 +11277,10 @@ namespace orphen::port
       // for FUN_002241E0 whenever DAT_00354D2C is non-zero at all, where the
       // port tests for the modes it has handlers for -- 6, the cutscene, and
       // now 4 and 5, the field menu. The remaining eleven are unreached.
+      islandMapPad_.uGpffffb684_held = static_cast<std::uint16_t>(input.rawHeldPad);
+      islandMapPad_.uGpffffb686_pressed = uGpffffb686_pressedPad_;
+      islandMapPad_.DAT_003555ec_cameraAngle = input.cameraStickAngle;
+      islandMapPad_.DAT_003555f0_cameraMagnitude = input.cameraStickMagnitude;
       if (!uiFrame)
       {
         FUN_0032536c_scene_module(4, frameTicks);
@@ -13016,6 +13297,25 @@ namespace orphen::port
       return text::FUN_00238608_layout(kAreaMapCaptionRightEdge - width, kAreaMapCaptionY,
                                        caption, text::kColorDefault, kAreaMapCaptionCellWidth,
                                        kAreaMapCaptionCellHeight, dialogueFont_);
+    }
+
+    // 0x002726DC-0x00272740, the island map's two lines.
+    if (islandMapTextDrawn_)
+    {
+      namespace scene = orphen::ported::scene;
+      std::vector<text::DialogueSprite> lines = text::FUN_00238608_layout(
+          scene::kIslandTextRightEdge -
+              text::FUN_00238e68_measure(islandMapName_, dialogueFont_, scene::kIslandNameCell),
+          scene::kIslandNameY, islandMapName_, text::kColorDefault, scene::kIslandNameCell,
+          scene::kIslandNameCell, dialogueFont_);
+      const std::string exit = FUN_0025b9e8_text(scene::kIslandExitMessage);
+      const auto second = text::FUN_00238608_layout(
+          scene::kIslandTextRightEdge -
+              text::FUN_00238e68_measure(exit, dialogueFont_, scene::kIslandExitCellWidth),
+          scene::kIslandExitY, exit, text::kColorDefault, scene::kIslandExitCellWidth,
+          scene::kIslandExitCellHeight, dialogueFont_);
+      lines.insert(lines.end(), second.begin(), second.end());
+      return lines;
     }
 
     // The cutscene subtitles. These come out of the real glyph slot array, so

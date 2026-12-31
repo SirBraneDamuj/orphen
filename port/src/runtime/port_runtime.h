@@ -18,6 +18,7 @@
 #include "ported/scene/area_map.h"
 #include "ported/scene/equip_screen.h"
 #include "ported/scene/field_menu.h"
+#include "ported/scene/island_map.h"
 #include "ported/scene/field_pause.h"
 #include "ported/scene/battle_pause.h"
 #include "ported/scene/save_prompt.h"
@@ -398,6 +399,10 @@ namespace orphen::port
     // The same for opcode 0x8A, which names a marked floor instead: request bit
     // 0x10 and DAT_00355210. Zero for neither. Only a story moment sets it.
     std::uint32_t arriveFloorMask = 0;
+    // --island-map: with --from-scene (or a --route moment that has one), take
+    // the departure through FUN_0022a418 instead of loading straight in, so the
+    // island map comes up first when the two scenes are in different areas.
+    bool viaIslandMap = false;
     // The story moment --route or the story map started from, for the map.
     std::optional<orphen::harness::StoryPosition> storyPosition;
     // --story-map: open the map over the first frame.
@@ -894,6 +899,12 @@ namespace orphen::port
     // FUN_002239c8:22-33: spend a pending scene-change request, if this frame is
     // allowed to. Runs at the top of the frame, before the pad is published.
     void FUN_002239c8_service_scene_change(std::uint32_t frameTicks);
+    // The island map, scene module 2: see ported/scene/island_map.h.
+    // DAT_00354D70, the area table FUN_00228E28 reads at boot.
+    void FUN_00228e28_load_island_areas();
+    void FUN_00266fc0_snapshot_for_island_map();
+    void FUN_00266e50_restore_after_island_map();
+    void FUN_00272110_island_map_module(int mode, std::uint32_t frameTicks);
     // FUN_002f1808: sets each movie's flag, decides whether Start may skip it,
     // walks the chain, and hands each leg to movieHost_.
     void FUN_002f1808_play_movie(int movieId, bool musicFading);
@@ -1024,7 +1035,7 @@ namespace orphen::port
     void FUN_00265200_set_background_slot(std::int32_t index, std::uint8_t shade, float angleZ);
     // FUN_0020C290, once a frame: the four slots, turned into world-space
     // primitives around the camera eye and handed to the viewer.
-    void FUN_0020c290_publish_background_quads();
+    void FUN_0020c290_publish_background_quads(std::uint32_t frameTicks);
 
     // DAT_00345A18, the four background model descriptors.
     std::array<orphen::ported::render::BackgroundSlot, 4> DAT_00345a18_backgrounds_;
@@ -1370,6 +1381,32 @@ namespace orphen::port
     // itself. The menu states behind it are not ported.
     std::uint8_t DAT_00342b7d_titleState_ = 0;
     bool titleScreenActive_ = false;
+
+    // --- module 2, the island map ----------------------------------------
+    std::vector<orphen::ported::psm2::ObjectPlacementRecord> DAT_00354d70_islandAreas_;
+    orphen::ported::scene::IslandMap islandMap_;
+    // The pad as this frame's module hook reads it.
+    orphen::ported::scene::IslandMapPad islandMapPad_;
+    // +0x19C on the marker: the area's name. And whether this frame drew it.
+    std::string islandMapName_;
+    bool islandMapTextDrawn_ = false;
+    // FUN_0022A418's uVar17: this load is the destination's first, silent one.
+    // No script, module or prompt runs; the island map follows straight after.
+    bool uVar17_islandMapDetour_ = false;
+    // DAT_00355050, what of the save block the port has and the map can touch.
+    struct IslandMapSnapshot
+    {
+      std::array<std::uint8_t, sizeof(orphen::ported::script::SceneScriptState::DAT_00342b70_flags)>
+          DAT_00342b70_flags{};
+      int DAT_003551f4_section = -1;
+      int DAT_003551f0_entry = -1;
+      int DAT_00354d80_backupSection = -1;
+      int DAT_00354d84_backupEntry = -1;
+      std::int16_t DAT_0058beb0_leader = 1;
+      float DAT_0058bf0c_facing = 0.0f;
+      orphen::ported::psm2::Vec3 DAT_0058bed0_position{};
+    };
+    std::optional<IslandMapSnapshot> DAT_00355050_islandSnapshot_;
     // The original keeps both of these *in the entity* work[1] names -- the
     // orbit angle at its +0x19C and the idle timer at its +0x198 -- but
     // nothing outside module 12 reads either, and both offsets already carry

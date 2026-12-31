@@ -280,6 +280,23 @@ namespace orphen::ported::resource
     return at == 0 ? std::uint16_t{0} : u16At(blob_, at + 0x0E);
   }
 
+  std::string ItemDatabase::FUN_00272110_locationName(std::int32_t section,
+                                                      std::int32_t entry) const
+  {
+    const std::uint32_t descriptor = sceneDescriptorOffset(section, entry, false);
+    std::string name;
+    if (descriptor == 0)
+    {
+      return name;
+    }
+    const std::uint32_t text = u16At(blob_, descriptor + 0x0A);
+    for (std::size_t at = text; text != 0 && at < blob_.size() && blob_[at] != 0; ++at)
+    {
+      name.push_back(static_cast<char>(blob_[at]));
+    }
+    return name;
+  }
+
   std::span<const std::uint8_t> ItemDatabase::FUN_0025d380_fadeInBody() const
   {
     const std::uint32_t at = u32At(blob_, 8);

@@ -493,3 +493,86 @@ wall under the save prompt.
 
 A direct `--scene` load has no departure, so the angles come from the reset
 pool. To see the real arrival, walk through the door in the previous scene.
+
+## The island map
+
+Some transitions show the island with a marker, the name of the place you are
+going to and "Press X to Exit". It is a scene, `s12_e001`, run by scene module 2
+(`0x00272110`; Ghidra has no function there). Ported in
+`src/ported/scene/island_map.*`.
+
+### When it shows: `FUN_0022A418:77-96`
+
+The game's scenes are grouped into 26 areas. The table is the placement records
+of `s12_e001`'s own map (`MAP.BIN` record `0x6C`, kept at `DAT_00354D70`): a
+marker position, a section, a first entry and an entry count. `FUN_002727D8`
+looks a scene up in it.
+
+The map shows when **both scenes are in the table and in different areas**, and
+event flag `0x513` is set. That flag is the "World Map Display" row of the field
+menu, on by default. Three overrides:
+
+- request bit `0x4000` shows it if only the destination has an area,
+- request bit `0x8000` never shows it,
+- the four ship scenes and the `s14` battles are in no area. A battle's exit
+  compares against the field scene the battle came from.
+
+### How it runs
+
+1. The destination loads, but none of its script, module or music runs.
+2. `FUN_00266FC0` snapshots it and `s12_e001` loads with request 4.
+3. L1/R1 turn, the right stick zooms and tilts, Cross fades out.
+4. `FUN_00266E50` restores the snapshot and the destination loads for real with
+   request `0x80007`. Flag `0x8EF` is up, and `work[127]` still holds `0x691`
+   from the map's script.
+
+### Which transitions show it
+
+From a survey of every script's warps:
+
+| from | to | name shown |
+| --- | --- | --- |
+| `s01_e023` | `s08_e016` | Aerial Pathway - Graveyard |
+| `s03_e001` | `s05_e011` | Tower of Mercy |
+| `s03_e003` | `s08_e015` | Entrance to Aerial Pathway |
+| `s03_e004` | `s05_e015` | Tower of Mercy |
+| `s04_e011` | `s05_e015` / `s05_e055` | Tower of Mercy / Wisdom |
+| `s04_e012` | `s05_e055` | Tower of Wisdom |
+| `s04_e021` | `s05_e016` | Tower of Mercy |
+| `s05_e012`, `s05_e019` | `s03_e005` | Abandoned Pathways |
+| `s05_e015` | `s04_e011` | Maze |
+| `s05_e016` | `s04_e021` / `s09_e032` | Maze / Gaia's Tomb |
+| `s05_e031` | `s02_e002` / `s04_e021` | Frozen Wasteland / Maze |
+| `s05_e054` | `s01_e021` | Ship Graveyard |
+| `s05_e055` | `s10_e021` | Underground Labyrinth |
+| `s06_e011` | `s07_e011` | Limestone Cavern |
+| `s06_e021` | `s06_e051` | Chapel Hill |
+| `s06_e031` | `s05_e062` / `s06_e041` | Tower of Wisdom / Mountain Summit |
+| `s06_e041` | `s06_e031` | Mountain Stairs |
+| `s07_e011` | `s06_e011` | Watercourse Labyrinth |
+| `s08_e011` | `s08_e015` | Entrance to Aerial Pathway |
+| `s08_e015` | `s08_e011` | Aerial Pathway |
+| `s09_e011` | `s03_e004` | Boat to Pathway |
+| `s09_e017` | `s10_e012` | Underground Labyrinth |
+| `s09_e032` | `s06_e021` | Endless Stairs |
+| `s10_e024` | `s05_e055` | Tower of Wisdom |
+| `s06_e061`, `s08_e018`, `s08_e021`, `s10_e014` | `s10_e011`, `s05_e012`, `s02_e001`, `s11_e011` | forced by `0x4000` |
+
+`s08_e016` to `s08_e013` changes area and is suppressed by `0x8000`.
+
+### What was checked
+
+- Against hardware, on `s05_e012` to `s03_e005` (save state
+  `s03_e005_area_map_before_arrival.p2s`): settled camera, marker, `work[127]`,
+  picture, and the camera after 40 frames of L1.
+- In the port, 21 of the 33 crossings run from their own warp, and every walk-on
+  exit that should not show it that could be triggered. The other crossings are
+  read from the scripts only.
+- Not on hardware: any other crossing, a forced one, or the suppressed one.
+
+### Still out
+
+- The "World Map Display" menu row (`FUN_00232C08`) is not ported, so the map
+  cannot be switched off from the menu.
+- `--route` and story-map jumps skip it unless `--island-map` is given.
+  `--island-map` cannot stand in for a warp that carries `0x4000`.

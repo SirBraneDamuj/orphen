@@ -1,5 +1,6 @@
 #include "ported/render/original_background_model.h"
 
+#include "ported/psm2/psm2_uv_animation.h"
 #include "ported/render/original_view_projection.h"
 
 #include <cstring>
@@ -136,6 +137,48 @@ namespace orphen::ported::render
       }
     }
 
+    // FUN_0022CE60:119-165. A track count, then per track a frame count and that
+    // many (duration, u, v) triples.
+    if (const std::uint32_t uvSection = readU32(decoded, 12); uvSection != 0)
+    {
+      std::size_t cursor = uvSection;
+      const auto readCount = [&](std::size_t &count)
+      {
+        if (cursor + 2 > decoded.size())
+        {
+          return false;
+        }
+        const std::int16_t raw = readS16(decoded, cursor);
+        cursor += 2;
+        count = raw > 0 ? static_cast<std::size_t>(raw) : 0u;
+        return true;
+      };
+      std::size_t trackCount = 0;
+      bool complete = readCount(trackCount);
+      for (std::size_t index = 0; complete && index < trackCount; ++index)
+      {
+        std::size_t frameCount = 0;
+        complete = readCount(frameCount) && cursor + frameCount * 6 <= decoded.size();
+        if (!complete)
+        {
+          break;
+        }
+        orphen::ported::psm2::UvAnimationTrack track;
+        track.frames.reserve(frameCount);
+        for (std::size_t frame = 0; frame < frameCount; ++frame, cursor += 6)
+        {
+          track.frames.push_back({readS16(decoded, cursor), readS16(decoded, cursor + 2),
+                                  readS16(decoded, cursor + 4)});
+        }
+        model.uvAnimation.push_back(std::move(track));
+      }
+      if (!complete)
+      {
+        model.diagnostic = "UV animation script past the end";
+        return model;
+      }
+    }
+
     model.valid = true;
     return model;
   }
@@ -167,6 +210,10 @@ namespace orphen::ported::render
       quad.blendMode = primitive.blendMode();
       quad.textureSlot = primitive.textured() ? static_cast<int>(primitive.textureSlot) : -1;
 
+      // Back in texels, the unit these coordinates are carried in.
+      const auto scroll =
+          orphen::ported::psm2::uvOffsetForMaterialByte9(mesh.uvAnimation, primitive.uvTrack());
+
       bool resolved = true;
       for (std::size_t corner = 0; corner < quad.cornerCount; ++corner)
       {
@@ -185,8 +232,8 @@ namespace orphen::ported::render
                      model.at(3, 1),
                  local.x * model.at(0, 2) + local.y * model.at(1, 2) + local.z * model.at(2, 2) +
                      model.at(3, 2)};
-        quad.u[corner] = static_cast<float>(primitive.textureCoordinates[corner * 2]);
-        quad.v[corner] = static_cast<float>(primitive.textureCoordinates[corner * 2 + 1]);
+        quad.u[corner] = static_cast<float>(primitive.textureCoordinates[corner * 2]) + scroll.u * 256.0f;
+        quad.v[corner] = static_cast<float>(primitive.textureCoordinates[corner * 2 + 1]) + scroll.v * 256.0f;
       }
       if (!resolved)
       {

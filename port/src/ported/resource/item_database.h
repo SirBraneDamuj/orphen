@@ -128,6 +128,10 @@ namespace orphen::ported::resource
                                                 std::int32_t entry,
                                                 bool groupE) const;
 
+    // The same descriptor's +0x0A, the offset of the area name the island map
+    // shows (0x00272110 mode 3). Empty when the scene has none.
+    std::string FUN_00272110_locationName(std::int32_t section, std::int32_t entry) const;
+
     // `*(int *)(FUN_00267F90(DAT_00354D50) + 8)`, this resource's third dword:
     // the script body FUN_0025D380 installs to run the arrival fade-in.
     std::span<const std::uint8_t> FUN_0025d380_fadeInBody() const;

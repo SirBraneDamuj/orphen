@@ -99,17 +99,11 @@ opens, so single-clip records are timed as before.
 The remaining 16 frames are the `17` codes: the original waits there for the
 next clip to load off the disc, and the port's load is instant.
 
+The island map comes up before this scene. See
+[the island map](../doors-and-transitions.md#the-island-map).
+
 ## Still out
 
-- **The island map.** On hardware the gear tower does not hand straight to this
-  scene. `FUN_0022a418:77-96` compares the area of the destination and the
-  departing scene (`FUN_002727d8` over `DAT_00354d70`) when flag `0x513` is
-  set, and when they differ it finishes the load, backs the destination up into
-  `DAT_00354d80/84` and loads `s12_e001` with request 4 -- the island model
-  with the area's name ("Abandoned Pathways") and "Press X to Exit". Cross
-  loads the real destination with request `0x80007`. `s12_e001`'s start entry
-  picks which parts of the island to show from the route flags and opcode
-  0x3A. None of this is ported; the port goes straight to `s03_e005`.
 - **Smoke.** At frame 600 hardware has visibly more of the arrival's smoke
   (opcode 0x110 pool, thinned by `body_0A5D`) over the bridge than the port.
   Seen in one pair of captures, not measured.

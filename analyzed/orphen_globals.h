@@ -194,7 +194,7 @@ extern int gpu_interrupt_counter;
  * [0] = FUN_002320a8  - Button Configuration menu handler ✅ CONFIRMED
  * [1] = FUN_002324e0  - Screen Ratio menu handler (unknown criteria)
  * [2] = FUN_00232870  - Analog Controller Vibration menu handler (unknown criteria)
- * [3] = FUN_00232c08  - World Map Display menu handler (unknown criteria)
+ * [3] = FUN_00232c08  - World Map Display menu handler (toggles flag 0x513, which FUN_0022a418 tests before showing the island map)
  * [4] = FUN_00232fa8  - Return to Title Screen menu handler (unknown criteria)
  * [5] = LAB_00233240  - Item menu handler (unknown criteria)
  * [6] = LAB_00233250  - Equip menu handler (unknown criteria)

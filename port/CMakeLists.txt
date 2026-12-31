@@ -173,6 +173,8 @@ target_sources(orphen_port
         src/ported/scene/battle_pause.cpp
         src/ported/scene/save_prompt.cpp
         src/ported/scene/field_menu.h
+        src/ported/scene/island_map.cpp
+        src/ported/scene/island_map.h
         src/ported/scene/title_screen.h
         src/ported/resource/character_stats.cpp
         src/ported/resource/hit_parameter_table.cpp

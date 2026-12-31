@@ -119,6 +119,9 @@ with its scene, departure scene, arrival point and the flags that changed since
 the one before. It holds only flags that another scene, or a later visit, reads.
 Items, spells and hit points are not covered.
 
+- `--island-map` arrives by way of [the island
+  map](doors-and-transitions.md#the-island-map) when the game would show it.
+  Without it a jump goes straight to the scene.
 - `--from-scene` and `--arrive-at` win over the route's own values.
 - A departure scene is never an s14 battle. `FUN_0022B2C0` copies
   `DAT_003551F4/F0`, which a battle leaves on the field scene, so after the
