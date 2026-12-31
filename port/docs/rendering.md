@@ -491,7 +491,9 @@ does two things:
   every frame from `cGpffffb6f0` (opcode `0xDA`): a copy of block 9, the
   map's page 9, when it is 0; the displayed framebuffer otherwise. s14_e002
   sets 1 (its murk reads last frame's picture); s03_e006 sets 0 (its ice
-  reflects page 9). Only boot clears the byte, so it carries across scenes.
+  reflects page 9). `FUN_0022A418:281` puts it back to 1 on every scene load, so
+  a scene that does not run the opcode mirrors the screen: the Crystal Egg in
+  s05_e021 (type 0x296) is the case.
 - **The texture coordinate is generated**, by VU1 `0x00E7`
   (see `docs/vu1_microprogram.md`). With the normal as packed (`trunc(n*126)`,
   bone-turned on entities) and turned by the view rotation:

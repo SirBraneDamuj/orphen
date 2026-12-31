@@ -61,9 +61,9 @@ namespace orphen::ported::script
 
     // cGpffffb6f0, opcode 0xDA. FUN_00200E38 reads it every frame to decide
     // what GS register block 0x3D -- the 0x3E "shine" pass's texture -- holds:
-    // page 9 when zero, the displayed framebuffer otherwise. Only FUN_00228E28,
-    // at boot, clears it, so it carries across scene loads.
-    std::uint8_t cGpffffb6f0_shineSource = 0;
+    // page 9 when zero, the displayed framebuffer otherwise. FUN_0022A418:281
+    // sets it to 1 on every scene load, before the script runs.
+    std::uint8_t cGpffffb6f0_shineSource = 1;
 
     // DAT_00354CC4 (uGpffffad54), opcode 0x113's target: the gate on the
     // DAT_00355B6C emitter pool, which is not ported. Kept so the value a scene
