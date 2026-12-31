@@ -11283,6 +11283,8 @@ namespace orphen::port
       islandMapPad_.DAT_003555f0_cameraMagnitude = input.cameraStickMagnitude;
       if (!uiFrame)
       {
+        // Ahead of the script tick: opcode 0xCF tests a trap's boxes there.
+        orphen::ported::entity::hitDebugBoxes().clear();
         FUN_0032536c_scene_module(4, frameTicks);
       }
 
@@ -11405,12 +11407,10 @@ namespace orphen::port
       }
       else if (battleParty_.battleActive(DAT_003555d3_groupEScene_))
       {
-        orphen::ported::entity::hitDebugBoxes().clear();
         orphen::ported::battle::FUN_00249610_battle_character_update(battleUpdateEnvironment(frameTicks), 0);
       }
       else
       {
-        orphen::ported::entity::hitDebugBoxes().clear();
         leadPlayer_.update(frameTicks,
                            movementRequest,
                            input.stickMagnitude,
