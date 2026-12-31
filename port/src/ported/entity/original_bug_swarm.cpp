@@ -22,6 +22,7 @@ namespace orphen::ported::entity
 
     inline constexpr std::int32_t kRiderTypeId = 0x192;
     inline constexpr std::int16_t kBugTypeId = 0x87;
+    inline constexpr std::int16_t kRunnerTypeId = 0x86;
     inline constexpr std::uint16_t kSwarmCue = 0x200;
     inline constexpr std::uint16_t kKind2Cue = 0x1FE;
 
@@ -48,6 +49,15 @@ namespace orphen::ported::entity
     inline constexpr float kFGpffff9524_contact = 0.15000000596046448f;
     inline constexpr float kFGpffff9528_dustHeight = 0.10000000149011612f;
     inline constexpr float kUGpffff952c_dustFall = -0.029999999329447746f;
+
+    // The runners', uGpffff94b4 and DAT_0035342C up to DAT_00353464. The wobble
+    // limit, its ease and the turn rates are the bugs' values again.
+    inline constexpr float kUGpffff94b4_runnerScale = 0.30000001192092896f;
+    inline constexpr float kUGpffff94b8_runnerBody = 0.0010000000474974513f;
+    inline constexpr float kDAT_00353430_leaderOut = 0.05000000074505806f;
+    inline constexpr float kDAT_0035344c_speedDivisor = 70000.0f;
+    inline constexpr float kDAT_00353450_contact = 0.10000000149011612f;
+    inline constexpr float kDAT_00353454_wakeTilt = 0.5235986709594727f;
 
     // The dust's.
     inline constexpr float kDAT_003534b0_halfPi = 1.570796012878418f;
@@ -324,6 +334,58 @@ namespace orphen::ported::entity
       }
     }
 
+    // FUN_002D8398, the 0x86's rider. It only ever laps or rejoins its path; the
+    // swarm hits whoever it runs into.
+    void FUN_002d8398_runner_rider_fight(OriginalEntity &rider, const ActorEnvironment &environment)
+    {
+      using orphen::ported::battle::FUN_00248e48_arm_timer;
+      using orphen::ported::battle::FUN_00248e58_step_timer;
+      const Record record{environment, rider.riderRecord1cc};
+      View view = record.read();
+      rider.halfword04 = static_cast<std::uint16_t>(rider.halfword04 | 0xBu);
+      rider.halfword08 = static_cast<std::uint16_t>(rider.halfword08 & 0xFFF9u);
+      view.flags38 |= 0x10u;
+      const std::uint32_t odds =
+          (view.currentAction0f == 2 || view.currentAction0f == 6 ? 600u : 0x960u) >> 1;
+      const auto runners = static_cast<std::int16_t>(rider.staggerTimer12a);
+      if (0 < runners && roll(environment) % odds < static_cast<std::uint32_t>(runners))
+      {
+        sound(environment, kKind2Cue, rider);
+      }
+      const bool justOrdered = view.pendingAction0e != 0;
+      if (justOrdered)
+      {
+        view.currentAction0f = view.pendingAction0e;
+      }
+      record.write(view);
+
+      bool rearm = true;
+      if (rider.state60 != 0)
+      {
+        rider.riderFuse1c8 = FUN_00248e58_step_timer(
+            rider.riderFuse1c8, static_cast<std::uint16_t>(environment.frameTicks));
+        rearm = rider.riderFuse1c8 == 0;
+        if (rearm)
+        {
+          rider.state60 = 0;
+        }
+      }
+      if (rearm)
+      {
+        rider.riderFuse1c8 = static_cast<std::uint16_t>(FUN_00248e48_arm_timer(0x78));
+      }
+
+      if (view.currentAction0f == 7)
+      {
+        record.setPending(0);
+        lap(rider, environment);
+      }
+      else if (view.currentAction0f == 8)
+      {
+        rejoinPath(rider, record, justOrdered, environment);
+      }
+    }
+
     // ================================================================ bugs
 
     // FUN_0023EBA0(+0x95, 1) + 0xC, kept in +0x1A8. -1 when there is none.
@@ -345,10 +407,60 @@ namespace orphen::ported::entity
                  : 0u;
     }
 
+    // The tail of both state 0s: the placed one copies itself up to the path
+    // record's count, numbering the copies from 2.
+    void fillSwarm(const OriginalEntity &placed, const ActorEnvironment &environment)
+    {
+      const std::uint32_t path = pathOf(placed, environment);
+      const int count = path != 0 ? environment.actorPathByte(path, 2) : 0;
+      for (int index = 0; index < count - 1; ++index)
+      {
+        const std::size_t copy = allocate(placed.typeId00, environment);
+        if (copy < kEntitySlotCount)
+        {
+          OriginalEntity &body = environment.entityPool->slot(copy);
+          body = placed;
+          body.spawnParam94 = static_cast<std::uint8_t>(index + 2);
+        }
+      }
+    }
+
+    // Damage, the same in both wrappers. True when it killed `entity`, which is
+    // then gone.
+    bool takeDamage(OriginalEntity &entity, std::size_t slot, const ActorEnvironment &environment)
+    {
+      if (entity.pendingDamageBe == 0)
+      {
+        return false;
+      }
+      entity.staggerTimer12a =
+          static_cast<std::uint16_t>(entity.staggerTimer12a - entity.pendingDamageBe);
+      if (static_cast<std::int16_t>(entity.staggerTimer12a) < 1)
+      {
+        // FUN_002474A0, then let another one take the lead.
+        if (const std::uint32_t path = pathOf(entity, environment); path != 0)
+        {
+          environment.setActorPathByte(
+              path, 2, static_cast<std::uint8_t>(environment.actorPathByte(path, 2) - 1u));
+        }
+        const Record record{environment, entity.bugRecord1a8};
+        if (record.valid())
+        {
+          View view = record.read();
+          view.attackRange1a = 0;
+          record.write(view);
+        }
+        FUN_00265ec0_destroy_entity(slot, environment);
+        return true;
+      }
+      entity.hitFlagsC2 = 0;
+      entity.pendingDamageBe = 0;
+      return false;
+    }
+
     // State 0, FUN_00287660.
     void FUN_00287660_bug_init(OriginalEntity &bug, const ActorEnvironment &environment)
     {
-      EntityPool &pool = *environment.entityPool;
       // The bugs never bind: the record with their id belongs to the rider.
       bug.deferredBattleBind = false;
       bug.bugSpeed19c = 60.0f;
@@ -367,17 +479,7 @@ namespace orphen::ported::entity
       // FUN_00216078 three times into 0x00573A20/24/28, which nothing reads:
       // the rider looks record 0 up again when it needs it.
 
-      const std::uint32_t path = pathOf(bug, environment);
-      const int count = path != 0 ? environment.actorPathByte(path, 2) : 0;
-      for (int index = 0; index < count - 1; ++index)
-      {
-        const std::size_t copy = allocate(bug.typeId00, environment);
-        if (copy < kEntitySlotCount)
-        {
-          pool.slot(copy) = bug;
-          pool.slot(copy).spawnParam94 = static_cast<std::uint8_t>(index + 2);
-        }
-      }
+      fillSwarm(bug, environment);
     }
 
     // State 1, FUN_00287800.
@@ -497,6 +599,166 @@ namespace orphen::ported::entity
         bug.bugTimer1a4 = 0xA0;
       }
     }
+
+    // ============================================================= runners
+
+    // State 0, FUN_00286F70.
+    void FUN_00286f70_runner_init(OriginalEntity &runner, const ActorEnvironment &environment)
+    {
+      // As with the bugs, the record with their id belongs to the rider.
+      runner.deferredBattleBind = false;
+      runner.bugSpeed19c = 60.0f;
+      runner.bugRecord1a8 = -1; // +0x1AC here
+      FUN_00225bf0_set_state_and_animation(runner, 1, 0);
+      runner.rejectTerrainMask74 |= 0x08000000u;
+      runner.animationA0 = 0;
+      runner.bugWobble1a0 = 0.0f;
+      runner.bugTimer1a4 = 0;
+      runner.fadeColor138 = 0x00020202u;
+      runner.bugRider1a6 = -1;
+      runner.runnerCooldown1a8 = 0xF00;
+      runner.halfword04 = static_cast<std::uint16_t>(runner.halfword04 | 3u);
+      runner.halfword08 = static_cast<std::uint16_t>(runner.halfword08 & 0xFFF9u);
+      runner.battleFlags96 = static_cast<std::uint8_t>(runner.battleFlags96 | 1u);
+      runner.scaleZ150 = kUGpffff94b4_runnerScale;
+      runner.scale14c = kUGpffff94b4_runnerScale;
+      runner.depthBias133 = -0x0C;
+      // The table's hit points, attack and defence, but not its size: a runner
+      // is a thousandth of a unit across.
+      applyStats(runner, environment);
+      runner.height58 = kUGpffff94b8_runnerBody;
+      runner.radius54 = kUGpffff94b8_runnerBody;
+      runner.hitVolumeRadius11c = kUGpffff94b8_runnerBody;
+      runner.hitVolumeHeight120 = kUGpffff94b8_runnerBody;
+      // DAT_00355D98 is filled from attack record 0 here; the touch reads the
+      // table itself.
+      fillSwarm(runner, environment);
+    }
+
+    // FUN_00287108:44-57. A touch, once this one's cooldown and the swarm's are
+    // both spent.
+    void touch(OriginalEntity &runner, std::size_t slot, OriginalEntity &rider,
+               const ActorEnvironment &environment)
+    {
+      if (runner.runnerCooldown1a8 != 0 || rider.state60 != 0 || environment.hitTest == nullptr ||
+          environment.DAT_00354d6c_hitParameters == nullptr)
+      {
+        return;
+      }
+      auto attack = environment.DAT_00354d6c_hitParameters->FUN_00216078_record(kRunnerTypeId, 0)
+                        .value_or(orphen::ported::resource::HitParameters{});
+      attack.reaction = 0x1E;
+      if (FUN_002148a8_swept_hit_test(runner, slot, attack, *environment.hitTest) == 0)
+      {
+        return;
+      }
+      FUN_00215e48_clear_hit_set(runner);
+      rider.state60 = static_cast<std::uint16_t>(rider.state60 + 1u);
+      FUN_002d6ce0_spawn_burst(0.5f, 1.0f, 1, runner.positionX20, runner.positionZ24,
+                               runner.positionY28, environment);
+      sound(environment, 0x2B, runner);
+    }
+
+    // State 1, FUN_00287108.
+    void FUN_00287108_runner_run(OriginalEntity &runner,
+                                 std::size_t slot,
+                                 const ActorEnvironment &environment)
+    {
+      EntityPool &pool = *environment.entityPool;
+      const float ticks = static_cast<float>(environment.frameTicks);
+      if (runner.bugRider1a6 < 0)
+      {
+        const std::uint32_t path = pathOf(runner, environment);
+        const int rider = path != 0 ? environment.actorPathByte(path, 0) : 0;
+        runner.bugRider1a6 = static_cast<std::int16_t>(rider != 0 ? rider : -1);
+        if (0 < rider)
+        {
+          OriginalEntity &body = pool.slot(static_cast<std::size_t>(rider));
+          body.staggerTimer12a = runner.staggerTimer12a;
+          body.attackPower12c = runner.attackPower12c;
+          body.spawnParam94 = 2;
+          body.defence12e = runner.defence12e;
+        }
+      }
+      const Record record{environment, bugRecord(runner, environment)};
+      const auto own = static_cast<std::int16_t>(static_cast<std::int8_t>(runner.spawnParam94));
+
+      std::size_t follow = 0;
+      if (0 <= runner.bugRider1a6)
+      {
+        follow = static_cast<std::size_t>(runner.bugRider1a6);
+        touch(runner, slot, pool.slot(follow), environment);
+      }
+      const OriginalEntity &target = pool.slot(follow);
+      const float distance = FUN_0023a4e8_distance(runner, target);
+      if (record.valid())
+      {
+        View view = record.read();
+        if (view.attackRange1a == own)
+        {
+          // The leader: on the rider, just off its centre, going round.
+          runner.positionX20 = target.positionX20;
+          runner.positionZ24 = target.positionZ24;
+          runner.positionY28 = target.positionY28;
+          const float out = runner.facingRadians5c - kFGpffff9504_quarterTurn;
+          runner.desiredDeltaX30 += std::cos(out) * kDAT_00353430_leaderOut;
+          runner.desiredDeltaZ34 += std::sin(out) * kDAT_00353430_leaderOut;
+          runner.facingRadians5c =
+              FUN_00216690_wrap_angle(runner.facingRadians5c + ticks * kFGpffff9508_leaderTurn);
+          return;
+        }
+        if (view.attackRange1a == 0)
+        {
+          view.attackRange1a = own;
+          record.write(view);
+        }
+      }
+
+      const auto settled = [&runner] {
+        return runner.bugWobble1a0 <= kWobbleLimit && -kWobbleLimit <= runner.bugWobble1a0;
+      };
+      if (settled())
+      {
+        const auto degrees =
+            static_cast<std::int32_t>((roll(environment) & 0xFFFFu) % 0x50u) - 0x28;
+        runner.bugWobble1a0 = (static_cast<float>(degrees) * kTau) / 360.0f;
+      }
+      runner.bugWobble1a0 = FUN_00216690_wrap_angle(runner.bugWobble1a0);
+      if (0.0f < runner.bugWobble1a0)
+      {
+        runner.bugWobble1a0 -= ticks * kWobbleEase;
+      }
+      else if (runner.bugWobble1a0 < 0.0f)
+      {
+        runner.bugWobble1a0 += ticks * kWobbleEase;
+      }
+
+      const float step = (runner.bugSpeed19c * ticks) / kDAT_0035344c_speedDivisor;
+      const float bearing = FUN_0023a4b8_bearing(runner, target);
+      if (!(distance < kDAT_00353450_contact))
+      {
+        runner.facingRadians5c = bearing + runner.bugWobble1a0;
+      }
+      moveForward(runner, step + step);
+      if ((runner.flags06 & 4u) != 0 && environment.DAT_00355d94_swarmWake != nullptr)
+      {
+        for (const float lean : {kDAT_00353454_wakeTilt, -kDAT_00353454_wakeTilt})
+        {
+          environment.DAT_00355d94_swarmWake->FUN_00286678_spawn(
+              lean, runner.facingRadians5c, kDAT_00353454_wakeTilt, 0.0f, 8, slot);
+        }
+      }
+      if (settled())
+      {
+        const std::int32_t degrees = static_cast<std::int32_t>(roll(environment)) % 0x168 - 0xB4;
+        runner.bugTimer1a4 = 0xA0;
+        runner.bugWobble1a0 = (static_cast<float>(degrees) * kTau) / 360.0f;
+      }
+      if ((runner.collisionFlags0c & 0x62u) != 0)
+      {
+        runner.bugTimer1a4 = 0xA0;
+      }
+    }
   } // namespace
 
   std::int32_t FUN_002d8808_spawn_rider(std::uint32_t path, const ActorEnvironment &environment)
@@ -577,6 +839,66 @@ namespace orphen::ported::entity
     {
       FUN_002d7d18_rider_fight(entity, slot, environment);
     }
+    else if (kind == 2)
+    {
+      FUN_002d8398_runner_rider_fight(entity, environment);
+    }
+  }
+
+  void FUN_00286e18_runner86(OriginalEntity &entity,
+                             std::size_t slot,
+                             const ActorEnvironment &environment,
+                             ActorTrace &trace)
+  {
+    if (environment.entityPool == nullptr || environment.dispatchTable == nullptr ||
+        !environment.actorPathByte || !environment.setActorPathByte)
+    {
+      return;
+    }
+    entity.descriptorFlags02 =
+        static_cast<std::uint16_t>((entity.descriptorFlags02 & 0xFF00u) | 0x2000u);
+    if (entity.runnerCooldown1a8 != 0 && (environment.DAT_00354fc2_battleState & 1u) != 0 &&
+        environment.sGpffffb054_countdown == 0)
+    {
+      entity.runnerCooldown1a8 = countdown(entity.runnerCooldown1a8, environment);
+    }
+    if (entity.freezeTimerBd != 0)
+    {
+      entity.freezeTimerBd = 0;
+      return;
+    }
+    if (entity.fadeRamp62 != 0)
+    {
+      // Shrinking away. Nothing in this file raises +0x62.
+      entity.fadeRamp62 = orphen::ported::battle::FUN_00248e58_step_timer(
+          entity.fadeRamp62, static_cast<std::uint16_t>(environment.frameTicks));
+      const float left = static_cast<float>(static_cast<std::int16_t>(entity.fadeRamp62)) / 100.0f;
+      if (static_cast<std::int16_t>(entity.fadeRamp62) < 1)
+      {
+        FUN_00265ec0_destroy_entity(slot, environment);
+        return;
+      }
+      entity.scaleZ150 = left * 0.5f;
+      entity.scale14c = left * 0.25f;
+      return;
+    }
+    if (takeDamage(entity, slot, environment))
+    {
+      return;
+    }
+    const std::uint16_t state = entity.state60;
+    if (state == 0)
+    {
+      FUN_00286f70_runner_init(entity, environment);
+    }
+    else if (state == 1)
+    {
+      FUN_00287108_runner_run(entity, slot, environment);
+    }
+    trace.recordStateDispatch(entity.typeId00, state,
+                              environment.dispatchTable->stateHandler(
+                                  kPTR_FUN_003552c0_runner86States, kRunner86StateCount, state),
+                              state < kRunner86StateCount);
   }
 
   void FUN_002875c0_bug87(OriginalEntity &entity,
@@ -594,30 +916,9 @@ namespace orphen::ported::entity
       entity.freezeTimerBd = 0;
       return;
     }
-    if (entity.pendingDamageBe != 0)
+    if (takeDamage(entity, slot, environment))
     {
-      entity.staggerTimer12a =
-          static_cast<std::uint16_t>(entity.staggerTimer12a - entity.pendingDamageBe);
-      if (static_cast<std::int16_t>(entity.staggerTimer12a) < 1)
-      {
-        // FUN_002474A0, then let another bug take the lead.
-        if (const std::uint32_t path = pathOf(entity, environment); path != 0)
-        {
-          environment.setActorPathByte(
-              path, 2, static_cast<std::uint8_t>(environment.actorPathByte(path, 2) - 1u));
-        }
-        const Record record{environment, entity.bugRecord1a8};
-        if (record.valid())
-        {
-          View view = record.read();
-          view.attackRange1a = 0;
-          record.write(view);
-        }
-        FUN_00265ec0_destroy_entity(slot, environment);
-        return;
-      }
-      entity.hitFlagsC2 = 0;
-      entity.pendingDamageBe = 0;
+      return;
     }
     const std::uint16_t state = entity.state60;
     if (state == 0)
@@ -785,6 +1086,112 @@ namespace orphen::ported::entity
     for (SwarmDust &dust : entries_)
     {
       dust.drawnAlpha = -1;
+    }
+  }
+
+  // ================================================================== wake
+
+  void SwarmWakePool::FUN_002866f0_reset()
+  {
+    entries_.fill(SwarmWake{});
+  }
+
+  void SwarmWakePool::FUN_00286678_spawn(float lean, float facing, float pitch, float roll,
+                                         int frames, std::size_t owner)
+  {
+    for (SwarmWake &wake : entries_)
+    {
+      if (0 < wake.phase3c)
+      {
+        continue;
+      }
+      wake.owner24 = owner;
+      wake.phase3c = 1;
+      wake.life3a = static_cast<std::int16_t>(frames << 5);
+      wake.pitch08 = pitch;
+      wake.heading00 = facing - kDAT_003534b0_halfPi;
+      wake.lean04 = lean;
+      wake.roll28 = roll;
+      wake.drawnSize = 0.0f;
+      return;
+    }
+  }
+
+  void SwarmWakePool::FUN_00286780_step(const EntityPool &pool,
+                                        std::uint32_t frameTicks,
+                                        const std::function<std::uint32_t()> &random)
+  {
+    for (SwarmWake &wake : entries_)
+    {
+      wake.drawnSize = 0.0f;
+      if (wake.phase3c == 1)
+      {
+        // FUN_002865D8 with the runner as its argument, and an offset of a
+        // hundredth along x. The height is `rand % 1`: always 0, but drawn.
+        const OriginalEntity &owner = pool.slot(wake.owner24);
+        wake.origin18 = {owner.positionX20, owner.positionZ24, owner.positionY28};
+        if (random)
+        {
+          (void)random();
+        }
+        wake.offset0c = {0.01f, 0.0f, 0.0f};
+        wake.phase3c = 2;
+      }
+      else if (wake.phase3c == 2)
+      {
+        const float size = static_cast<float>(wake.life3a) / 1000.0f;
+        wake.life3a = static_cast<std::int16_t>(wake.life3a - static_cast<std::int32_t>(frameTicks));
+        if (wake.life3a < 0)
+        {
+          wake.phase3c = 0;
+          continue;
+        }
+        wake.drawnSize = size;
+      }
+    }
+  }
+
+  std::array<Vec3, 4> SwarmWakePool::FUN_002869d8_build_quad(const SwarmWake &wake, float cameraYaw)
+  {
+    namespace render = orphen::ported::render;
+    // The second factor starts as the lean and has the heading written over it
+    // without being cleared, so it keeps the lean's 0/2, 2/0 and 2/2 entries.
+    render::Matrix4 lean = render::FUN_0020bc38_identity();
+    render::FUN_0020ba88_setRotationY(lean, wake.lean04);
+    render::Matrix4 heading = lean;
+    render::FUN_0020bae0_setRotationZ(heading, -wake.heading00);
+    render::Matrix4 pitch = render::FUN_0020bc38_identity();
+    render::FUN_0020ba30_setRotationX(pitch, -wake.pitch08);
+    render::Matrix4 roll = render::FUN_0020bc38_identity();
+    render::FUN_0020bae0_setRotationZ(roll, wake.roll28);
+    const render::Matrix4 place = render::FUN_0020bb58_multiply(
+        render::FUN_0020bb58_multiply(pitch, roll), render::FUN_0020bb58_multiply(lean, heading));
+    render::Matrix4 face = render::FUN_0020bc38_identity();
+    render::FUN_0020bae0_setRotationZ(face, -cameraYaw - kDAT_003534b0_halfPi + wake.heading00);
+
+    const float size = wake.drawnSize;
+    const float half = size * 0.5f;
+    const float shape[4][2] = {{-half, size}, {-half, 0.0f}, {half, 0.0f}, {half, size}};
+    std::array<Vec3, 4> corners;
+    for (std::size_t corner = 0; corner < 4; ++corner)
+    {
+      const float x = wake.offset0c[0] + shape[corner][0] * face.at(0, 0);
+      const float z = wake.offset0c[1] + shape[corner][0] * face.at(0, 1);
+      const float y = wake.offset0c[2] + shape[corner][1];
+      const auto axis = [&](std::size_t column) {
+        return x * place.at(0, column) + z * place.at(1, column) + y * place.at(2, column) +
+               wake.origin18[column];
+      };
+      corners[corner] = {axis(0), axis(1), axis(2)};
+    }
+    return corners;
+  }
+
+  void SwarmWakePool::clearDraws()
+  {
+    for (SwarmWake &wake : entries_)
+    {
+      wake.drawnSize = 0.0f;
     }
   }
 } // namespace orphen::ported::entity

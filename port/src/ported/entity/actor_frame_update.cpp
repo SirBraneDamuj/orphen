@@ -9117,6 +9117,7 @@ namespace orphen::ported::entity
     case kFUN_002cb9a8_chargerA5:   // type 0xA5, s14_e006's charger
     case kFUN_002eefc0_chargerShot: // type 0x116, its spell
     case kFUN_002e9898_chargerDust: // type 0x121, its dust
+    case kFUN_00286e18_runner86:    // type 0x86, one of a swarm on the ground
     case kFUN_002875c0_bug87:       // type 0x87, one of a swarm
     case kLAB_002f11b0_brazier:     // type 0x6C, the brazier (FUN_00248888)
     case kFUN_00282588_mimic82:    // type 0x82, the mimic
@@ -9338,6 +9339,8 @@ namespace orphen::ported::entity
       return "FUN_002eefc0 (charger's shot 0x116)";
     case kFUN_002e9898_chargerDust:
       return "FUN_002e9898 (charger's dust 0x121)";
+    case kFUN_00286e18_runner86:
+      return "FUN_00286e18 (swarm runner 0x86)";
     case kFUN_002875c0_bug87:
       return "FUN_002875c0 (swarm bug 0x87)";
     case kLAB_002f11b0_brazier:
@@ -9848,6 +9851,9 @@ namespace orphen::ported::entity
         break;
       case kFUN_002e9898_chargerDust:
         FUN_002e9898_charger_dust(entity, slot, slotEnvironment);
+        break;
+      case kFUN_00286e18_runner86:
+        FUN_00286e18_runner86(entity, slot, slotEnvironment, trace);
         break;
       case kFUN_002875c0_bug87:
         FUN_002875c0_bug87(entity, slot, slotEnvironment, trace);

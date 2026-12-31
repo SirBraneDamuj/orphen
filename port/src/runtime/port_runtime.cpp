@@ -854,6 +854,7 @@ namespace orphen::port
     // DAT_00354E96 / DAT_00354ECC, which FUN_002d73e8 reads to decide whether
     // the target display is up and whether the cursors draw at all.
     environment.DAT_00354fc2_battleState = battleParty_.DAT_00354fc2();
+    environment.sGpffffb054_countdown = battleEncounter_.sGpffffb054_countdown();
     environment.DAT_00354e96_targetDisplayTicks = battleParty_.DAT_00354e96_displayTimer();
     environment.uGpffffb01c_trapHolding = &uGpffffb01c_trapHolding_;
     environment.DAT_00354ecc_battleSuspended =
@@ -1139,6 +1140,7 @@ namespace orphen::port
     { return battleEncounter_.FUN_0023eba0_find(id, allowUnbound); };
     environment.iGpffffb5c8_lure = &iGpffffb5c8_lure_;
     environment.DAT_00573a30_swarmDust = &DAT_00573a30_swarmDust_;
+    environment.DAT_00355d94_swarmWake = &DAT_00355d94_swarmWake_;
     environment.FUN_00266ce8_sample_path = [this](std::uint32_t record, float t)
     { return battleEncounter_.FUN_00266ce8_sample_path(record, t); };
     environment.FUN_002d8948_attach_cursor = [this](std::size_t slot)
@@ -8030,6 +8032,59 @@ namespace orphen::port
       }
     }
 
+    // FUN_002869D8's half that draws, stepped right after the dust: the wake
+    // behind a type 0x86, off the runner's own texture.
+    for (const auto &wake : DAT_00355d94_swarmWake_.entries())
+    {
+      using orphen::ported::entity::SwarmWakePool;
+      if (wake.drawnSize <= 0.0f)
+      {
+        continue;
+      }
+      const EntityModelBinding *binding =
+          modelStore_.bindingForTypeId(entityPool_.slot(wake.owner24).effectiveTypeId());
+      if (binding == nullptr || binding->textureSlot < 0 ||
+          static_cast<std::size_t>(binding->textureSlot) >=
+              orphen::ported::resource::kTextureSlotCount)
+      {
+        continue;
+      }
+      const auto &texture =
+          modelStore_.textureSlots().slot(static_cast<std::size_t>(binding->textureSlot)).texture;
+      const auto corners = SwarmWakePool::FUN_002869d8_build_quad(wake, renderCameraYaw_);
+      orphen::ported::render::SpriteQuad quad;
+      quad.oriented = true;
+      bool visible = true;
+      for (int corner = 0; corner < 4 && visible; ++corner)
+      {
+        const auto view = viewProjection.toViewSpace(corners[corner]);
+        visible = view.z >= orphen::ported::entity::kHitSparkMinViewDepth;
+        quad.cornerX[corner] = view.x;
+        quad.cornerY[corner] = view.y;
+        quad.cornerZ[corner] = view.z;
+        quad.cornerU[corner] =
+            SwarmWakePool::kTexcoords[corner][0] * static_cast<float>(texture.width);
+        quad.cornerV[corner] =
+            SwarmWakePool::kTexcoords[corner][1] * static_cast<float>(texture.height);
+      }
+      if (!visible)
+      {
+        continue;
+      }
+      for (int channel = 0; channel < 4; ++channel)
+      {
+        quad.colour[channel] =
+            static_cast<float>(((SwarmWakePool::kColour >> (channel * 8)) & 0xFEu) >> 1) / 128.0f;
+      }
+      quad.blendMode = SwarmWakePool::kBlendMode;
+      quad.textureSlot = binding->textureSlot;
+      // FUN_00207DE8: a slot at or above 0x18 is a 4-bit page, bank +0x06 >> 8.
+      quad.clutBank = binding->textureSlot >= 0x18 ? binding->textureSlot >> 8 : -1;
+      quad.displayListBucket = SwarmWakePool::kDisplayListBucket;
+      quad.depthTest = true;
+      quads.push_back(quad);
+    }
+
     // FUN_0020e840's ribbons, built during the pose walk. They reach the GS
     // through the same display list as everything else here, so they are
     // converted once the camera is in hand and then sorted with the rest.
@@ -11583,15 +11638,18 @@ namespace orphen::port
         FUN_002192c0_clear_effect_pool_draws();
       }
 
-      // FUN_0023fd30's first call, ahead of its own battle tests.
+      // FUN_0023fd30's first two calls, ahead of its own battle tests.
       if (!uiFrame)
       {
         DAT_00573a30_swarmDust_.FUN_00288368_step(frameTicks,
+                                                  [this] { return FUN_00216868_random(); });
+        DAT_00355d94_swarmWake_.FUN_00286780_step(entityPool_, frameTicks,
                                                   [this] { return FUN_00216868_random(); });
       }
       else
       {
         DAT_00573a30_swarmDust_.clearDraws();
+        DAT_00355d94_swarmWake_.clearDraws();
       }
 
       // FUN_002239c8:129 -> FUN_0023fd30 -> FUN_002462c8. The command input
@@ -12322,6 +12380,7 @@ namespace orphen::port
     DAT_00355b6c_plumes_.FUN_0021fa88_reset();
     // FUN_0023F288, the battle module's own per-scene clear.
     DAT_00573a30_swarmDust_.FUN_00288330_reset();
+    DAT_00355d94_swarmWake_.FUN_002866f0_reset();
     DAT_00355b80_gather_.reset();
     // FUN_0022a418:377-383, immediately after that same FUN_002d3290: the two
     // type 0x68 health bars, pool slots 2 and 3. Built on every scene load, not

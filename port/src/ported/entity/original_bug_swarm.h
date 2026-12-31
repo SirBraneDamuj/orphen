@@ -1,8 +1,8 @@
 #pragma once
 
-// The swarms: type 0x87, the bugs, and the type 0x192 "rider" they follow.
-// s14_e006 has two swarms of fifteen; s14_e020, e035, e039, e047, e048 and
-// e056 ship riders as well.
+// The swarms: type 0x87, the flying bugs, type 0x86, the ones that run along
+// the ground, and the type 0x192 "rider" either kind follows. s14_e006 has two
+// swarms of fifteen 0x87; s14_e020, e035, e048 and e056 have 0x86.
 //
 // **The enemy is the rider, not the bugs.** It is an invisible entity spawned
 // as the encounter data loads, one per kind-0 path record, and it is what the
@@ -42,7 +42,24 @@
 //   src/FUN_00288368.c   step and draw, called at the top of FUN_0023FD30
 //   src/FUN_00288590.c   one entry
 //
-// A kind-2 rider (+0x94 == 2, FUN_002d8398, for type 0x86) is not ported.
+// Type 0x86, s14_e056's:
+//
+//   src/FUN_00286e18.c   the wrapper. The touch cooldown, then as 0x87's
+//   src/FUN_00286f70.c   state 0, the same self-copying
+//   src/FUN_00287108.c   state 1. Leads or chases as an 0x87 does, but on the
+//                        ground, and each one hits by touching: attack record 0
+//                        with the reaction set to 0x1E
+//   src/FUN_002d8398.c   its rider (+0x94 == 2, written by the first 0x86 to
+//                        find it). Actions 7 and 8 only: it never goes after
+//                        anyone. A touch raises its +0x60 and nobody else in
+//                        the swarm can hit until it clears, up to 120 frames
+//
+// and the wake each one throws up on motion event 4, a pool at DAT_00355D94:
+//
+//   src/FUN_00286678.c   spawn
+//   src/FUN_00286780.c   the walk and the matrices
+//   src/FUN_002869d8.c   one entry
+//   src/FUN_00286d30.c   its quad
 
 #include "ported/entity/actor_frame_update.h"
 #include "ported/entity/actor_trace.h"
@@ -56,6 +73,7 @@
 
 namespace orphen::ported::entity
 {
+  inline constexpr std::uint32_t kFUN_00286e18_runner86 = 0x00286E18;
   inline constexpr std::uint32_t kFUN_002875c0_bug87 = 0x002875C0;
 
   // FUN_002D8808. `path` is the kind-0 path record's script offset. Returns
@@ -66,6 +84,11 @@ namespace orphen::ported::entity
   void FUN_002d73e8_rider(OriginalEntity &entity,
                           std::size_t slot,
                           const ActorEnvironment &environment);
+
+  void FUN_00286e18_runner86(OriginalEntity &entity,
+                             std::size_t slot,
+                             const ActorEnvironment &environment,
+                             ActorTrace &trace);
 
   void FUN_002875c0_bug87(OriginalEntity &entity,
                           std::size_t slot,
@@ -135,5 +158,54 @@ namespace orphen::ported::entity
     std::array<SwarmDust, kCount> entries_{};
     int live_ = 0;      // DAT_00355D9C
     bool gate_ = false; // DAT_003552D0
+  };
+
+  // One of DAT_00355D94's 1000 entries of 0x40.
+  struct SwarmWake
+  {
+    float heading00 = 0.0f;          // +0x00: the runner's facing less a quarter turn
+    float lean04 = 0.0f;             // +0x04, about y
+    float pitch08 = 0.0f;            // +0x08, about x
+    std::array<float, 3> offset0c{}; // +0x0C
+    std::array<float, 3> origin18{}; // +0x18, where the runner was
+    std::size_t owner24 = 0;         // +0x24, a pointer in the original
+    float roll28 = 0.0f;             // +0x28
+    std::int16_t life3a = 0;         // +0x3A, ticks; the size is this / 1000
+    std::int8_t phase3c = 0;         // +0x3C: 0 free, 1 just thrown, 2 out
+    // What the last step drew it at, 0 for not drawn. Taken from +0x3A before
+    // the clock comes off it.
+    float drawnSize = 0.0f;
+  };
+
+  class SwarmWakePool
+  {
+  public:
+    static constexpr std::size_t kCount = 1000;
+    static constexpr int kBlendMode = 2; // packet word 0x10008580: bit 0x8000
+    static constexpr int kDisplayListBucket = 0x1000;
+    static constexpr std::uint32_t kColour = 0x647F7F7F;
+    // 0x00325A98, as fractions of the owner's own texture (+0x136).
+    static constexpr std::array<std::array<float, 2>, 4> kTexcoords{{
+        {0.0015625000232830644f, 0.0015625000232830644f},
+        {0.0015625000232830644f, 0.5015624761581421f},
+        {0.2515625059604645f, 0.5015624761581421f},
+        {0.2515625059604645f, 0.0015625000232830644f},
+    }};
+
+    void FUN_002866f0_reset();
+    // The only caller passes a spread and a period of 1.
+    void FUN_00286678_spawn(float lean, float facing, float pitch, float roll, int frames,
+                            std::size_t owner);
+    void FUN_00286780_step(const EntityPool &pool,
+                           std::uint32_t frameTicks,
+                           const std::function<std::uint32_t()> &random);
+    static std::array<orphen::ported::psm2::Vec3, 4>
+    FUN_002869d8_build_quad(const SwarmWake &wake, float cameraYaw);
+    void clearDraws();
+
+    const std::array<SwarmWake, kCount> &entries() const { return entries_; }
+
+  private:
+    std::array<SwarmWake, kCount> entries_{};
   };
 } // namespace orphen::ported::entity

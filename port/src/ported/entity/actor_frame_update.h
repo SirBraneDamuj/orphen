@@ -34,6 +34,7 @@ namespace orphen::ported::entity
 {
   struct ElementDamageTable; // original_element_object.h
   class SwarmDustPool;       // original_bug_swarm.h
+  class SwarmWakePool;       // original_bug_swarm.h
   class SprayParticlePool;   // original_spray_particles.h
 
   // Native counterpart of src/FUN_00239ce0.c (0x00239ce0), the per-frame actor
@@ -441,6 +442,8 @@ namespace orphen::ported::entity
 
     // DAT_00573A30, the dust a swarm sheds (original_bug_swarm.h).
     SwarmDustPool *DAT_00573a30_swarmDust = nullptr;
+    // DAT_00355D94, what type 0x86 kicks up as it runs.
+    SwarmWakePool *DAT_00355d94_swarmWake = nullptr;
 
     // FUN_002d8948: spawn a target cursor riding this slot and store it in the
     // +0x0D of the actor record carrying the entity's +0x95. An enemy whose
@@ -526,6 +529,8 @@ namespace orphen::ported::entity
     // running" and bit 2 is the suspend opcode 0xBD method 0x76 raises. Zero
     // outside a battle, which hides every cursor.
     std::uint32_t DAT_00354fc2_battleState = 0;
+    // sGpffffb054 (0x00354FC4), the battle's opening countdown.
+    std::int16_t sGpffffb054_countdown = 0;
 
     // DAT_00354E96 and DAT_00354ECC. The first is the target-display timer the
     // D-pad re-arms and the second the "battle is suspended" gate; FUN_002d73e8

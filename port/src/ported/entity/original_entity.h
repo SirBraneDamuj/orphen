@@ -585,12 +585,13 @@ namespace orphen::ported::entity
     std::uint32_t riderDusted1c4 = 0;         // +0x1C4: contacts, up to ten
     std::uint16_t riderFuse1c8 = 0;           // +0x1C8: how long the target stays dusted
     std::int32_t riderRecord1cc = -1;         // +0x1CC: the actor record
-    // Type 0x87, one bug.
+    // Types 0x87 and 0x86, one of a swarm.
     float bugSpeed19c = 0.0f;
     float bugWobble1a0 = 0.0f;
     std::uint16_t bugTimer1a4 = 0;
     std::int16_t bugRider1a6 = -1;            // +0x1A6: the rider's slot
-    std::int32_t bugRecord1a8 = -1;           // +0x1A8: the actor record
+    std::int32_t bugRecord1a8 = -1;           // +0x1A8 (+0x1AC on a 0x86): the actor record
+    std::uint16_t runnerCooldown1a8 = 0;      // Type 0x86 +0x1A8: ticks before it may touch
 
     // Type 0x5F, a pendulum (original_pendulum.h). +0x198 and +0x19C are the
     // script's: the limit and the pull, in 100000ths of a radian.

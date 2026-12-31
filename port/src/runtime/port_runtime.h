@@ -777,6 +777,7 @@ namespace orphen::port
     // DAT_00573A30, a swarm's dust, and iGpffffb5c8, the brazier that draws the
     // swarms in (original_bug_swarm.h).
     orphen::ported::entity::SwarmDustPool DAT_00573a30_swarmDust_;
+    orphen::ported::entity::SwarmWakePool DAT_00355d94_swarmWake_;
     std::int32_t iGpffffb5c8_lure_ = -1;
     // uGpffffbb50, the rain opcode 0x102 arms -- 3000 records of 0x14, carved
     // by FUN_0021AD00 and walked by FUN_0021AD98. The largest pool in the
