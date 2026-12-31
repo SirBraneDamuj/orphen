@@ -137,6 +137,8 @@ namespace orphen::ported::script
 
     case 0x28: entity.radius54 = toField(value); return true;
     case 0x29: entity.height58 = toField(value); return true;
+    case 0x2A: entity.hitVolumeRadius11c = toField(value); return true;
+    case 0x2B: entity.hitVolumeHeight120 = toField(value); return true;
 
     // The combat stat block, halfwords [0x95] / [0x94] / [0x96] / [0x97] as
     // the read side below. s05_e011's hazards take their damage in +0x12C.
@@ -232,10 +234,18 @@ namespace orphen::ported::script
     case 0x21: value = fromField(entity.maxStepDown7c); return true;
     case 0x22: value = entity.fadeLevel134; return true;
     case 0x23: value = entity.fadeColor138; return true;
+    // Three entity pointers, handed to the script as pool slots, -1 for null:
+    // what blocked it, who last hit it, and what it stands on. s11_e014 resets
+    // its room when a slab stands on slot 0, so a 0 for "nothing" is a loop.
+    case 0x24: value = static_cast<std::uint32_t>(entity.blockedBy64); return true;
+    case 0x25: value = static_cast<std::uint32_t>(static_cast<std::int32_t>(entity.lastAttackerSlotCc)); return true;
     case 0x26: value = static_cast<std::uint32_t>(entity.freezeTimerBd); return true;
+    case 0x27: value = static_cast<std::uint32_t>(entity.interactTarget68); return true;
 
     case 0x28: value = fromField(entity.radius54); return true;
     case 0x29: value = fromField(entity.height58); return true;
+    case 0x2A: value = fromField(entity.hitVolumeRadius11c); return true;
+    case 0x2B: value = fromField(entity.hitVolumeHeight120); return true;
 
     // 0x2C..0x2F, the combat stat block. FUN_0025C548 reads these off
     // DAT_00355044, which FUN_0025D6C0 types `undefined2 *`, so its subscripts
@@ -302,7 +312,10 @@ namespace orphen::ported::script
     case 0x21: return "+0x7C float (broadcast to the party when lead)";
     case 0x22: return "+0x134 fade level";
     case 0x23: return "+0x138 fade colour";
+    case 0x24: return "+0x64 blocked by";
+    case 0x25: return "+0xCC last attacker";
     case 0x26: return "+0xBD freeze timer";
+    case 0x27: return "+0x68 standing on";
     case 0x28: return "+0x54 collision radius";
     case 0x29: return "+0x58 collision height";
     case 0x2A: return "+0x11C float";
@@ -312,6 +325,7 @@ namespace orphen::ported::script
     case 0x2E: return "+0x12C halfword";
     case 0x2F: return "+0x12E halfword";
     case 0x30: return "+0x132 byte";
+    case 0x31: return "+0x136 halfword";
     case 0x32: return "+0x195 byte";
     case 0x33: return "+0x0A halfword";
     case 0x34: return "+0x140 float";
