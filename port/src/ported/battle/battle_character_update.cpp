@@ -2462,8 +2462,8 @@ namespace orphen::ported::battle
     // on entry; the charge builds on the frames animation 0x14 raises +0xAA
     // bit 0x100.
     //
-    // The 0x6B branches are reproduced as written: they are for a 111 handler
-    // entered with state 107, which never happens through this table.
+    // The 0x6B branches are for the same handler entered with state 107, which is
+    // class 7's (Mar) table.
     std::uint16_t stateChargeSpellA111Class5(const StateContext &context, std::uint16_t)
     {
       auto &entity = *context.entity;
@@ -2816,20 +2816,112 @@ namespace orphen::ported::battle
         nullptr,               // 123
     };
 
-    // FUN_00249610:311-349 picks the table by party record +0x00. Only the
-    // classes with a ported table answer; the rest still fall through silently.
+    // Classes 3, 6 and 7, the tables at 0x0031DE20, 0x0031DEE0 and 0x0031DF40:
+    // Cleo, Zeus and Mar. What they share with the classes above is here, which
+    // is enough to stand, take a hit, guard, walk home and so end a fight. A null
+    // names a handler of their own that is not ported: a member sent into one
+    // stays there until a hit or the end of the battle takes it out.
+    constexpr std::array<StateHandler, 24> kClass3States = {
+        nullptr,            // 100
+        stateNothing,       // 101 LAB_0024a538
+        stateDamage102,     // 102 FUN_0024a540
+        stateNothing,       // 103 LAB_0024a538
+        stateNothing,       // 104 LAB_0024a538
+        nullptr,            // 105 FUN_0024e6a0, orders to the creature at DAT_0031DACC
+        nullptr,            // 106 FUN_0024e6a0
+        nullptr,            // 107 FUN_0024e550, the same, aiming it
+        stateWalkBack108,   // 108 FUN_0024a870
+        stateNothing,       // 109 LAB_0024a538
+        stateNothing,       // 110 LAB_0024a538
+        nullptr,            // 111 FUN_0024e550
+        nullptr,            // 112 FUN_0024e6a0
+        nullptr,            // 113 FUN_0024e550
+        nullptr,            // 114 FUN_0024e6a0
+        nullptr,            // 115 FUN_0024e550
+        nullptr,            // 116 FUN_0024e6a0
+        nullptr,            // 117 FUN_0024e550
+        nullptr,            // 118 FUN_0024e6a0
+        stateNothing,       // 119 LAB_0024a538
+        stateIdle120,       // 120 FUN_0024cf20
+        statePose121Class5, // 121 FUN_0024e448
+        stateIdle120,       // 122 FUN_0024cf20
+        nullptr,            // 123
+    };
+
+    constexpr std::array<StateHandler, 24> kClass6States = {
+        nullptr,                   // 100
+        stateNothing,              // 101 LAB_0024a538
+        stateDamage102,            // 102 FUN_0024a540
+        stateNothing,              // 103 LAB_0024a868
+        stateNothing,              // 104 LAB_0024a868
+        nullptr,                   // 105 FUN_0024f628
+        stateApproach106,          // 106 FUN_0024b410
+        nullptr,                   // 107 FUN_0024f450
+        stateWalkBack108,          // 108 FUN_0024a870
+        stateReleaseSpell109Class5, // 109 FUN_0024dbf0
+        stateNothing,              // 110 LAB_0024dda0
+        nullptr,                   // 111 FUN_0024fc10
+        nullptr,                   // 112 FUN_0024ff40
+        nullptr,                   // 113 FUN_002500e0
+        nullptr,                   // 114 FUN_00250448
+        stateShieldHold115,        // 115 FUN_0024bd30
+        stateEndAction116,         // 116 LAB_0024bd08
+        stateGuard117,             // 117 FUN_0024cba0
+        stateEndAction118,         // 118 LAB_0024cef8
+        stateNothing,              // 119 LAB_0024cf18
+        stateIdle120,              // 120 FUN_0024cf20
+        statePose121Class5,        // 121 FUN_0024e428
+        stateIdle120,              // 122 FUN_0024cf20
+        nullptr,                   // 123
+    };
+
+    constexpr std::array<StateHandler, 24> kClass7States = {
+        nullptr,                   // 100
+        stateNothing,              // 101 LAB_0024a538
+        stateDamage102,            // 102 FUN_0024a540
+        stateNothing,              // 103 LAB_0024a868
+        stateNothing,              // 104 LAB_0024a868
+        nullptr,                   // 105 FUN_0024f628
+        stateApproach106,          // 106 FUN_0024b410
+        stateChargeSpellA111Class5, // 107 FUN_0024d148, its 0x6B branches
+        stateWalkBack108,          // 108 FUN_0024a870
+        stateReleaseSpell109Class5, // 109 FUN_0024dbf0
+        stateNothing,              // 110 LAB_0024dda0
+        nullptr,                   // 111 FUN_00250b38
+        nullptr,                   // 112 FUN_00250ea8
+        nullptr,                   // 113 FUN_00251348
+        nullptr,                   // 114 FUN_00251750
+        nullptr,                   // 115 FUN_00251038
+        nullptr,                   // 116 FUN_00251010
+        stateGuard117,             // 117 FUN_0024cba0
+        stateEndAction118,         // 118 LAB_0024cef8
+        stateNothing,              // 119 LAB_0024cf18
+        stateIdle120,              // 120 FUN_0024cf20
+        statePose121Class5,        // 121 FUN_0024e428
+        stateIdle120,              // 122 FUN_0024cf20
+        nullptr,                   // 123
+    };
+
+    // FUN_00249610:311-349 picks the table by party record +0x00. Anything it
+    // does not know falls back to class 1's (LAB_0024A088).
     const std::array<StateHandler, 24> *stateTableForClass(std::int16_t characterClass)
     {
       switch (characterClass)
       {
-      case 1:
-        return &kClass1States;
+      case 3:
+        return &kClass3States;
       case 4:
         return &kClass4States;
       case 5:
         return &kClass5States;
-      default:
+      case 6:
+        return &kClass6States;
+      case 7:
+        return &kClass7States;
+      case 0x16:
         return nullptr;
+      default:
+        return &kClass1States;
       }
     }
   } // namespace
@@ -3330,6 +3422,10 @@ namespace orphen::ported::battle
     }
 
     // :311-349. The dispatch, through the member's class table.
+    if (characterClass == 6 && overrides != nullptr)
+    {
+      orphen::ported::model::FUN_0020d9c8_clear_bone_override(*overrides, 2);
+    }
     const std::uint16_t state = entity.state60;
     const std::uint32_t index = static_cast<std::uint32_t>(state & 0xBFFF) - 100u;
     const auto *states = stateTableForClass(characterClass);

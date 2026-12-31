@@ -73,10 +73,10 @@ namespace orphen::harness
     scrollToCurrent_ = open;
   }
 
-  void StoryMap::startAt(StoryPosition position, std::string scene)
+  void StoryMap::startAt(StoryPosition position)
   {
     current_ = position;
-    scene_ = std::move(scene);
+    scene_ = storyRoutes()[position.route].moments[position.moment].scene;
     scrollToCurrent_ = true;
   }
 

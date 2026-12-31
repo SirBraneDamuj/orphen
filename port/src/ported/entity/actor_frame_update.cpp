@@ -2112,6 +2112,7 @@ namespace orphen::ported::entity
   {
     entity.scale14c = scale;
     entity.scaleZ150 = scale;
+    entity.drawReachWritten = false;
     if (descriptors == nullptr)
     {
       return;

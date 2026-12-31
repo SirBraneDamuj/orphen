@@ -1,3 +1,13 @@
+// CORRECTION (2026-12-31): this is not animation. +0x140/+0x144/+0x148 are the
+// size FUN_0020C810 tests against the view (it takes the larger of the first
+// two), so the opcode sets how far an entity reaches when it is checked for being
+// on screen:
+//   +0x140 = radius(+0x54) * a / 100000 + 0.3
+//   +0x144 = b / 100000
+//   +0x148 = height(+0x58) * a / 100000 + 0.2
+// and a == 0 puts the size back to 1.0 (FUN_00229EF0). fGpffff8c48/4c/50 are
+// 100000.0, 0.3 and 0.2. The guesses below about blending and timing are wrong.
+//
 // analyzed/ops/0x57_configure_entity_animation_params.c
 // Original: FUN_0025f010
 // Opcode: 0x57

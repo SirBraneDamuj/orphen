@@ -29,7 +29,7 @@ namespace orphen::harness
     // game was just started from. `followScene` is told the loaded scene every
     // frame and moves along the route with it; a scene that is not on the map
     // (a fight between two field scenes) leaves the place alone.
-    void startAt(StoryPosition position, std::string scene);
+    void startAt(StoryPosition position);
     void followScene(const std::string &scene);
 
     void setPointer(bool inWindow, int pixelX, int pixelY);

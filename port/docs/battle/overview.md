@@ -189,8 +189,13 @@ Named by `--battle-report` rather than left silent:
 - **The per-action camera framing and the reaction shots.**
   `DAT_00355C90`/`C94`/`C98` and `DAT_00354E84`/`E8C` all read zero, so
   `FUN_0023C340` falls through to the spline walk every frame.
-- **Classes 3, 4, 6 and 7.** Class 1 (Orphen) and class 5 (Sephy, below) are
-  ported.
+- **The attacks and spells of classes 3, 6 and 7** (Cleo, Zeus, Mar). Classes 1,
+  4 and 5 (Orphen, Magnus, Sephy) are ported whole. The tables at `0x0031DE20`,
+  `0x0031DEE0` and `0x0031DF40` are in, with every handler they share: idle,
+  damage, guard, walk home. The handlers of their own are null in
+  `battle_character_update.cpp`, so a member who starts one stays in it until
+  hit. Before the tables were in, a fight led by Zeus or Mar could be won but
+  never ended: the master script waits for the lead to walk home (state 108).
 
 The effect entities `FUN_00242df0` and the state handlers spawn — types
 `0x118` (the status aura, `FUN_002d8ce0`), `0x139`, `0x13D`, `0x174`, `0x1C7`,

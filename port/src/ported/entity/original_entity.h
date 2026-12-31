@@ -1260,6 +1260,13 @@ namespace orphen::ported::entity
     // top of the facing in +0x5C. FUN_00229c40 sets +0x14C and +0x150 to 1.0
     // and leaves the two angles at the slot clear's zero.
     float scaleZ150 = 1.0f;
+    // +0x140/+0x144, how far an entity reaches when FUN_0020C810 asks whether it
+    // is on screen (it takes the larger). FUN_00229EF0 derives them from the size,
+    // which the port does at the test; opcode 0x57 writes them on their own, and
+    // these hold only that. Rescaling drops them.
+    bool drawReachWritten = false;
+    float drawReach140 = 0.0f;
+    float drawReach144 = 0.0f;
     float rotationX154 = 0.0f;
     float rotationY158 = 0.0f;
 

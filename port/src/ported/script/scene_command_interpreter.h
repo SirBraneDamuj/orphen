@@ -1441,6 +1441,7 @@ namespace orphen::ported::script
     std::uint32_t FUN_0025de08_build_camera_path();   // 0x43
     std::uint32_t FUN_0025dd60_step_camera_path();    // 0x42 / 0x44
     std::uint32_t FUN_0025efa8_set_entity_scale();    // 0x56
+    std::uint32_t FUN_0025f010_set_draw_reach();      // 0x57
     std::uint32_t FUN_002610a8_request_scene_change();// 0x8E
     std::uint32_t FUN_002604a8_publish_rig_children();// 0x13F
     std::uint32_t FUN_0025f700_detach_from_bone();    // 0x64

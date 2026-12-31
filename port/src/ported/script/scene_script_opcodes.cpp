@@ -2659,6 +2659,7 @@ namespace orphen::ported::script
     const float scale = static_cast<float>(rawScale) / kScriptCoordinateScale;
     entity->scale14c = scale;
     entity->scaleZ150 = scale;
+    entity->drawReachWritten = false;
 
     // FUN_00229980 on the entity's *effective* type -- a 0x66-converted actor
     // keeps its real one at +0x1CE, which is the type its descriptor is under.
@@ -2672,6 +2673,38 @@ namespace orphen::ported::script
         entity->height58 = scale * descriptor->height0x0c;
       }
     }
+    return 0;
+  }
+
+  // 0x57 (FUN_0025f010): how far an entity counts as reaching when it is tested
+  // for being on screen, apart from how big it is. Three expressions: the
+  // selector, a factor on its size, and a floor. A factor of 0 puts the size
+  // back to 1.0 instead (FUN_00229EF0). +0x148, the height, is written too, but
+  // the test does not read it.
+  std::uint32_t SceneCommandInterpreter::FUN_0025f010_set_draw_reach()
+  {
+    const std::uint32_t selector = FUN_0025c258_evaluate();
+    const auto rawFactor = static_cast<std::int32_t>(FUN_0025c258_evaluate());
+    const auto rawFloor = static_cast<std::int32_t>(FUN_0025c258_evaluate());
+    if (halted_)
+    {
+      return 0;
+    }
+    auto *entity = resolveEntity(selector);
+    if (entity == nullptr)
+    {
+      return 0;
+    }
+    if (rawFactor == 0)
+    {
+      orphen::ported::entity::FUN_00229ef0_set_scale(*entity, 1.0f, environment_.descriptors);
+      return 0;
+    }
+    constexpr float kFGpffff8c4c_reachMargin = 0.30000001192092896f;
+    entity->drawReachWritten = true;
+    entity->drawReach140 =
+        entity->radius54 * (static_cast<float>(rawFactor) / kScriptCoordinateScale) + kFGpffff8c4c_reachMargin;
+    entity->drawReach144 = static_cast<float>(rawFloor) / kScriptCoordinateScale;
     return 0;
   }
 
@@ -4900,6 +4933,10 @@ namespace orphen::ported::script
       noteOpcode(opcode, OpcodeSupport::Modelled);
       return FUN_0025efa8_set_entity_scale();
 
+    case 0x57:
+      noteOpcode(opcode, OpcodeSupport::Modelled);
+      return FUN_0025f010_set_draw_reach();
+
     case 0x8E:
       noteOpcode(opcode, OpcodeSupport::OperandsOnly);
       return FUN_002610a8_request_scene_change();
@@ -6437,6 +6474,29 @@ namespace orphen::ported::script
       if (environment_.FUN_0021ac00_arm_rain)
       {
         environment_.FUN_0021ac00_arm_rain(field);
+      }
+      return 0;
+    }
+
+    // 0x103 (FUN_00262488): the short form of 0x104. Count, then fall over
+    // DAT_00352C64 (100000); FUN_0021B480 fills in the rest: no tilt, magnitude
+    // and height 5, and pool slot 0 to follow.
+    case 0x103:
+    {
+      note(OpcodeSupport::Modelled);
+      orphen::ported::script::ScriptSnowField field;
+      field.count = static_cast<int>(static_cast<std::int32_t>(FUN_0025c258_evaluate()));
+      field.fall = scaledOperand();
+      field.magnitude = 5;
+      field.height = 5;
+      field.entityIndex = 0;
+      if (halted_)
+      {
+        return 0;
+      }
+      if (environment_.FUN_0021b4b8_arm_snow)
+      {
+        environment_.FUN_0021b4b8_arm_snow(field);
       }
       return 0;
     }

@@ -223,21 +223,41 @@ namespace
   {
     const auto start = orphen::harness::resolveStoryStart(
         spec, config.hasDiscScene ? std::optional{config.discScene} : std::nullopt);
-    config.discScene = orphen::harness::parseSceneName(start.moment->scene);
+    // A fight that resumes its field scene is started from there.
+    const auto &scene = start.field.has_value() ? start.field->scene : start.moment->scene;
+    const auto &from = start.field.has_value() ? start.field->from : start.moment->from;
+    const auto &arrival = start.field.has_value() ? start.field->spot : start.moment->arrival;
+    config.discScene = orphen::harness::parseSceneName(scene);
     config.hasDiscScene = true;
-    if (!config.hasFromScene && !start.moment->from.empty())
+    if (!config.hasFromScene && !from.empty())
     {
-      config.fromScene = orphen::harness::parseSceneName(start.moment->from);
+      config.fromScene = orphen::harness::parseSceneName(from);
       config.hasFromScene = true;
     }
     if (!config.arriveAt.has_value())
     {
-      config.arriveAt = start.moment->arrival.point;
-      config.arriveFloorMask = config.arriveAt.has_value() ? 0u : start.moment->arrival.floorMask;
+      config.arriveAt = arrival.point;
+      config.arriveFloorMask = config.arriveAt.has_value() ? 0u : arrival.floorMask;
+    }
+    config.arrivalPromptSeen = start.moment->afterFight || start.field.has_value();
+    if (start.field.has_value())
+    {
+      orphen::port::PortRuntimeConfig::FieldVisit visit;
+      visit.battle = orphen::harness::parseSceneName(start.moment->afterFight
+                                                         ? start.route->moments[start.at.moment - 1].scene
+                                                         : start.moment->scene)
+                         .entry;
+      visit.fought = start.moment->afterFight;
+      visit.raisedThere = start.field->raisedThere;
+      if (visit.fought)
+      {
+        visit.leadAfter = start.moment->lead;
+      }
+      config.fieldVisit = std::move(visit);
     }
     if (config.leadType == 1)
     {
-      config.leadType = start.moment->lead;
+      config.leadType = start.field.has_value() ? start.field->lead : start.moment->lead;
     }
     config.storyPosition = start.at;
     for (const std::uint32_t flag : start.flags)
@@ -261,6 +281,8 @@ namespace
     config.arriveAt.reset();
     config.arriveFloorMask = 0;
     config.leadType = 1;
+    config.arrivalPromptSeen = false;
+    config.fieldVisit.reset();
     config.spawnOverride.reset();
     config.setEventFlags.clear();
     config.enemyHp.clear();
@@ -1643,7 +1665,7 @@ int main(int argc, char **argv)
     orphen::harness::StoryMap storyMap;
     if (config.storyPosition.has_value())
     {
-      storyMap.startAt(*config.storyPosition, orphen::harness::sceneName(config.discScene));
+      storyMap.startAt(*config.storyPosition);
     }
     const auto startAtMoment = [&](orphen::harness::StoryPosition position)
     {
@@ -1652,7 +1674,7 @@ int main(int argc, char **argv)
       restartRuntime(runtime, next);
       connectMovies();
       openAudio();
-      storyMap.startAt(position, orphen::harness::sceneName(next.discScene));
+      storyMap.startAt(position);
     };
     const auto openStoryMap = [&]
     {

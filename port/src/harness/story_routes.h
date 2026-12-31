@@ -33,6 +33,24 @@ namespace orphen::harness
     std::uint32_t floorMask = 0;
   };
 
+  // How a fight goes back to the field scene it was started from, for the ones
+  // that do. `Reloads` is opcode 0x8C with that scene's own name: the scene
+  // starts over with the flags it had. `Resumes` is opcode 0x8D: the field
+  // script was in memory all along and carries on, with the lead back where the
+  // fight began.
+  struct StoryReturn
+  {
+    enum class Kind
+    {
+      None,
+      Reloads,
+      Resumes,
+    };
+    Kind kind = Kind::None;
+    StoryArrival arrival;
+    std::int16_t lead = 1; // who is leading by then, as an entity type
+  };
+
   struct StoryMoment
   {
     std::string id;
@@ -48,9 +66,19 @@ namespace orphen::harness
     std::vector<std::uint32_t> cleared;
     // A fight's: up from here on, but not while it is being fought.
     std::vector<std::uint32_t> won = {};
+    // A fight's: flags below 1024 that the field scene raised on the same visit
+    // before starting it. They last until the player leaves that scene, a battle
+    // does not count as leaving, and the field scene reads them to know it is
+    // being returned to: s05_e027 puts the lead on the sand only if 0x4 is up.
+    // Only for a start at this fight or at the moment after it.
+    std::vector<std::uint32_t> visit = {};
     // Who is leading on the way in, as an entity type. A load keeps the lead, so
     // a scene reached as someone else has to be started as them.
     std::int16_t lead = 1;
+    // A fight's: the moment after it is made from this (withReturns).
+    StoryReturn back = {};
+    // One of those: `back` of the fight before it is how it was reached.
+    bool afterFight = false;
 
     bool battle() const { return scene.starts_with("s14"); }
   };
@@ -78,12 +106,26 @@ namespace orphen::harness
     bool operator==(const StoryPosition &) const = default;
   };
 
+  // The visit to a field scene that a fight interrupts, for the fights that
+  // resume it.
+  struct StoryFieldVisit
+  {
+    std::string scene;
+    std::string from;
+    StoryArrival spot; // where the lead stands when the fight starts
+    std::int16_t lead = 1;
+    std::vector<std::uint32_t> raisedThere; // by the time it starts
+  };
+
   struct StoryStart
   {
     StoryPosition at;
     const StoryRoute *route = nullptr;
     const StoryMoment *moment = nullptr;
     std::vector<std::uint32_t> flags; // up when the scene loads
+    // Set when the start has to go through the field scene. `flags` are then
+    // what is up when that one loads.
+    std::optional<StoryFieldVisit> field;
   };
 
   StoryStart storyStartAt(StoryPosition at);

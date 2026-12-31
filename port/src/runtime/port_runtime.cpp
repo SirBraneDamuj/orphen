@@ -530,6 +530,15 @@ namespace orphen::port
         DAT_00355210_arriveFloorMask_ = config.arriveFloorMask;
         DAT_003551ec_sceneRequest_ = 0x10;
       }
+      if (config.arrivalPromptSeen)
+      {
+        if (const auto shown = itemDatabase_.FUN_0022a418_savePromptFlag0e(
+                config.discScene.section, config.discScene.entry, false);
+            shown != 0)
+        {
+          sceneScript_.state().FUN_002663a0_setEventFlag(shown);
+        }
+      }
       // --island-map: the same request, but spent by the scene-change path with
       // the departing scene in the pair it compares against.
       if (config.viaIslandMap && config.hasFromScene && config.discScene.section != kGroupEScene)
@@ -545,6 +554,10 @@ namespace orphen::port
         loadSceneForCurrentMap();
         DAT_00354d78_previousSection_ = DAT_003551f4_sceneSection_;
         DAT_00354d7c_previousEntry_ = DAT_003551f0_sceneEntry_;
+        if (config.fieldVisit.has_value())
+        {
+          beginAtBattle(*config.fieldVisit);
+        }
       }
       DAT_003551ec_sceneRequest_ = 0;
       if (config.printScriptReport)
@@ -5834,6 +5847,49 @@ namespace orphen::port
     }
   }
 
+  void PortRuntime::FUN_0025b390_hold_field_script()
+  {
+    HeldFieldScript held;
+    const auto blob = sceneScript_.blob();
+    held.blob.assign(blob.begin(), blob.end());
+    std::copy(std::begin(sceneScript_.state().DAT_00355060_work),
+              std::end(sceneScript_.state().DAT_00355060_work), std::begin(held.work));
+    std::copy(std::begin(sceneScript_.state().DAT_00355cf4_objectScriptSlots),
+              std::end(sceneScript_.state().DAT_00355cf4_objectScriptSlots),
+              std::begin(held.slots));
+    heldFieldScript_ = std::move(held);
+  }
+
+  // What opcode 0x8E and, for a battle taken as won, opcode 0x8D would have
+  // done, from the field scene that has just been loaded. The flags come after
+  // its start entry because it reads some of them to tell a return from an
+  // arrival.
+  void PortRuntime::beginAtBattle(const PortRuntimeConfig::FieldVisit &visit)
+  {
+    for (const std::uint32_t flag : visit.raisedThere)
+    {
+      sceneScript_.state().FUN_002663a0_setEventFlag(flag);
+    }
+    // Where the lead was put, not where the start entry may have moved it for a
+    // cutscene that is over by now.
+    DAT_0031e668_departurePosition_ =
+        DAT_00325340_requestedSpawn_.value_or(orphen::ported::psm2::Vec3{});
+    if (visit.fought)
+    {
+      FUN_0025b390_hold_field_script();
+      entityPool_.leadPlayer().typeId00 = visit.leadAfter;
+      DAT_00325340_requestedSpawn_ = DAT_0031e668_departurePosition_;
+      requestedSpawnFromSceneDefaults_ = false;
+      DAT_003551ec_sceneRequest_ = 0x40001;
+    }
+    else
+    {
+      DAT_003551f8_groupEntry_ = visit.battle;
+      DAT_003551ec_sceneRequest_ = 0x20001;
+    }
+    FUN_002239c8_service_scene_change(0);
+  }
+
   void PortRuntime::runSceneScript()
   {
     scriptTrace_.reset();
@@ -5844,15 +5900,7 @@ namespace orphen::port
     const bool resumeFieldScript = (DAT_003551ec_sceneRequest_ & 0x40000u) != 0;
     if (DAT_003555d3_groupEScene_ && !sceneScriptIsGroupE_ && sceneScript_.loaded())
     {
-      HeldFieldScript held;
-      const auto blob = sceneScript_.blob();
-      held.blob.assign(blob.begin(), blob.end());
-      std::copy(std::begin(sceneScript_.state().DAT_00355060_work),
-                std::end(sceneScript_.state().DAT_00355060_work), std::begin(held.work));
-      std::copy(std::begin(sceneScript_.state().DAT_00355cf4_objectScriptSlots),
-                std::end(sceneScript_.state().DAT_00355cf4_objectScriptSlots),
-                std::begin(held.slots));
-      heldFieldScript_ = std::move(held);
+      FUN_0025b390_hold_field_script();
     }
     // The event flags at DAT_00342B70 outlive the script: a scene that raises
     // one for the next scene to read is relying on that. s14_e001 sets BFLG 58
@@ -6993,7 +7041,9 @@ namespace orphen::port
       if ((entity.halfword08 & 0x80u) == 0)
       {
         // +0x140. +0x144, which it is compared with, starts at -0.2.
-        const float radius = entity.radius54 * 1.5f + 0.30000001192092896f;
+        const float radius = entity.drawReachWritten
+                                 ? std::max(entity.drawReach140, entity.drawReach144)
+                                 : entity.radius54 * 1.5f + 0.30000001192092896f;
         const float reach = radius + at.z;
         const float far = drawDistance > 32.0f ? 32.0f : drawDistance;
         if (at.z < 0.30000001192092896f - radius || far + radius < at.z || reach < at.x ||

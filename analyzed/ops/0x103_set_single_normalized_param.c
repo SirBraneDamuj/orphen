@@ -1,3 +1,11 @@
+// CORRECTION (2026-12-31): this is snow, not audio or a rendering scalar.
+// FUN_0021b480 calls FUN_0021b4b8, which sets up the falling-particle pool at
+// DAT_00355ae0 and raises its gate DAT_00354cac. The operands are the number of
+// flakes, then the fall speed over 100000. It is opcode 0x104 with the other
+// five operands fixed: no tilt, magnitude 5, height 5, around pool slot 0.
+// Ported in port/src/ported/script/scene_script_opcodes.cpp. The text below is
+// the older guess.
+//
 // Opcode 0x103 — set_single_normalized_param
 // Original: FUN_00262488
 //

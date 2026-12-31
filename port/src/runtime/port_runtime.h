@@ -399,6 +399,21 @@ namespace orphen::port
     // The same for opcode 0x8A, which names a marked floor instead: request bit
     // 0x10 and DAT_00355210. Zero for neither. Only a story moment sets it.
     std::uint32_t arriveFloorMask = 0;
+    // The scene's arrival save prompt has been answered on this visit already.
+    // Only a story moment sets it.
+    bool arrivalPromptSeen = false;
+    // A story moment in or just after a battle that ends with opcode 0x8D. The
+    // battle goes back to a field script still in memory, so there has to be
+    // one: discScene is that field scene, and once its start entry has run the
+    // battle is loaded over it, or taken as won.
+    struct FieldVisit
+    {
+      std::uint16_t battle = 0;               // s14 entry
+      bool fought = false;                    // go straight to being back
+      std::vector<std::uint32_t> raisedThere; // up by the time the battle starts
+      std::int16_t leadAfter = 1;             // who is leading, once fought
+    };
+    std::optional<FieldVisit> fieldVisit;
     // --island-map: with --from-scene (or a --route moment that has one), take
     // the departure through FUN_0022a418 instead of loading straight in, so the
     // island map comes up first when the two scenes are in different areas.
@@ -529,6 +544,8 @@ namespace orphen::port
       std::uint32_t slots[orphen::ported::script::SceneScriptState::kObjectScriptSlots]{};
     };
     std::optional<HeldFieldScript> heldFieldScript_;
+    void FUN_0025b390_hold_field_script();
+    void beginAtBattle(const PortRuntimeConfig::FieldVisit &visit);
     bool sceneScriptIsGroupE_ = false;
     orphen::ported::script::ScriptTrace scriptTrace_;
     OriginalLeadPlayer leadPlayer_;

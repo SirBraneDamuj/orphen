@@ -137,6 +137,16 @@ Items, spells and hit points are not covered.
   then `sephy:sephy-alone`). A won fight raises `0x7CF + N` for s14_eN, which is
   up at every later moment but not in the fight itself. Where a fight sits
   between two moments is read from the scripts, not played.
+- Fights that go back to the scene they came from have an `After` moment
+  (`sephy:sand-fight-won`): the same place, just after the win. They are
+  generated from the fight's `back` value, so a new fight needs only that. A
+  fight goes back one of two ways, and the moment does the same:
+  - *Reloads*: opcode 0x8C names the field scene, and its script starts afresh.
+  - *Resumes*: opcode 0x8D. The field script was kept in memory and carries on.
+    The harness loads the field scene first, then the battle, so that there is a
+    script to carry on with. This also gives the fight itself the right spot to
+    return to.
+- An `After` moment skips the save prompt some scenes put up on arrival.
 
 Checked by starting at one moment and letting the scripts run to the next:
 `tomb` to `bridge`, `corridor` to `after-corridor` and `bridge-2` to `lodge-2`
