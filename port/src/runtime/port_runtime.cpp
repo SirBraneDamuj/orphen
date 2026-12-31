@@ -456,6 +456,7 @@ namespace orphen::port
     {
       DAT_00354d80_backupSection_ = static_cast<int>(config.fromScene.section);
       DAT_00354d84_backupEntry_ = static_cast<int>(config.fromScene.entry);
+      pendingMapTextureSeed_ = config.fromScene;
       // A battle is entered with DAT_003551F4/F0 still naming the field scene
       // (FUN_002610A8 writes DAT_003551F8 only). The prop bank comes from that
       // pair, and it is what the scene after the battle is told it came from.
@@ -3448,6 +3449,33 @@ namespace orphen::port
   // slot 1 and draws the floor from slot 2. Loading pages from slot 0 drew the
   // whole room one sheet over -- floor from the wall sheet, the platform
   // emblems from the gold trim.
+  void PortRuntime::seedMapTextureSlotsFrom(const orphen::harness::McbSceneSelection &scene)
+  {
+    try
+    {
+      const auto resources = orphen::harness::SceneResourceProvider::loadFromDisc(discRoot_, scene);
+      const auto *record = resources.findFirst(1);
+      const auto script = std::make_unique<orphen::ported::script::SceneScript>();
+      if (record == nullptr || !script->load(resources.decodeRecord(*record)) ||
+          !script->textureSlotTable().has_value())
+      {
+        return;
+      }
+      for (std::size_t slot = 0; slot < kMapTextureSlotCount; ++slot)
+      {
+        if (const std::uint16_t resourceId = (*script->textureSlotTable())[slot]; resourceId != 0)
+        {
+          modelStore_.mutableTextureSlots().FUN_00210280_load_into_slot(static_cast<int>(slot),
+                                                                        resourceId);
+        }
+      }
+    }
+    catch (const std::exception &error)
+    {
+      std::cout << "[scene] map texture slots not seeded from --from-scene: " << error.what() << '\n';
+    }
+  }
+
   void PortRuntime::FUN_0022a178_bind_map_textures()
   {
     const auto &pages = mapViewer_.loadedTexturePages();
@@ -5153,6 +5181,11 @@ namespace orphen::port
     // Models bind before the script runs, so the spawn path can report a
     // missing model at the moment it spawns the entity that wanted it.
     modelStore_.initialize(mapViewer_.loadedSceneResources(), discRoot_, &descriptorTable_);
+    if (pendingMapTextureSeed_.has_value())
+    {
+      seedMapTextureSlotsFrom(*pendingMapTextureSeed_);
+      pendingMapTextureSeed_.reset();
+    }
 
     // FUN_0022a418:50 sets DAT_00355208 from DAT_003551f4, the stage number of
     // the scene being entered -- s01_e024 is stage 1. That is the bank

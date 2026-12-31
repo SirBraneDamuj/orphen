@@ -7,7 +7,12 @@ namespace orphen::ported::resource
 
   void TextureSlotCache::reset()
   {
-    slots_ = {};
+    // The ten map slots stay. FUN_002101B0 clears them at boot and nothing does
+    // after that: FUN_0022A418 only frees cache slots, and FUN_0022A178 skips a
+    // zero in the scene's table. s11_e014 loads slots 0..3, and the block on its
+    // pedestal draws from slot 4, which is whatever the scene before left there
+    // (0xF2 out of s11_e011, on hardware too).
+    std::fill(slots_.begin() + kDefaultBankStart, slots_.end(), TextureSlotState{});
     missingTextures_ = 0;
     ++generation_;
   }

@@ -911,6 +911,10 @@ namespace orphen::port
     // FUN_0022a178's ten-entry table at DAT_00325394; the loop runs slots 0..9.
     static constexpr std::size_t kMapTextureSlotCount = 10;
     void FUN_0022a178_bind_map_textures();
+    // Harness only: a jump has no scene before it, so the map texture slots it
+    // would have left behind are filled from the one named by --from-scene.
+    void seedMapTextureSlotsFrom(const orphen::harness::McbSceneSelection &scene);
+    std::optional<orphen::harness::McbSceneSelection> pendingMapTextureSeed_;
     // FUN_00228e28: the map-streamed prop banks, built once from SCR.BIN.
     void loadMapPropDescriptors();
     void runSceneScript();
