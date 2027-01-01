@@ -548,11 +548,13 @@ namespace orphen::ported::sound
     {
       waveform = tone->waveform;
       rate = SoundBank::FUN_00205e50_sample_rate(*tone, request.note);
-      if (const WaveformPcm *pcm = bank->waveform(tone->waveform); pcm != nullptr)
+      // The bank decodes a waveform the first time it is asked for, and the
+      // mixer asks too, so both do it under the lock.
+      const std::lock_guard<std::mutex> guard(mixLock_);
+      if (const auto pcm = bank->waveform(tone->waveform); pcm != nullptr)
       {
         samples = pcm->samples.size();
       }
-      const std::lock_guard<std::mutex> guard(mixLock_);
       pending_.push_back(request);
     }
 
@@ -582,7 +584,7 @@ namespace orphen::ported::sound
     for (std::size_t layer = 0; layer < layers; ++layer)
     {
       const VabTone *tone = matching[layer];
-      const WaveformPcm *pcm = bank.waveform(tone->waveform);
+      const std::shared_ptr<const WaveformPcm> pcm = bank.waveform(tone->waveform);
       if (pcm == nullptr || pcm->empty())
       {
         continue;

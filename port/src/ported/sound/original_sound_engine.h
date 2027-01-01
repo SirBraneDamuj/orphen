@@ -47,6 +47,7 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <span>
@@ -320,7 +321,7 @@ namespace orphen::ported::sound
   private:
     struct Voice
     {
-      const WaveformPcm *pcm = nullptr;
+      std::shared_ptr<const WaveformPcm> pcm;
       double position = 0.0;
       double step = 1.0;
       float gainLeft = 0.0f;
@@ -353,7 +354,7 @@ namespace orphen::ported::sound
     // 22 is the pool FUN_002057c8 polls before it starts a cue.
     std::array<Voice, 22> voices_{};
     // The reserved streaming voice. Owns its samples, unlike the pool, whose
-    // waveforms belong to a bank that outlives them.
+    // waveforms are shared with the bank they came from.
     std::vector<std::int16_t> voiceLinePcm_;
     double voiceLinePosition_ = 0.0;
     double voiceLineStep_ = 1.0;

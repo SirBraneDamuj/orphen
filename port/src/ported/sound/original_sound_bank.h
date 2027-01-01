@@ -55,6 +55,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <memory>
 #include <span>
 #include <string>
 #include <vector>
@@ -204,7 +205,12 @@ namespace orphen::ported::sound
     // Decoded PCM for a 1-based waveform index. Decoded on first use and kept,
     // because a bank is a few hundred kilobytes of ADPCM and the sound effects
     // reach only a handful of it.
-    const WaveformPcm *waveform(std::int16_t index) const;
+    //
+    // Shared, because a playing voice outlives its bank. FUN_00205938 closes the
+    // old VAB with command 0x4062, and the driver (RSPU2DRV.IRX 0x8A00) only
+    // marks the sound RAM free: no voice is keyed off, so an effect started
+    // before a scene change rings on to its end.
+    std::shared_ptr<const WaveformPcm> waveform(std::int16_t index) const;
 
     // The rate a tone plays a note at, in Hz.
     static float FUN_00205e50_sample_rate(const VabTone &tone, std::uint8_t note);
@@ -223,8 +229,7 @@ namespace orphen::ported::sound
     std::vector<VabProgram> programs_;
     std::vector<std::size_t> waveformOffset_;
     std::vector<std::size_t> waveformSize_;
-    mutable std::vector<WaveformPcm> decoded_;
-    mutable std::vector<bool> decodedValid_;
+    mutable std::vector<std::shared_ptr<const WaveformPcm>> decoded_;
     std::string diagnostic_;
   };
 

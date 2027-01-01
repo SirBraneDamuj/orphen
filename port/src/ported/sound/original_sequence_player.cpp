@@ -432,7 +432,7 @@ namespace orphen::ported::sound
     for (std::size_t layer = 0; layer < layers; ++layer)
     {
       const VabTone *tone = matching[layer];
-      const WaveformPcm *pcm = bank().waveform(tone->waveform);
+      const std::shared_ptr<const WaveformPcm> pcm = bank().waveform(tone->waveform);
       if (pcm == nullptr || pcm->empty())
       {
         continue;

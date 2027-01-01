@@ -47,6 +47,7 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <vector>
 
@@ -71,7 +72,7 @@ namespace orphen::ported::sound
 
   struct SequenceVoice
   {
-    const WaveformPcm *pcm = nullptr;
+    std::shared_ptr<const WaveformPcm> pcm;
     const VabTone *tone = nullptr;
     AdsrEnvelope envelope;
     double position = 0.0;

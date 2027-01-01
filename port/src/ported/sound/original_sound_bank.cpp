@@ -237,7 +237,6 @@ namespace orphen::ported::sound
     waveformOffset_.clear();
     waveformSize_.clear();
     decoded_.clear();
-    decodedValid_.clear();
     body_.clear();
     diagnostic_.clear();
 
@@ -348,8 +347,7 @@ namespace orphen::ported::sound
     }
 
     body_.assign(waveforms.begin(), waveforms.end());
-    decoded_.resize(static_cast<std::size_t>(waveformCount) + 1);
-    decodedValid_.assign(static_cast<std::size_t>(waveformCount) + 1, false);
+    decoded_.assign(static_cast<std::size_t>(waveformCount) + 1, nullptr);
     valid_ = true;
     return true;
   }
@@ -401,14 +399,14 @@ namespace orphen::ported::sound
     return tones(program, note, &first, 1) == 1 ? first : nullptr;
   }
 
-  const WaveformPcm *SoundBank::waveform(std::int16_t index) const
+  std::shared_ptr<const WaveformPcm> SoundBank::waveform(std::int16_t index) const
   {
     const auto slot = static_cast<std::size_t>(index);
     if (index <= 0 || slot >= waveformSize_.size() || waveformSize_[slot] == 0)
     {
       return nullptr;
     }
-    if (!decodedValid_[slot])
+    if (decoded_[slot] == nullptr)
     {
       const std::size_t offset = waveformOffset_[slot];
       const std::size_t size = waveformSize_[slot];
@@ -416,10 +414,10 @@ namespace orphen::ported::sound
       {
         return nullptr;
       }
-      decoded_[slot] = decodePsAdpcm(std::span<const std::uint8_t>(body_.data() + offset, size));
-      decodedValid_[slot] = true;
+      decoded_[slot] = std::make_shared<const WaveformPcm>(
+          decodePsAdpcm(std::span<const std::uint8_t>(body_.data() + offset, size)));
     }
-    return &decoded_[slot];
+    return decoded_[slot];
   }
 
   float SoundBank::FUN_00205e50_sample_rate(const VabTone &tone, std::uint8_t note)
