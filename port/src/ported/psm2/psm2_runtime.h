@@ -259,6 +259,12 @@ namespace orphen::ported::psm2
     Vec3 rotation{};
     Vec3 translation{};
 
+    // +0x5C..+0x64 and +0x68..+0x70: how far along the wave opcodes 0x82 and
+    // 0x81 are on each channel, in radians. The s14_e027 boss carries on from
+    // what the script left in the second.
+    Vec3 translationPhase5c{};
+    Vec3 rotationPhase68{};
+
     // +0x5A, and it is a *signed* char in the original, which is the whole
     // trick. FUN_00208450 leaves 0xFF behind after it applies a transform; the
     // next pass reads bit 7, clears the byte and stops. But 0x7D's update is

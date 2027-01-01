@@ -51,6 +51,7 @@
 #include "ported/entity/original_haze_particles.h"
 #include "ported/entity/original_plume_pool.h"
 #include "ported/entity/original_bug_swarm.h"
+#include "ported/entity/original_quaris_aura.h"
 #include "ported/entity/original_rain_pool.h"
 #include "ported/entity/original_snow_pool.h"
 #include "ported/render/original_background_model.h"
@@ -798,6 +799,7 @@ namespace orphen::port
     // swarms in (original_bug_swarm.h).
     orphen::ported::entity::SwarmDustPool DAT_00573a30_swarmDust_;
     orphen::ported::entity::SwarmWakePool DAT_00355d94_swarmWake_;
+    orphen::ported::entity::QuarisAuraPool DAT_00355de0_quarisAura_;
     std::int32_t iGpffffb5c8_lure_ = -1;
     // uGpffffbb50, the rain opcode 0x102 arms -- 3000 records of 0x14, carved
     // by FUN_0021AD00 and walked by FUN_0021AD98. The largest pool in the
@@ -1392,6 +1394,9 @@ namespace orphen::port
     std::int16_t DAT_0032536c_sceneModule_ = -1;
     // DAT_0035521D, written by a boss and read by its module's mode-4 hook.
     bool DAT_0035521d_mayWalkHome_ = false;
+    // DAT_00573638: the four slabs of s14_e027's floor, as pool slots, for
+    // module 6 to clear away once they have broken. -1 for none.
+    std::array<std::int32_t, 4> DAT_00573638_floorPieces_{{-1, -1, -1, -1}};
     void FUN_0032536c_scene_module(int mode, std::uint32_t frameTicks = 0);
     // iGpffffb2c8: module 32's camera-move timer, in frame ticks. One global,
     // because only one of its zones can be running at a time.

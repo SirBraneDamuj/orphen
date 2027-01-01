@@ -1154,6 +1154,7 @@ namespace orphen::port
     environment.iGpffffb5c8_lure = &iGpffffb5c8_lure_;
     environment.DAT_00573a30_swarmDust = &DAT_00573a30_swarmDust_;
     environment.DAT_00355d94_swarmWake = &DAT_00355d94_swarmWake_;
+    environment.DAT_00355de0_quarisAura = &DAT_00355de0_quarisAura_;
     environment.FUN_00266ce8_sample_path = [this](std::uint32_t record, float t)
     { return battleEncounter_.FUN_00266ce8_sample_path(record, t); };
     environment.FUN_002d8948_attach_cursor = [this](std::size_t slot)
@@ -1377,6 +1378,14 @@ namespace orphen::port
     };
     environment.followerNavmesh = &followerNavmesh_;
     environment.psm2Map = mapViewer_.loadedMap();
+    environment.DAT_003556e0_collisionGroup =
+        [this](std::size_t group) -> orphen::ported::psm2::CollisionGroup *
+    {
+      auto *map = mapViewer_.loadedMap();
+      return map != nullptr && group < map->DAT_003556e0_collisionGroups.size()
+                 ? &map->DAT_003556e0_collisionGroups[group]
+                 : nullptr;
+    };
     environment.DAT_00355020_climbGraph = &DAT_00355020_climbGraph_;
     environment.DAT_00355030_skipCornerCut = &DAT_00355030_skipCornerCut_;
     if (const auto *loadedMap = mapViewer_.loadedMap(); loadedMap != nullptr)
@@ -3153,6 +3162,17 @@ namespace orphen::port
       orphen::ported::psm2::FUN_00260738_set_group_translation(*map, group, channel, value);
     };
 
+    environment.FUN_00260958_wave_collision_group =
+        [this, frameTicks](std::uint32_t group, std::uint8_t channel, float rate, float offset,
+                           bool rotation)
+    {
+      if (auto *map = mapViewer_.loadedMap())
+      {
+        orphen::ported::psm2::FUN_00260958_wave_group(*map, group, channel, rate, offset, rotation,
+                                                      frameTicks);
+      }
+    };
+
     // FUN_00265EC0 itself, which opcode 0x5C is a wrapper around and which the
     // 0x142 binding below reaches one layer down. EntityPool::releaseSlot is the
     // map-load blank and is not a substitute: this frees the dynamic light slot
@@ -4829,7 +4849,54 @@ namespace orphen::port
     // Mode 4, the per-frame hook. Modules 10, 18, 31 and 32 are ported below;
     // the rest are a handful of lines each against DAT_0031DA0C and
     // DAT_0035521D and are named rather than guessed at.
-    if (mode == 4 && DAT_0032536c_sceneModule_ == 10)
+    // Module 6, FUN_0026C600, s14_e027. Its mode 1 also picks out the floor the
+    // egg breaks -- the first entity placed from each of records 0..3 -- and
+    // its mode 4 frees each piece when its break has played. The port's mode 1
+    // runs ahead of the init entry that places them, so that half is done here
+    // in mode 3, which follows the init entry as the original's mode 1 does.
+    if (DAT_0032536c_sceneModule_ == 6 && mode == 3)
+    {
+      DAT_00573638_floorPieces_.fill(-1);
+      std::size_t found = 0;
+      for (std::int32_t record = 0; record < 4; ++record)
+      {
+        for (std::size_t slot = 10; slot < entityPool_.slotCount(); ++slot)
+        {
+          auto &piece = entityPool_.slot(slot);
+          if (piece.typeId00 == 0 || piece.placementRecordIndex98 != record)
+          {
+            continue;
+          }
+          DAT_00573638_floorPieces_[found++] = static_cast<std::int32_t>(slot);
+          piece.flags06 = static_cast<std::uint16_t>(piece.flags06 & 0xFFEFu);
+          piece.scale14c = 10.0f;
+          piece.scaleZ150 = 10.0f;
+          piece.facingRadians5c = 4.712388038635254f; // DAT_00352D34
+          break;
+        }
+      }
+    }
+    if (DAT_0032536c_sceneModule_ == 6 && mode == 4)
+    {
+      for (std::int32_t &piece : DAT_00573638_floorPieces_)
+      {
+        if (piece < 0)
+        {
+          continue;
+        }
+        const auto slot = static_cast<std::size_t>(piece);
+        const auto &entity = entityPool_.slot(slot);
+        if (entity.animationA0 == 1 && (entity.flags06 & 1u) != 0)
+        {
+          orphen::ported::entity::FUN_00265ec0_destroy_entity(
+              slot, actorEnvironment(orphen::ported::kNominalFrameTicks));
+          piece = -1;
+        }
+      }
+    }
+
+    // FUN_0026C600's tail is module 10's, to the letter.
+    if (mode == 4 && (DAT_0032536c_sceneModule_ == 6 || DAT_0032536c_sceneModule_ == 10))
     {
       const std::int32_t member = battleParty_.DAT_00354ebe_playerSlot() - 1;
       if (member >= 0 && member < static_cast<std::int32_t>(kControlBlockCount))
@@ -8162,6 +8229,41 @@ namespace orphen::port
       quad.displayListBucket = SwarmWakePool::kDisplayListBucket;
       quad.depthTest = true;
       quads.push_back(quad);
+    }
+
+    // FUN_002B4878's, the s14_e027 boss's shield. Queued by its handler.
+    if (!DAT_00355de0_quarisAura_.drawList().empty())
+    {
+      using orphen::ported::entity::QuarisAuraPool;
+      const EntityModelBinding *binding = modelStore_.bindingForTypeId(QuarisAuraPool::kTextureType);
+      if (binding != nullptr && binding->textureSlot >= 0 &&
+          static_cast<std::size_t>(binding->textureSlot) <
+              orphen::ported::resource::kTextureSlotCount)
+      {
+        const auto &texture =
+            modelStore_.textureSlots().slot(static_cast<std::size_t>(binding->textureSlot)).texture;
+        const float projectionScaleX = viewProjection.projection.at(0, 0);
+        const float projectionScaleY = viewProjection.projection.at(1, 1);
+        const float screenCentreX = viewProjection.projection.at(2, 0);
+        const float screenCentreY = viewProjection.projection.at(2, 1);
+        for (const auto &mote : DAT_00355de0_quarisAura_.drawList())
+        {
+          const auto view = viewProjection.toViewSpace(mote.position);
+          if (view.z <= orphen::ported::render::kDAT_0035209c_spriteNearClip)
+          {
+            continue;
+          }
+          auto quad = QuarisAuraPool::FUN_002b4878_build_quad(
+              mote, static_cast<std::int32_t>(view.x * projectionScaleX / view.z + screenCentreX),
+              static_cast<std::int32_t>(view.y * projectionScaleY / view.z + screenCentreY), view.z,
+              projectionScaleX, projectionScaleY, screenCentreX, screenCentreY,
+              static_cast<float>(texture.width), static_cast<float>(texture.height));
+          quad.textureSlot = binding->textureSlot;
+          quad.clutBank = mote.clutBank;
+          quad.depthTest = true;
+          quads.push_back(quad);
+        }
+      }
     }
 
     // FUN_0020ddc8's and FUN_0020e558's shadows, cast during the pose walk.
@@ -11499,6 +11601,7 @@ namespace orphen::port
       {
         // Ahead of the script tick: opcode 0xCF tests a trap's boxes there.
         orphen::ported::entity::hitDebugBoxes().clear();
+        DAT_00355de0_quarisAura_.clearDraws();
         FUN_0032536c_scene_module(4, frameTicks);
       }
 
@@ -11809,6 +11912,7 @@ namespace orphen::port
       {
         DAT_00573a30_swarmDust_.clearDraws();
         DAT_00355d94_swarmWake_.clearDraws();
+        DAT_00355de0_quarisAura_.clearDraws();
       }
 
       // FUN_002239c8:129 -> FUN_0023fd30 -> FUN_002462c8. The command input
@@ -12544,6 +12648,7 @@ namespace orphen::port
     // FUN_0023F288, the battle module's own per-scene clear.
     DAT_00573a30_swarmDust_.FUN_00288330_reset();
     DAT_00355d94_swarmWake_.FUN_002866f0_reset();
+    DAT_00355de0_quarisAura_.reset();
     DAT_00355b80_gather_.reset();
     // FUN_0022a418:377-383, immediately after that same FUN_002d3290: the two
     // type 0x68 health bars, pool slots 2 and 3. Built on every scene load, not

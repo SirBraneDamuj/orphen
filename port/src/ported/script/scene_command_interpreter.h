@@ -1174,6 +1174,9 @@ namespace orphen::ported::script
     // this is a callback rather than a direct write.
     std::function<void(std::uint32_t group, std::uint8_t channel, float value, bool rotation)>
         FUN_00260738_move_collision_group;
+    // FUN_00260958's, opcodes 0x81 and 0x82.
+    std::function<void(std::uint32_t group, std::uint8_t channel, float rate, float offset, bool rotation)>
+        FUN_00260958_wave_collision_group;
 
     // Opcodes 0x116 / 0x117 / 0x118 (FUN_002649a8 -> FUN_002257c0): a track
     // index and a value written into the UV animation record's +0x07 byte --

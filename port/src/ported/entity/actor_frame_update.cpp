@@ -16,6 +16,7 @@
 #include "ported/entity/battle_enemy_helpers.h"
 #include "ported/entity/original_leki.h"
 #include "ported/entity/original_corridor_boss.h"
+#include "ported/entity/original_quaris_boss.h"
 #include "ported/entity/original_bubble_effect.h"
 #include "ported/entity/original_water_splash.h"
 #include "ported/entity/original_enemy_attack.h"
@@ -9303,6 +9304,7 @@ namespace orphen::ported::entity
     case 0x002D05C0u: // 0x002d05c0,   type 0x47, one piece of a broken prop
     case 0x00239FB8u: // LAB_00239fb8, type 0x49, the battle logo
     case kFUN_0029f960_corridorBoss: // type 0x96, the s14_e024 boss
+    case kFUN_002aebe0_quarisBoss:   // type 0x9C, the s14_e027 boss
     case kFUN_002ee288_waveRing:     // type 0x12C, his great wave
     case kFUN_002ee5c8_waveFlame:    // type 0x12D, the flames it leaves
     case kFUN_0025ade0_leki:        // type 0x16, Leki
@@ -9541,6 +9543,8 @@ namespace orphen::ported::entity
       return "FUN_00296030 (tentacle monster 0x93)";
     case kFUN_0029f960_corridorBoss:
       return "FUN_0029f960 (corridor boss 0x96)";
+    case kFUN_002aebe0_quarisBoss:
+      return "FUN_002aebe0 (Quaris's egg 0x9C)";
     case kFUN_002ee288_waveRing:
       return "FUN_002ee288 (great wave ring 0x12c)";
     case kFUN_002ee5c8_waveFlame:
@@ -10048,6 +10052,9 @@ namespace orphen::ported::entity
         break;
       case kFUN_0029f960_corridorBoss:
         FUN_0029f960_corridor_boss(entity, slot, slotEnvironment, trace);
+        break;
+      case kFUN_002aebe0_quarisBoss:
+        FUN_002aebe0_quaris_boss(entity, slot, slotEnvironment, trace);
         break;
       case kFUN_002ee288_waveRing:
         FUN_002ee288_wave_ring(entity, slot, slotEnvironment);

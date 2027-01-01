@@ -3927,7 +3927,18 @@ namespace orphen::ported::script
       return 1;
     }
 
-    ramp.current += ramp.step * static_cast<float>(environment_.frameTicks) * 0.03125f;
+    // The EE's FPU truncates, so a sum creeps up on its target from below and
+    // can need one more step than round-to-nearest does. s14_e027 sees it: it
+    // steps each ramp twice a frame, and the parity of the count decides
+    // whether its platforms stop on 2.5 or a step short of it.
+    const double sum = static_cast<double>(ramp.current) +
+                       static_cast<double>(ramp.step) * environment_.frameTicks * 0.03125;
+    float next = static_cast<float>(sum);
+    if (std::fabs(static_cast<double>(next)) > std::fabs(sum))
+    {
+      next = std::nextafter(next, 0.0f);
+    }
+    ramp.current = next;
     const bool arrived = ramp.step > 0.0f ? ramp.current >= ramp.target : ramp.current <= ramp.target;
     if (arrived)
     {
@@ -4881,6 +4892,26 @@ namespace orphen::ported::script
       const bool rotation = opcode == 0x7D;
       environment_.FUN_00260738_move_collision_group(
           group, channel, rotation ? FUN_00216690_wrapAngle(value) : value, rotation);
+      return 0;
+    }
+
+    // 0x81 / 0x82 (FUN_00260958): the same pair on a sine. The channel becomes
+    // sin(phase) + offset, and the phase moves on by `rate` a frame. Group,
+    // inline channel byte, rate, offset -- the rate comes first.
+    case 0x81:
+    case 0x82:
+    {
+      noteOpcode(opcode, OpcodeSupport::Modelled);
+      const std::uint32_t group = FUN_0025c258_evaluate();
+      const std::uint8_t channel = readU8();
+      const auto rate = static_cast<std::int32_t>(FUN_0025c258_evaluate());
+      const auto offset = static_cast<std::int32_t>(FUN_0025c258_evaluate());
+      if (!halted_ && environment_.FUN_00260958_wave_collision_group)
+      {
+        environment_.FUN_00260958_wave_collision_group(
+            group, channel, static_cast<float>(rate) / kScriptCoordinateScale,
+            static_cast<float>(offset) / kScriptCoordinateScale, opcode == 0x81);
+      }
       return 0;
     }
 

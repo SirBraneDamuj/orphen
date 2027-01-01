@@ -35,6 +35,7 @@ namespace orphen::ported::entity
   struct ElementDamageTable; // original_element_object.h
   class SwarmDustPool;       // original_bug_swarm.h
   class SwarmWakePool;       // original_bug_swarm.h
+  class QuarisAuraPool;      // original_quaris_aura.h
   class SprayParticlePool;   // original_spray_particles.h
 
   // Native counterpart of src/FUN_00239ce0.c (0x00239ce0), the per-frame actor
@@ -233,6 +234,10 @@ namespace orphen::ported::entity
     // and turns the four mast sections it snaps.
     std::function<void(std::uint32_t group, std::uint8_t channel, float value, bool rotation)>
         FUN_00260738_move_collision_group;
+    // DAT_003556E0 + group * 0x74, for the s14_e027 boss, which reads its
+    // platforms' heights there and rocks them by hand. Null past the end.
+    std::function<orphen::ported::psm2::CollisionGroup *(std::size_t group)>
+        DAT_003556e0_collisionGroup;
 
     // DAT_0035567C / DAT_00355680, the fog band, and the write back. The mast
     // boss's transformation pulls the band in to 63..64 for its whole length
@@ -444,6 +449,8 @@ namespace orphen::ported::entity
     SwarmDustPool *DAT_00573a30_swarmDust = nullptr;
     // DAT_00355D94, what type 0x86 kicks up as it runs.
     SwarmWakePool *DAT_00355d94_swarmWake = nullptr;
+    // DAT_00355DE0, the cloud round the s14_e027 boss's shield.
+    QuarisAuraPool *DAT_00355de0_quarisAura = nullptr;
 
     // FUN_002d8948: spawn a target cursor riding this slot and store it in the
     // +0x0D of the actor record carrying the entity's +0x95. An enemy whose

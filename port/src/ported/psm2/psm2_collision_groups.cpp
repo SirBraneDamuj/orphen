@@ -5,6 +5,7 @@
 #include "ported/psm2/psm2_geometry_builder.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 
 namespace orphen::ported::psm2
@@ -70,6 +71,32 @@ namespace orphen::ported::psm2
     channels[channel] = distance;
     record.dirty5a = record.dirty5a < 1 ? static_cast<std::int8_t>(1)
                                         : static_cast<std::int8_t>(record.dirty5a | 1);
+  }
+
+  void FUN_00260958_wave_group(Psm2RuntimeState &state,
+                               std::size_t group,
+                               std::size_t channel,
+                               float rate,
+                               float offset,
+                               bool rotation,
+                               std::uint32_t frameTicks)
+  {
+    if (group >= state.DAT_003556e0_collisionGroups.size() || channel > 2)
+    {
+      return;
+    }
+    CollisionGroup &record = state.DAT_003556e0_collisionGroups[group];
+    float &phase = (rotation ? &record.rotationPhase68.x : &record.translationPhase5c.x)[channel];
+    const float value = orphen::ported::model::FUN_00216690_wrap_angle(std::sin(phase) + offset);
+    if (rotation)
+    {
+      FUN_00260738_set_group_rotation(state, group, channel, value);
+    }
+    else
+    {
+      FUN_00260738_set_group_translation(state, group, channel, value);
+    }
+    phase += rate * static_cast<float>(frameTicks) * 0.03125f;
   }
 
   std::size_t FUN_00208450_update_collision_groups(Psm2RuntimeState &state,

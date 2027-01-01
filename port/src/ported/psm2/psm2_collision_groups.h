@@ -66,4 +66,14 @@ namespace orphen::ported::psm2
                                           std::size_t channel,
                                           float distance);
 
+  // FUN_00260958, opcodes 0x81 (rotation) and 0x82: the channel becomes
+  // sin(phase) + offset, then the phase moves on by `rate` radians a frame.
+  void FUN_00260958_wave_group(Psm2RuntimeState &state,
+                               std::size_t group,
+                               std::size_t channel,
+                               float rate,
+                               float offset,
+                               bool rotation,
+                               std::uint32_t frameTicks);
+
 } // namespace orphen::ported::psm2

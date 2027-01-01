@@ -765,6 +765,28 @@ namespace orphen::ported::entity
     std::uint16_t corridorFlash1bc = 0;          // +0x1BC: hit tint ticks left.
     std::uint8_t corridorVulnerable1c0 = 0;      // +0x1C0: a blow would count.
     std::int16_t corridorLinks198 = 0;           // Type 0x1EC +0x198: pieces still to come.
+
+    // Type 0x9C's block, the s14_e027 boss (original_quaris_boss.h), and the
+    // rubble round it. +0x19C (its spawn facing) is written and never read.
+    float quarisSpeed1a0 = 0.0f;              // +0x1A0: round the shaft; a pass's climb.
+    float quarisLift1a4 = 0.0f;               // +0x1A4: up or down, per 32000 ticks.
+    float quarisAngle1a8 = 0.0f;              // +0x1A8: where on the circle it is.
+    std::uint8_t quarisMove1ac = 0;           // +0x1AC: step in the move list.
+    std::uint16_t quarisVolleyTimer1ae = 0;   // +0x1AE: ticks to the next volley.
+    std::uint16_t quarisReload1b0 = 0;        // +0x1B0: what it reloads with.
+    std::uint16_t quarisShotTimer1b2 = 0;     // +0x1B2: ticks to the next shot.
+    std::int16_t quarisDeath1b8 = 0;          // +0x1B8: step of the death.
+    std::uint16_t quarisFlash1bc = 0;         // +0x1BC: hit tint ticks left.
+    std::uint8_t quarisStarted1bf = 0;        // +0x1BF: the state has set itself up.
+    float quarisPitch1c0 = 0.0f;              // +0x1C0: what +0x154 eases to.
+    std::uint8_t quarisVolley1c4 = 0;         // +0x1C4: a volley is running.
+    std::uint8_t quarisKind1c5 = 0;           // +0x1C5: which arms.
+    std::uint8_t quarisShots1c6 = 0;          // +0x1C6: fired so far.
+    std::uint8_t quarisShotLimit1c7 = 0;      // +0x1C7
+    std::uint8_t quarisAtPlayer1c8 = 0;       // +0x1C8: 1 = at him, 0 = at rubble.
+    std::int16_t quarisRise198 = 0;           // Rubble +0x198: how fast it rises.
+    std::int16_t quarisAcross19c = 0;         // Broken rubble +0x19C: how fast it spreads.
+    std::int32_t quarisLife19c = 0;           // Targetable rubble +0x19C: ticks left.
     float waveBase198 = 0.0f;                    // Types 0x12C/0x12D +0x198.
     float waveLife19c = 0.0f;                    // Type 0x12D +0x19C: life at spawn.
     std::uint16_t waveTimer19c = 0;              // Type 0x12C +0x19C: ticks to the next flames.
