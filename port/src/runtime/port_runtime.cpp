@@ -2549,6 +2549,7 @@ namespace orphen::port
       publishCameraEntity();
     };
 
+    environment.DAT_00355700_globalFadeCap = &DAT_00355700_globalFadeCap_;
     environment.FUN_00217fe8_set_camera_path =
         [this](std::span<const orphen::ported::psm2::Vec3> eyePoints,
                std::span<const float> rollValues,

@@ -240,16 +240,27 @@ namespace orphen::ported::camera
     buildVec3(eye_, eyePoints);
     buildVec3(lookAt_, lookAtPoints);
 
-    const std::size_t count = std::min({rollValues.size(), zoomScales.size(), kMaxSplinePoints});
+    // FUN_00217fe8:45 builds this curve with the eye's count, not the list's
+    // own. s01_e015's last shot authors a zoom from 2.0 to 3.0 over a single eye
+    // point, so it holds at 2.0 and never pushes in.
+    //
+    // With fewer entries than eye points the original reads whatever the scratch
+    // buffer held before. One script does that (s06_e041 0x1A4F), after a path
+    // whose entry there equals its last one, so the last one is repeated.
+    const std::size_t given = std::min(rollValues.size(), zoomScales.size());
+    const std::size_t count = given == 0 ? 0 : std::min(eyePoints.size(), kMaxSplinePoints);
     if (count != 0)
     {
       const auto knots = uniformKnots(count);
       std::array<float, kMaxSplinePoints> converted{};
-      std::copy_n(rollValues.begin(), count, converted.begin());
+      for (std::size_t index = 0; index < count; ++index)
+      {
+        converted[index] = rollValues[std::min(index, given - 1)];
+      }
       rollZoom_[0].build({knots.data(), count}, {converted.data(), count});
       for (std::size_t index = 0; index < count; ++index)
       {
-        converted[index] = FUN_00218230_zoomLog2(zoomScales[index]);
+        converted[index] = FUN_00218230_zoomLog2(zoomScales[std::min(index, given - 1)]);
       }
       rollZoom_[1].build({knots.data(), count}, {converted.data(), count});
     }

@@ -982,6 +982,9 @@ namespace orphen::ported::script
     // through a callback the same way the collision-group move does.
     std::function<void(std::uint32_t mask, std::uint32_t topNibble)> FUN_00261fd8_retag_primitives;
 
+    // DAT_00355700, the global fade cap the map draw reads. Opcode 0xCA.
+    std::uint8_t *DAT_00355700_globalFadeCap = nullptr;
+
     // FUN_00217fe8: install a scripted camera path. `zoomScales` are the raw
     // values from the script, before FUN_00218230's log.
     std::function<void(std::span<const orphen::ported::psm2::Vec3> eyePoints,

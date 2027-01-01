@@ -230,7 +230,7 @@ _TABLE: dict[int, tuple] = {
     0xC7: (0x2643F0, "port", "light_off", "e:slot"),
     0xC8: (0x264448, "port", "screen_smear", "e:alpha"),
     0xC9: (0x264470, "port", "screen_smear_transform", "e:alpha e:dx e:dy e:sx e:sy e:rotation"),
-    0xCA: (0x264500, "port", "set_dialogue_speaker_byte", "e:value"),
+    0xCA: (0x264500, "port", "set_map_fade_cap", "e:level", "0 none; 1 to 3 draws no map at all"),
     0xCB: (0x264528, "elf", "find_visible_entity", "e:mask"),
     0xCC: (0x2645B8, "elf", "lead_terrain_flags", "e:which"),
     0xCD: (0x264628, "elf", "sample_motion_keyframe", "e:entity"),

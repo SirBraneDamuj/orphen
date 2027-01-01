@@ -3794,7 +3794,7 @@ namespace orphen::ported::script
   //   list 2  look-at    3 values per point
   //
   // FUN_00217fe8 then takes the *eye* count as the roll/zoom curve's count too,
-  // so the two are authored in lockstep, and applies FUN_00218230 -- log2(2x) --
+  // whatever the list itself says -- see CameraPath::FUN_00217fe8_build -- and applies FUN_00218230 -- log2(2x) --
   // to the second of each pair. Everything downstream of that already exists:
   // this is the same spline pair the treasure chest's camera swing installs.
   std::uint32_t SceneCommandInterpreter::FUN_0025de08_build_camera_path()
@@ -5796,12 +5796,24 @@ namespace orphen::ported::script
       return 0;
     }
 
+    // 0xCA (FUN_00264500): DAT_00355700, the cap on every map primitive's fade.
+    // 3 takes the whole map away and leaves the characters in black, which is
+    // s01_e015's flashback; 0 brings it back.
+    case 0xCA:
+    {
+      noteOpcode(opcode, OpcodeSupport::Modelled);
+      const auto cap = static_cast<std::uint8_t>(FUN_0025c258_evaluate());
+      if (!halted_ && environment_.DAT_00355700_globalFadeCap != nullptr)
+      {
+        *environment_.DAT_00355700_globalFadeCap = cap;
+      }
+      return 0;
+    }
+
     // Single-value stores into globals the port has no consumer for.
     //
-    //   0xCA FUN_00264500  the dialogue speaker byte
     //   0xD6 FUN_00264d68  renderer byte uGpffffb08c
     //   0xE3 FUN_00265120  DAT_00355641, which s01_e012 clears on its way out
-    case 0xCA:
     case 0xD6:
     case 0xE3:
       noteOpcode(opcode, OpcodeSupport::OperandsOnly);
