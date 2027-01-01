@@ -232,6 +232,8 @@ namespace orphen::ported::sound
     void FUN_00205d90_play_slot(std::size_t slot, int fader);
     // FUN_00205f40: the hard stop, with no ramp in front of it.
     void FUN_00205f40_stop_slot(std::size_t slot);
+    // FUN_002060A8 (0x12F): the fader, at once and with the track still going.
+    void FUN_002060a8_set_slot_fader(std::size_t slot, int fader);
     void FUN_002063c8_ramp_up_slot(std::size_t slot, int speed, int targetFader);
     void FUN_00206260_ramp_down_slot(std::size_t slot, int speed, int targetFader);
     // == The scene-streamed sound effects ==

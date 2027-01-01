@@ -893,6 +893,9 @@ namespace orphen::ported::script
     {
       return 0;
     }
+    // FUN_0025BA98 reads the same global, and the placements that follow in this
+    // very init take their body sizes through it.
+    environment_.DAT_00355208_mapPropBank = static_cast<int>(static_cast<std::int32_t>(bank));
     if (environment_.FUN_0025daf8_set_map_prop_bank)
     {
       environment_.FUN_0025daf8_set_map_prop_bank(static_cast<std::int32_t>(bank));
@@ -7204,8 +7207,27 @@ namespace orphen::ported::script
                                                                                            : 0u;
     }
 
-    case 0x12E:
+    // 0x12F (FUN_00261638): slot, then fader, into FUN_002060A8. s14_e027 mutes
+    // slot 3 this way in the same breath as it starts slot 4, and un-mutes it
+    // when slot 4 fades; dropping it left both pieces playing at once.
     case 0x12F:
+    {
+      note(OpcodeSupport::Modelled);
+      const auto slot = static_cast<std::int32_t>(FUN_0025c258_evaluate());
+      const auto fader = static_cast<std::int32_t>(FUN_0025c258_evaluate());
+      if (halted_)
+      {
+        return 0;
+      }
+      if (environment_.FUN_002060a8_set_music_fader && slot >= 0)
+      {
+        environment_.FUN_002060a8_set_music_fader(static_cast<std::size_t>(slot), fader);
+      }
+      return 0;
+    }
+
+    // 0x12E (FUN_00261600 -> FUN_00205F98): pause or resume a slot.
+    case 0x12E:
       note(OpcodeSupport::OperandsOnly);
       return consumeOnly(opcode, 2);
 

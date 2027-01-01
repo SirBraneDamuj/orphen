@@ -252,6 +252,19 @@ namespace orphen::ported::sound
     musicEventLog_.push_back({frame_, slot, "play", slotResource_[slot], 0, fader});
   }
 
+  void SoundEngine::FUN_002060a8_set_slot_fader(std::size_t slot, int fader)
+  {
+    if (slot >= kMusicSlotCount)
+    {
+      return;
+    }
+    {
+      const std::lock_guard<std::mutex> guard(mixLock_);
+      musicSlots_[slot].FUN_002060a8_set_fader(fader);
+    }
+    musicEventLog_.push_back({frame_, slot, "set fader", slotResource_[slot], 0, fader});
+  }
+
   void SoundEngine::FUN_002063c8_ramp_up_slot(std::size_t slot, int speed, int targetFader)
   {
     if (slot >= kMusicSlotCount)

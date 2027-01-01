@@ -1071,6 +1071,8 @@ namespace orphen::ported::script
     // stops a slot outright through FUN_00205F40.
     std::function<bool(std::size_t slot)> FUN_00206238_music_slot_ramping;
     std::function<void(std::size_t slot)> FUN_00205f40_stop_music_slot;
+    // 0x12F sets a slot's fader at once, leaving the track running.
+    std::function<void(std::size_t slot, int fader)> FUN_002060a8_set_music_fader;
 
     // FUN_00213640: suspend or resume the player's bandana. Extended opcode
     // 0x146's whole effect; it needs the bone-override table, which lives on the

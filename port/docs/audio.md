@@ -334,6 +334,15 @@ One edge the shipped data never reaches: a preset selected at depth zero would
 freeze the delay buffer here where the hardware would keep circulating it. No
 record in the game does that.
 
+### Muting one piece under another
+
+Opcode `0x12F` (`FUN_002060A8`) sets a slot's fader at once and leaves the track
+running. Twelve scenes use it. `s14_e027` mutes slot 3 as it starts slot 4 for
+Rufus and Quaris, and brings slot 3 back when slot 4 fades; while the opcode was
+dropped, both played together. On hardware slot 3 reads state 2, fader 0 through
+that scene. `0x12E` (pause and resume, `FUN_00205F98`) is used by no scene and is
+not ported.
+
 ### Scene-streamed sound effects live in the music banks
 
 A cue record's byte +7 is **not** a bank id. `FUN_002057c8:56` hands it to

@@ -2864,6 +2864,8 @@ namespace orphen::port
     { soundEngine_.FUN_002063c8_ramp_up_slot(slot, speed, fader); };
     environment.FUN_00206260_ramp_music_down = [this](std::size_t slot, int speed, int fader)
     { soundEngine_.FUN_00206260_ramp_down_slot(slot, speed, fader); };
+    environment.FUN_002060a8_set_music_fader = [this](std::size_t slot, int fader)
+    { soundEngine_.FUN_002060a8_set_slot_fader(slot, fader); };
     environment.FUN_00206238_music_slot_ramping = [this](std::size_t slot)
     { return soundEngine_.slotRamping(slot); };
     environment.FUN_00205f40_stop_music_slot = [this](std::size_t slot)
@@ -4077,8 +4079,8 @@ namespace orphen::port
     environment.stats = &characterStats_;
     environment.objectStats = &DAT_00354d64_objectStats_;
     environment.font = &dialogueFont_;
-    // DAT_00355208, FUN_0022A418:50.
-    environment.DAT_00355208_objectGroup = static_cast<int>(DAT_003551f4_sceneSection_);
+    // DAT_00355208: seeded by FUN_0022A418:50, then replaced by opcode 0x3C.
+    environment.DAT_00355208_objectGroup = DAT_00355208_mapPropBank_;
     environment.FUN_00216868_random = [this] { return FUN_00216868_random(); };
     environment.FUN_0025d618_decode_waypoints =
         [this](std::uint32_t at, std::vector<orphen::ported::psm2::Vec3> &out) {

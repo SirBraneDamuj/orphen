@@ -252,6 +252,19 @@ namespace orphen::ported::sound
     stop();
   }
 
+  void SequencePlayer::FUN_002060a8_set_fader(int fader)
+  {
+    if (DAT_003567b0_state_ < 0)
+    {
+      return;
+    }
+    DAT_003567b4_fader_ = std::clamp(fader, 0, kFaderFull);
+    fader_ = DAT_003567b4_fader_;
+    targetFader_ = fader_;
+    ramping_ = false;
+    stopWhenRampEnds_ = false;
+  }
+
   void SequencePlayer::FUN_00206560_tick()
   {
     if (!ramping() || --DAT_003567b2_rampFrames_ > 0)

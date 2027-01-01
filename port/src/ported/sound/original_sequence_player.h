@@ -128,6 +128,11 @@ namespace orphen::ported::sound
     //   frames = step * scale, halved when speed > 13, then + 10
     void ramp(int targetFader, int speed, bool rampUp);
 
+    // FUN_002060A8 (opcode 0x12F): move the fader at once. The track keeps
+    // playing, silent at 0, so a script can duck a bed under another piece and
+    // bring it back. A ramp's countdown is left running, as in the original.
+    void FUN_002060a8_set_fader(int fader);
+
     // FUN_00205f40. The hard stop the fight's last crab reaches.
     void FUN_00205f40_stop();
 
