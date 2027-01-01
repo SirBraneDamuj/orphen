@@ -264,6 +264,7 @@ target_sources(orphen_port
     src/ported/entity/original_battle_enemy.cpp
     src/ported/entity/original_tentacle_monster.cpp
     src/ported/entity/original_field_walker.cpp
+    src/ported/entity/original_sand_worm.cpp
     src/ported/entity/original_mimic.cpp
     src/ported/entity/original_ice_cross.cpp
     src/ported/entity/original_grabber.cpp

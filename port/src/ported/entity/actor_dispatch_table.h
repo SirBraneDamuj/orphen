@@ -116,6 +116,10 @@ namespace orphen::ported::entity
   constexpr std::uint32_t kPTR_FUN_00326a48_walker63States = 0x00326A48;
   constexpr std::size_t kWalker63StateCount = 9;
 
+  // Type 0x64, the sand worm. Thirteen handlers; the fourteenth word is null.
+  constexpr std::uint32_t kPTR_FUN_00326698_sandWorm64States = 0x00326698;
+  constexpr std::size_t kSandWorm64StateCount = 13;
+
   // Type 0x82, the mimic. Twelve handlers: 0x00325A18 starts type 0x83's table.
   constexpr std::uint32_t kPTR_FUN_003259e8_mimic82States = 0x003259E8;
   constexpr std::size_t kMimic82StateCount = 12;

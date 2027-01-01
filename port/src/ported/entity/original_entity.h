@@ -801,6 +801,15 @@ namespace orphen::ported::entity
     std::int16_t walkerCooldown1a6 = 0;            // +0x1A6: ticks until it may attack.
     std::uint8_t walkerTurning1a8 = 0;             // +0x1A8: turning on the spot.
 
+    // Type 0x64's block, the sand worm (original_sand_worm.h).
+    float wormHeading19c = 0.0f;                   // +0x19C: the heading it turns to.
+    float wormSpeed1a0 = 0.0f;                     // +0x1A0: 200 over 200000 ticks; in the air, per 8.
+    float wormHoldHeight1a8 = 0.0f;                // +0x1A8: how far up the player it clings.
+    float wormHoldAngle1ac = 0.0f;                 // +0x1AC: which side, off their facing.
+    float wormDrag1bc = 0.0f;                      // +0x1BC: what the leap's speed loses.
+    std::int16_t wormLure1c0 = 0;                  // +0x1C0: FUN_002CDC58's answer.
+    std::int16_t wormCooldown1c2 = 0;              // +0x1C2: ticks until it may attack.
+
     // Type 0x82's block, the mimic (original_mimic.h).
     float mimicHeading19c = 0.0f;                  // +0x19C: the heading it turns to.
     float mimicSpeed1a0 = 0.0f;                    // +0x1A0: 60, over 200000 ticks.

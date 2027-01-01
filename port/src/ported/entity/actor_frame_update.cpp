@@ -22,6 +22,7 @@
 #include "ported/entity/original_battle_logo.h"
 #include "ported/entity/original_breakable_prop.h"
 #include "ported/entity/original_field_walker.h"
+#include "ported/entity/original_sand_worm.h"
 #include "ported/entity/original_mimic.h"
 #include "ported/entity/original_ice_spikes.h"
 #include "ported/entity/original_crusher.h"
@@ -9313,6 +9314,7 @@ namespace orphen::ported::entity
     case kLAB_002f11b0_brazier:     // type 0x6C, the brazier (FUN_00248888)
     case kFUN_00282588_mimic82:    // type 0x82, the mimic
     case kLAB_002d5a50_walker63:   // type 0x63, the s03_e003 field monster
+    case kFUN_002cec58_sandWorm64: // type 0x64, the sand worm
     case kFUN_0026d988_iceSpike66: // type 0x66, an ice spike
     case kFUN_0026e078_iceSpike67: // type 0x67, a hanging one
     case kFUN_002d1050_pendulum:   // type 0x5F, s08_e012's swinging blades
@@ -9561,6 +9563,8 @@ namespace orphen::ported::entity
       return "FUN_00282588 (mimic 0x82)";
     case kLAB_002d5a50_walker63:
       return "LAB_002d5a50 (field monster 0x63)";
+    case kFUN_002cec58_sandWorm64:
+      return "FUN_002cec58 (sand worm 0x64)";
     case 0x00249610u:
       return "FUN_00249610 (battle companion 0x5c)";
     case kFUN_00273980_flock7c:
@@ -10107,6 +10111,9 @@ namespace orphen::ported::entity
         break;
       case kLAB_002d5a50_walker63:
         LAB_002d5a50_walker63(entity, slot, slotEnvironment, trace);
+        break;
+      case kFUN_002cec58_sandWorm64:
+        FUN_002cec58_sandWorm64(entity, slot, slotEnvironment, trace);
         break;
       case kFUN_00283830_enemy83:
         FUN_00283830_ice_cross83(entity, slot, slotEnvironment, trace);
