@@ -2480,6 +2480,10 @@ namespace orphen::port
       publishCameraEntity();
     };
 
+    environment.DAT_0058c0a8_place_camera_entity =
+        [this](const orphen::ported::psm2::Vec3 &eye, float groundHeight)
+    { fieldCamera_.DAT_0058c0a8_place(eye, groundHeight); };
+
     environment.FUN_00217d10_set_look_at = [this](const orphen::ported::psm2::Vec3 &lookAt)
     { fieldCamera_.FUN_00217d10_set_look_at(lookAt); };
 

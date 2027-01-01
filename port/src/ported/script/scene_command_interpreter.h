@@ -962,6 +962,11 @@ namespace orphen::ported::script
     std::function<bool()> FUN_0025e420_step_chase_camera;
 
     std::function<void(const orphen::ported::psm2::Vec3 &eye)> FUN_00217d40_set_eye;
+    // Opcodes 0x54/0x55 aimed at pool slot 1. Its +0x20 is DAT_0058C0A8, the
+    // camera's eye, and its +0x4C is DAT_0058C0D4, the ground under it, so the
+    // placement moves the camera whatever the submode is.
+    std::function<void(const orphen::ported::psm2::Vec3 &eye, float groundHeight)>
+        DAT_0058c0a8_place_camera_entity;
     std::function<void(const orphen::ported::psm2::Vec3 &lookAt)> FUN_00217d10_set_look_at;
 
     // FUN_00218158: sample the installed camera path at elapsed/duration and

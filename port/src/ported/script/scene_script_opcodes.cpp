@@ -4328,6 +4328,14 @@ namespace orphen::ported::script
 
     const bool grounded = sampleTerrain && FUN_00227070_ground_current_entity(x, y, z);
 
+    // Slot 1 is the camera. Cutscenes end on this: release the camera, then
+    // stand the eye 3.2 behind the lead.
+    if (currentEntity_ == orphen::ported::entity::kCameraSlot &&
+        environment_.DAT_0058c0a8_place_camera_entity)
+    {
+      environment_.DAT_0058c0a8_place_camera_entity({x, y, z}, entity->groundHeight4c);
+    }
+
     if (SpawnRecord *spawnRecord = trace_.lastSpawn();
         spawnRecord != nullptr && spawnRecord->allocated && spawnRecord->slot == currentEntity_)
     {

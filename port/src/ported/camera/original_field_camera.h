@@ -185,6 +185,15 @@ namespace orphen::ported::camera
     void FUN_00217d40_set_eye(const orphen::ported::psm2::Vec3 &eye);
     void FUN_00217d10_set_look_at(const orphen::ported::psm2::Vec3 &lookAt);
 
+    // FUN_002662E0 on pool slot 1: a plain store into the eye and the ground
+    // height under it. No submode test, and the view angles are left alone.
+    void DAT_0058c0a8_place(const orphen::ported::psm2::Vec3 &eye, float groundHeight)
+    {
+      DAT_0058c0a8_eye_ = eye;
+      DAT_0058c0d4_groundUnderEye_ = groundHeight;
+      pose_.eye = eye;
+    }
+
     // The end of FUN_002189B0, the chase camera (original_chase_camera.h): the
     // eye goes where it is told, the look-at's height only eases toward the one
     // asked for. It does not look at the submode.

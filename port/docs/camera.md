@@ -93,6 +93,21 @@ The camera reaches gameplay through the rain: which drops are near it decides th
 splashes, those draw from the shared RNG, and `s14_e002`'s boss reads the same
 stream. A camera change there moves the whole fight.
 
+## Scripts place the camera by moving entity 1
+
+`DAT_0058C0A8`, the eye, is pool slot 1's `+0x20`, and `DAT_0058C0D4`, the ground
+under it, is its `+0x4C`. Opcodes `0x54`/`0x55` aimed at entity 1 therefore move
+the camera, in any submode, without touching the view angles. About 20 scenes use
+it. The usual form is the end of a cutscene: `release_camera(0)`, then
+`set_position(1, ...)` 3.2 behind the lead and 1.2 up. s05_e012 also raises the
+camera 0.01 a frame with it.
+
+The script runs before `FUN_00216AA0` in `FUN_002239C8`, so the follow camera
+starts from the new eye on the same frame. That matters under a save prompt:
+`FUN_00224218` has no camera update, so the prompt holds whatever that one frame
+left. The port used to write the slot and not the camera, and s04_e031's prompt
+sat under the bridge at the end of the cutscene's last camera path.
+
 ## Camera zones: the scripts do not move the camera — scene modules do
 
 Walk onto the `0x20` panel and Orphen froze there for good. The zone takes
